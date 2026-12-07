@@ -55,7 +55,7 @@ Browsers only enable the service worker and the "Install app" button over HTTPS.
 sudo tailscale serve --bg --https=8444 localhost:8097
 ```
 
-Then use `https://vigs-server.tail2910e3.ts.net:8444`.
+Then use `https://<your server tailscale name>:8444`.
 
 ### Seerr sign in
 
