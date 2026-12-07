@@ -1,0 +1,58 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Nav } from './components/Nav';
+import { Spinner } from './components/Status';
+import { useAuth } from './lib/auth';
+import { Home } from './pages/Home';
+import { Login } from './pages/Login';
+
+// Everything but Home and Login is code-split so first paint stays small.
+const Library = lazy(() => import('./pages/Library'));
+const ItemPage = lazy(() => import('./pages/ItemPage'));
+const Collection = lazy(() => import('./pages/Collection'));
+const Collections = lazy(() => import('./pages/Collections'));
+const Favorites = lazy(() => import('./pages/Favorites'));
+const Watchlist = lazy(() => import('./pages/Watchlist'));
+const Requests = lazy(() => import('./pages/Requests'));
+const Discover = lazy(() => import('./pages/Discover'));
+const DiscoverDetail = lazy(() => import('./pages/DiscoverDetail'));
+const Search = lazy(() => import('./pages/Search'));
+const Player = lazy(() => import('./pages/Player'));
+
+function ScrollTop() {
+  const { pathname } = useLocation();
+  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  return null;
+}
+
+export function App() {
+  const { session } = useAuth();
+  const loc = useLocation();
+  if (!session) return <Login />;
+  const inPlayer = loc.pathname.startsWith('/play/');
+  return (
+    <>
+      <ScrollTop />
+      {!inPlayer && <Nav />}
+      <main className={inPlayer ? '' : 'main'}>
+        <Suspense fallback={<Spinner />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/library/:id" element={<Library />} />
+            <Route path="/item/:id" element={<ItemPage />} />
+            <Route path="/collection/:id" element={<Collection />} />
+            <Route path="/collections" element={<Collections />} />
+            <Route path="/favorites" element={<Favorites />} />
+            <Route path="/watchlist" element={<Watchlist />} />
+            <Route path="/requests" element={<Requests />} />
+            <Route path="/discover/:type" element={<Discover />} />
+            <Route path="/discover/:type/:id" element={<DiscoverDetail />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/play/:id" element={<Player />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+    </>
+  );
+}

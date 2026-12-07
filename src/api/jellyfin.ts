@@ -1,0 +1,311 @@
+// Thin, typed Jellyfin client. Everything goes through the same-origin /jf proxy (nginx in prod, Vite in dev),
+// so there is no CORS and images can be cached server side.
+
+export const JF = '/jf';
+const CLIENT = 'Vigfin';
+const VERSION = '0.1.0';
+
+export interface Session {
+  token: string;
+  userId: string;
+  userName: string;
+  serverName?: string;
+}
+
+const SESSION_KEY = 'vigfin.session';
+export function loadSession(): Session | null {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+export function saveSession(s: Session | null, remember = true) {
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  if (s) (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(s));
+}
+
+export function deviceId(): string {
+  let id = localStorage.getItem('vigfin.device');
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('vigfin.device', id);
+  }
+  return id;
+}
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad/.test(ua)) return 'Vigfin iOS';
+  if (/Android/.test(ua)) return 'Vigfin Android';
+  if (/Mac/.test(ua)) return 'Vigfin Mac';
+  if (/Windows/.test(ua)) return 'Vigfin Windows';
+  return 'Vigfin Web';
+}
+
+export function authHeader(token?: string) {
+  let h = `MediaBrowser Client="${CLIENT}", Device="${deviceName()}", DeviceId="${deviceId()}", Version="${VERSION}"`;
+  if (token) h += `, Token="${token}"`;
+  return h;
+}
+
+let current: Session | null = loadSession();
+export function setCurrentSession(s: Session | null) {
+  current = s;
+}
+export function session() {
+  if (!current) throw new Error('Not signed in');
+  return current;
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+type Query = Record<string, string | number | boolean | undefined | null | string[]>;
+export function qs(q?: Query) {
+  if (!q) return '';
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) {
+    if (v === undefined || v === null || v === '') continue;
+    p.set(k, Array.isArray(v) ? v.join(',') : String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
+
+export async function jf<T = unknown>(path: string, opts: { method?: string; query?: Query; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const res = await fetch(`${JF}${path}${qs(opts.query)}`, {
+    method: opts.method ?? 'GET',
+    headers: {
+      Authorization: authHeader(current?.token),
+      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: opts.signal,
+  });
+  if (res.status === 401 && current) onUnauthorized();
+  if (!res.ok) throw new HttpError(res.status, `${res.status} ${res.statusText}`);
+  if (res.status === 204) return undefined as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+// ---------- Types (only the fields we use) ----------
+export interface UserData {
+  PlaybackPositionTicks?: number;
+  PlayedPercentage?: number;
+  UnplayedItemCount?: number;
+  Played?: boolean;
+  IsFavorite?: boolean;
+  Likes?: boolean | null;
+}
+export interface MediaStream {
+  Index: number;
+  Type: 'Video' | 'Audio' | 'Subtitle' | string;
+  Codec?: string;
+  Language?: string;
+  DisplayTitle?: string;
+  Title?: string;
+  IsDefault?: boolean;
+  IsExternal?: boolean;
+  DeliveryMethod?: string;
+  DeliveryUrl?: string;
+  Height?: number;
+}
+export interface MediaSource {
+  Id: string;
+  Container?: string;
+  Size?: number;
+  Bitrate?: number;
+  MediaStreams?: MediaStream[];
+  SupportsDirectPlay?: boolean;
+  SupportsDirectStream?: boolean;
+  TranscodingUrl?: string;
+  DefaultAudioStreamIndex?: number;
+  DefaultSubtitleStreamIndex?: number;
+}
+export interface Person {
+  Id: string;
+  Name: string;
+  Role?: string;
+  Type?: string;
+  PrimaryImageTag?: string;
+}
+export interface Item {
+  Id: string;
+  Name: string;
+  Type: string;
+  CollectionType?: string;
+  ProductionYear?: number;
+  EndDate?: string;
+  PremiereDate?: string;
+  Status?: string;
+  CommunityRating?: number;
+  CriticRating?: number;
+  OfficialRating?: string;
+  RunTimeTicks?: number;
+  Overview?: string;
+  Genres?: string[];
+  Studios?: { Name: string }[];
+  People?: Person[];
+  ImageTags?: Record<string, string>;
+  BackdropImageTags?: string[];
+  ParentBackdropItemId?: string;
+  ParentBackdropImageTags?: string[];
+  ParentLogoItemId?: string;
+  ParentLogoImageTag?: string;
+  ParentThumbItemId?: string;
+  ParentThumbImageTag?: string;
+  SeriesId?: string;
+  SeriesName?: string;
+  SeriesPrimaryImageTag?: string;
+  SeasonId?: string;
+  IndexNumber?: number;
+  ParentIndexNumber?: number;
+  ChildCount?: number;
+  UserData?: UserData;
+  MediaSources?: MediaSource[];
+  ProviderIds?: Record<string, string>;
+  PrimaryImageAspectRatio?: number;
+  Taglines?: string[];
+}
+export interface ItemsResult {
+  Items: Item[];
+  TotalRecordCount: number;
+}
+
+export const FIELDS = 'PrimaryImageAspectRatio,ProductionYear,EndDate,Status,CommunityRating,ChildCount';
+
+// ---------- Auth ----------
+export async function authenticate(username: string, password: string) {
+  return jf<{ AccessToken: string; User: { Id: string; Name: string }; ServerId: string }>('/Users/AuthenticateByName', {
+    method: 'POST',
+    body: { Username: username, Pw: password },
+  });
+}
+export async function quickConnectEnabled() {
+  return jf<boolean>('/QuickConnect/Enabled').catch(() => false);
+}
+export async function quickConnectInitiate() {
+  return jf<{ Secret: string; Code: string }>('/QuickConnect/Initiate', { method: 'POST' });
+}
+export async function quickConnectState(secret: string) {
+  return jf<{ Authenticated: boolean }>('/QuickConnect/Connect', { query: { secret } });
+}
+export async function quickConnectAuth(secret: string) {
+  return jf<{ AccessToken: string; User: { Id: string; Name: string } }>('/Users/AuthenticateWithQuickConnect', {
+    method: 'POST',
+    body: { Secret: secret },
+  });
+}
+export async function publicInfo() {
+  return jf<{ ServerName: string; Version: string }>('/System/Info/Public');
+}
+export async function logout() {
+  await jf('/Sessions/Logout', { method: 'POST' }).catch(() => {});
+}
+
+// ---------- Browse ----------
+const uid = () => session().userId;
+
+export const api = {
+  views: () => jf<ItemsResult>('/UserViews', { query: { userId: uid() } }),
+  resume: (limit = 24) =>
+    jf<ItemsResult>('/UserItems/Resume', {
+      query: { userId: uid(), limit, mediaTypes: 'Video', fields: FIELDS, enableImageTypes: 'Primary,Backdrop,Thumb', imageTypeLimit: 1 },
+    }),
+  nextUp: (limit = 24) =>
+    jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), limit, fields: FIELDS, enableResumable: false, imageTypeLimit: 1 } }),
+  latest: (parentId: string, limit = 24) =>
+    jf<Item[]>('/Items/Latest', { query: { userId: uid(), parentId, limit, fields: FIELDS, groupItems: true, imageTypeLimit: 1 } }),
+  item: (id: string) =>
+    jf<Item>(`/Items/${id}`, { query: { userId: uid() } }),
+  items: (query: Query, signal?: AbortSignal) =>
+    jf<ItemsResult>('/Items', { query: { userId: uid(), fields: FIELDS, imageTypeLimit: 1, enableTotalRecordCount: true, ...query }, signal }),
+  nextUpFor: (seriesId: string) => jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), seriesId, limit: 1, enableResumable: true } }),
+  personItems: (personId: string) =>
+    jf<ItemsResult>('/Items', { query: { userId: uid(), personIds: personId, recursive: true, includeItemTypes: 'Movie,Series', sortBy: 'PremiereDate', sortOrder: 'Descending', fields: FIELDS, imageTypeLimit: 1 } }),
+  similar: (id: string) => jf<ItemsResult>(`/Items/${id}/Similar`, { query: { userId: uid(), limit: 18, fields: FIELDS } }),
+  seasons: (seriesId: string) => jf<ItemsResult>(`/Shows/${seriesId}/Seasons`, { query: { userId: uid(), fields: FIELDS } }),
+  episodes: (seriesId: string, seasonId: string) =>
+    jf<ItemsResult>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), seasonId, fields: 'Overview,PrimaryImageAspectRatio' } }),
+  setFavorite: (id: string, fav: boolean) => jf<UserData>(`/UserFavoriteItems/${id}`, { method: fav ? 'POST' : 'DELETE', query: { userId: uid() } }),
+  setPlayed: (id: string, played: boolean) => jf<UserData>(`/UserPlayedItems/${id}`, { method: played ? 'POST' : 'DELETE', query: { userId: uid() } }),
+  // Watchlist = Jellyfin "Likes" flag (the same storage KefinTweaks' watchlist uses).
+  setLiked: (id: string, liked: boolean) =>
+    liked
+      ? jf<UserData>(`/UserItems/${id}/Rating`, { method: 'POST', query: { userId: uid(), likes: true } })
+      : jf<UserData>(`/UserItems/${id}/Rating`, { method: 'DELETE', query: { userId: uid() } }),
+};
+
+// ---------- Images ----------
+export type ImgType = 'Primary' | 'Backdrop' | 'Thumb' | 'Logo';
+export function imageUrl(itemId: string, type: ImgType, opts: { tag?: string; width?: number; height?: number; quality?: number; index?: number } = {}) {
+  const q: Query = { tag: opts.tag, quality: opts.quality ?? 85, fillWidth: opts.width, fillHeight: opts.height };
+  return `${JF}/Items/${itemId}/Images/${type}${opts.index !== undefined ? `/${opts.index}` : ''}${qs(q)}`;
+}
+
+/** Best landscape image for a card: Thumb > Backdrop > parent images. */
+export function landscapeImage(it: Item, width: number) {
+  if (it.ImageTags?.Thumb) return imageUrl(it.Id, 'Thumb', { tag: it.ImageTags.Thumb, width });
+  if (it.Type === 'Episode' && it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
+  if (it.BackdropImageTags?.length) return imageUrl(it.Id, 'Backdrop', { tag: it.BackdropImageTags[0], width, index: 0 });
+  if (it.ParentThumbItemId && it.ParentThumbImageTag) return imageUrl(it.ParentThumbItemId, 'Thumb', { tag: it.ParentThumbImageTag, width });
+  if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.length)
+    return imageUrl(it.ParentBackdropItemId, 'Backdrop', { tag: it.ParentBackdropImageTags[0], width, index: 0 });
+  if (it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
+  return undefined;
+}
+export function posterImage(it: Item, width: number) {
+  if (it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
+  if (it.SeriesId && it.SeriesPrimaryImageTag) return imageUrl(it.SeriesId, 'Primary', { tag: it.SeriesPrimaryImageTag, width });
+  return undefined;
+}
+export function backdropImage(it: Item, width: number) {
+  if (it.BackdropImageTags?.length) return imageUrl(it.Id, 'Backdrop', { tag: it.BackdropImageTags[0], width, index: 0, quality: 80 });
+  if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.length)
+    return imageUrl(it.ParentBackdropItemId, 'Backdrop', { tag: it.ParentBackdropImageTags[0], width, index: 0, quality: 80 });
+  return undefined;
+}
+export function logoImage(it: Item, width: number) {
+  if (it.ImageTags?.Logo) return imageUrl(it.Id, 'Logo', { tag: it.ImageTags.Logo, width });
+  if (it.ParentLogoItemId && it.ParentLogoImageTag) return imageUrl(it.ParentLogoItemId, 'Logo', { tag: it.ParentLogoImageTag, width });
+  return undefined;
+}
+
+// ---------- Formatting ----------
+export const TICKS_PER_SEC = 10_000_000;
+export function runtime(ticks?: number) {
+  if (!ticks) return '';
+  const m = Math.round(ticks / TICKS_PER_SEC / 60);
+  const h = Math.floor(m / 60);
+  return h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+export function endsAt(ticks?: number, positionTicks = 0) {
+  if (!ticks) return '';
+  const d = new Date(Date.now() + (ticks - positionTicks) / 10_000);
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+export function yearRange(it: Item) {
+  if (it.Type === 'Series') {
+    const start = it.ProductionYear;
+    if (!start) return '';
+    if (it.Status === 'Continuing') return `${start} - Present`;
+    const end = it.EndDate ? new Date(it.EndDate).getFullYear() : undefined;
+    return end && end !== start ? `${start} - ${end}` : `${start}`;
+  }
+  return it.ProductionYear ? String(it.ProductionYear) : '';
+}
+export function episodeLabel(it: Item) {
+  if (it.Type !== 'Episode') return '';
+  return `S${it.ParentIndexNumber ?? '?'}:E${it.IndexNumber ?? '?'}`;
+}

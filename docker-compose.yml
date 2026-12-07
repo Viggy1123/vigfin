@@ -1,0 +1,17 @@
+services:
+  vigfin:
+    build: .
+    image: vigfin:latest
+    container_name: vigfin
+    restart: unless-stopped
+    ports:
+      - "8097:80"
+    environment:
+      # Jellyfin and Seerr as reached from inside this container (the server's LAN IP works from the bridge network)
+      JELLYFIN_URL: http://192.168.86.27:8096
+      SEERR_URL: http://192.168.86.27:5055
+    volumes:
+      - vigfin-cache:/var/cache/nginx/jfimg
+
+volumes:
+  vigfin-cache:

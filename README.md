@@ -1,0 +1,78 @@
+# Vigfin
+
+A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on desktop, phones and tablets as an installable web app (PWA). Built for smooth scrolling first.
+
+## Features
+
+- Home: Continue Watching, Next Up, Recently Added per library, My Requests, Discover Movies and TV
+- Libraries with sorting and an Unwatched filter, virtualized so huge libraries scroll smoothly
+- Movie, show and episode pages: logo, ratings, ends-at time, file size, video/audio/subtitle info, credits, cast, seasons and episodes, More Like This
+- Streaming availability (US) from Seerr on every movie and show page
+- Requests (mine or everyone's), Discover pages, request button with status, "Watch now" once available
+- Watchlist (Jellyfin per-user "Likes" flag, the same storage KefinTweaks uses), Favorites, Collections
+- Search across your library and Seerr at the same time
+- Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
+- Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
+- Arrow-key / remote navigation for TV browsers
+
+## Why it is smooth
+
+- Only `transform` and `opacity` are animated; nothing animates layout.
+- No `backdrop-filter` blur on anything that scrolls. The nav bar is a solid color.
+- Rows use native overflow scrolling (runs on the compositor) and `content-visibility: auto`, so off-screen rows cost nothing.
+- Library grids are window-virtualized: only the visible rows exist in the DOM.
+- Every image box has a fixed aspect ratio (no layout shift), images are lazy, decoded off the main thread, and requested at the size they are shown.
+- nginx caches Jellyfin images on disk, so posters load instantly after the first view.
+- No theme songs, background videos or animated backdrops.
+- Pages are code split; the player and hls.js load only when you press play.
+
+## Deploy (Docker)
+
+On the server:
+
+```bash
+mkdir -p ~/docker && cd ~/docker
+git clone https://github.com/Viggy1123/vigfin.git
+cd vigfin
+docker compose up -d --build
+```
+
+Open `http://vigs-server:8097`.
+
+`docker-compose.yml` points at Jellyfin `http://192.168.86.27:8096` and Seerr `http://192.168.86.27:5055`. Change `JELLYFIN_URL` / `SEERR_URL` there if those move.
+
+Update later:
+
+```bash
+cd ~/docker/vigfin && git pull && docker compose up -d --build vigfin
+```
+
+### HTTPS (optional, recommended for installing as an app)
+
+Browsers only enable the service worker and the "Install app" button over HTTPS. With Tailscale:
+
+```bash
+sudo tailscale serve --bg --https=8444 localhost:8097
+```
+
+Then use `https://vigs-server.tail2910e3.ts.net:8444`.
+
+### Seerr sign in
+
+Vigfin signs in to Seerr with your Jellyfin username and password (`/api/v1/auth/jellyfin`). That works for any user that already exists in Seerr. If someone signs in with Quick Connect, the Requests and Discover pages ask for the password once.
+
+## Apple TV
+
+tvOS has no web browser, so no web app (this one included) can run on Apple TV. Realistic options:
+
+1. **Today:** Swiftfin (free, open source Jellyfin app) or Infuse on the Apple TV, pointed at `http://192.168.86.27:8096`.
+2. **Native Vigfin for tvOS:** a SwiftUI app that talks to the same Jellyfin and Seerr APIs through this same server. It needs Xcode on a Mac. Installing with a free Apple ID expires every 7 days; a paid Apple Developer account ($99/yr) allows TestFlight installs that last 90 days.
+
+## Development
+
+```bash
+npm install
+JELLYFIN_URL=http://192.168.86.27:8096 SEERR_URL=http://192.168.86.27:5055 npm run dev
+```
+
+Vite proxies `/jf` and `/seerr` to those servers, just like nginx does in production.

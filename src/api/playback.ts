@@ -1,0 +1,139 @@
+import { JF, jf, session, type MediaSource } from './jellyfin';
+
+// Build a device profile from what this browser can actually decode, so Jellyfin direct plays
+// whenever possible (zero server CPU, instant seeking) and only transcodes when it must.
+function canPlay(mime: string) {
+  const v = document.createElement('video');
+  if (v.canPlayType(mime)) return true;
+  const MS = (window as unknown as { MediaSource?: { isTypeSupported(t: string): boolean } }).MediaSource;
+  return !!MS?.isTypeSupported(mime);
+}
+
+export function deviceProfile() {
+  const hevc = canPlay('video/mp4; codecs="hvc1.1.6.L120.90"') || canPlay('video/mp4; codecs="hev1.1.6.L120.90"');
+  const av1 = canPlay('video/mp4; codecs="av01.0.08M.08"');
+  const vp9 = canPlay('video/webm; codecs="vp9"');
+  const ac3 = canPlay('audio/mp4; codecs="ac-3"');
+  const eac3 = canPlay('audio/mp4; codecs="ec-3"');
+  const mp4Video = ['h264', hevc && 'hevc', av1 && 'av1', vp9 && 'vp9'].filter(Boolean).join(',');
+  const mp4Audio = ['aac', 'mp3', 'flac', 'opus', ac3 && 'ac3', eac3 && 'eac3'].filter(Boolean).join(',');
+  const hlsVideo = ['h264', hevc && 'hevc'].filter(Boolean).join(',');
+  return {
+    MaxStreamingBitrate: 120_000_000,
+    MaxStaticBitrate: 120_000_000,
+    MusicStreamingTranscodingBitrate: 384_000,
+    DirectPlayProfiles: [
+      { Container: 'mp4,m4v,mov', Type: 'Video', VideoCodec: mp4Video, AudioCodec: mp4Audio },
+      ...(vp9 || av1 ? [{ Container: 'webm', Type: 'Video', VideoCodec: ['vp8', vp9 && 'vp9', av1 && 'av1'].filter(Boolean).join(','), AudioCodec: 'vorbis,opus' }] : []),
+      { Container: 'mp3,aac,flac,m4a,opus,webm', Type: 'Audio' },
+    ],
+    TranscodingProfiles: [
+      {
+        Container: 'mp4',
+        Type: 'Video',
+        Protocol: 'hls',
+        Context: 'Streaming',
+        VideoCodec: hlsVideo,
+        AudioCodec: ['aac', ac3 && 'ac3', eac3 && 'eac3'].filter(Boolean).join(','),
+        MaxAudioChannels: '6',
+        MinSegments: 1,
+        BreakOnNonKeyFrames: true,
+      },
+      { Container: 'mp3', Type: 'Audio', Protocol: 'http', Context: 'Streaming', AudioCodec: 'mp3', MaxAudioChannels: '2' },
+    ],
+    ContainerProfiles: [],
+    CodecProfiles: [],
+    SubtitleProfiles: [
+      { Format: 'vtt', Method: 'External' },
+      { Format: 'srt', Method: 'External' },
+      { Format: 'subrip', Method: 'External' },
+      { Format: 'ass', Method: 'Encode' },
+      { Format: 'ssa', Method: 'Encode' },
+      { Format: 'pgssub', Method: 'Encode' },
+      { Format: 'dvdsub', Method: 'Encode' },
+    ],
+  };
+}
+
+export interface PlaybackPlan {
+  url: string;
+  isHls: boolean;
+  playMethod: 'DirectPlay' | 'DirectStream' | 'Transcode';
+  playSessionId: string;
+  source: MediaSource;
+  /** When transcoding, the server starts the stream at StartTimeTicks, so the video clock starts at 0. */
+  offsetSeconds: number;
+}
+
+export async function getPlayback(
+  itemId: string,
+  opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number } = {},
+): Promise<PlaybackPlan> {
+  const s = session();
+  const info = await jf<{ MediaSources: MediaSource[]; PlaySessionId: string }>(`/Items/${itemId}/PlaybackInfo`, {
+    method: 'POST',
+    query: { userId: s.userId },
+    body: {
+      UserId: s.userId,
+      DeviceProfile: deviceProfile(),
+      StartTimeTicks: opts.startTicks ?? 0,
+      AudioStreamIndex: opts.audioIndex,
+      SubtitleStreamIndex: opts.subtitleIndex,
+      MediaSourceId: opts.mediaSourceId,
+      MaxStreamingBitrate: opts.maxBitrate ?? 120_000_000,
+      EnableDirectPlay: true,
+      EnableDirectStream: true,
+      EnableTranscoding: true,
+      AllowVideoStreamCopy: true,
+      AllowAudioStreamCopy: true,
+      AutoOpenLiveStream: true,
+    },
+  });
+  const src = info.MediaSources[0];
+  if (!src) throw new Error('No playable source');
+  // A burned-in (Encode) subtitle forces a transcode even if the file itself could direct play.
+  const subStream = src.MediaStreams?.find((m) => m.Index === opts.subtitleIndex);
+  const needsBurn = subStream && subStream.DeliveryMethod === 'Encode';
+  if (src.SupportsDirectPlay && !needsBurn && !src.TranscodingUrl) {
+    const url = `${JF}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+    return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
+  }
+  if (src.TranscodingUrl) {
+    return {
+      url: `${JF}${src.TranscodingUrl}`,
+      isHls: src.TranscodingUrl.includes('.m3u8'),
+      playMethod: src.TranscodingUrl.includes('Transcode') || !src.SupportsDirectStream ? 'Transcode' : 'DirectStream',
+      playSessionId: info.PlaySessionId,
+      source: src,
+      offsetSeconds: 0,
+    };
+  }
+  const url = `${JF}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+  return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
+}
+
+interface Report {
+  ItemId: string;
+  MediaSourceId: string;
+  PlaySessionId: string;
+  PositionTicks: number;
+  IsPaused?: boolean;
+  PlayMethod?: string;
+  AudioStreamIndex?: number;
+  SubtitleStreamIndex?: number;
+  CanSeek?: boolean;
+}
+export const reportStart = (r: Report) => jf('/Sessions/Playing', { method: 'POST', body: { ...r, CanSeek: true } }).catch(() => {});
+export const reportProgress = (r: Report) => jf('/Sessions/Playing/Progress', { method: 'POST', body: r }).catch(() => {});
+export const reportStopped = (r: Report) => {
+  // keepalive so the final position is saved even when the tab closes
+  const s = session();
+  return fetch(`${JF}/Sessions/Playing/Stopped`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Token="${s.token}"` },
+    body: JSON.stringify(r),
+  }).catch(() => {});
+};
+export const stopEncoding = (playSessionId: string) =>
+  jf('/Videos/ActiveEncodings', { method: 'DELETE', query: { deviceId: localStorage.getItem('vigfin.device') ?? '', playSessionId } }).catch(() => {});
