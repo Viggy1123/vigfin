@@ -55,6 +55,44 @@ export function deviceProfile() {
   };
 }
 
+/**
+ * Profile for AirPlay to an Apple TV. The Apple TV fetches the stream itself, so give it what tvOS plays
+ * natively: MP4 direct play, otherwise HLS (fMP4) with video copied when possible, HEVC, Dolby audio,
+ * and text subtitles inside the HLS manifest (external <track> elements do not travel over AirPlay).
+ */
+export function airplayProfile() {
+  return {
+    MaxStreamingBitrate: 120_000_000,
+    MaxStaticBitrate: 120_000_000,
+    DirectPlayProfiles: [{ Container: 'mp4,m4v,mov', Type: 'Video', VideoCodec: 'h264,hevc', AudioCodec: 'aac,ac3,eac3,mp3,alac,flac' }],
+    TranscodingProfiles: [
+      {
+        Container: 'mp4',
+        Type: 'Video',
+        Protocol: 'hls',
+        Context: 'Streaming',
+        VideoCodec: 'hevc,h264',
+        AudioCodec: 'eac3,ac3,aac',
+        MaxAudioChannels: '6',
+        MinSegments: 1,
+        BreakOnNonKeyFrames: true,
+        EnableSubtitlesInManifest: true,
+      },
+    ],
+    ContainerProfiles: [],
+    CodecProfiles: [],
+    SubtitleProfiles: [
+      { Format: 'vtt', Method: 'Hls' },
+      { Format: 'srt', Method: 'Hls' },
+      { Format: 'subrip', Method: 'Hls' },
+      { Format: 'ass', Method: 'Encode' },
+      { Format: 'ssa', Method: 'Encode' },
+      { Format: 'pgssub', Method: 'Encode' },
+      { Format: 'dvdsub', Method: 'Encode' },
+    ],
+  };
+}
+
 export interface PlaybackPlan {
   url: string;
   isHls: boolean;
@@ -67,7 +105,7 @@ export interface PlaybackPlan {
 
 export async function getPlayback(
   itemId: string,
-  opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number } = {},
+  opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number; airplay?: boolean; origin?: string } = {},
 ): Promise<PlaybackPlan> {
   const s = session();
   const info = await jf<{ MediaSources: MediaSource[]; PlaySessionId: string }>(`/Items/${itemId}/PlaybackInfo`, {
@@ -75,13 +113,14 @@ export async function getPlayback(
     query: { userId: s.userId },
     body: {
       UserId: s.userId,
-      DeviceProfile: deviceProfile(),
+      DeviceProfile: opts.airplay ? airplayProfile() : deviceProfile(),
       StartTimeTicks: opts.startTicks ?? 0,
       AudioStreamIndex: opts.audioIndex,
       SubtitleStreamIndex: opts.subtitleIndex,
       MediaSourceId: opts.mediaSourceId,
       MaxStreamingBitrate: opts.maxBitrate ?? 120_000_000,
-      EnableDirectPlay: true,
+      // with AirPlay + subtitles, go through HLS so the subtitles ride along in the manifest
+      EnableDirectPlay: !(opts.airplay && opts.subtitleIndex !== undefined && opts.subtitleIndex >= 0),
       EnableDirectStream: true,
       EnableTranscoding: true,
       AllowVideoStreamCopy: true,
@@ -89,18 +128,20 @@ export async function getPlayback(
       AutoOpenLiveStream: true,
     },
   });
+  // Absolute URLs when handing off to another device (AirPlay): it must reach the server by itself.
+  const base = `${opts.origin ?? ''}${JF}`;
   const src = info.MediaSources[0];
   if (!src) throw new Error('No playable source');
   // A burned-in (Encode) subtitle forces a transcode even if the file itself could direct play.
   const subStream = src.MediaStreams?.find((m) => m.Index === opts.subtitleIndex);
-  const needsBurn = subStream && subStream.DeliveryMethod === 'Encode';
+  const needsBurn = subStream && (subStream.DeliveryMethod === 'Encode' || (opts.airplay && subStream.DeliveryMethod === 'Hls'));
   if (src.SupportsDirectPlay && !needsBurn && !src.TranscodingUrl) {
-    const url = `${JF}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+    const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
     return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
   }
   if (src.TranscodingUrl) {
     return {
-      url: `${JF}${src.TranscodingUrl}`,
+      url: `${base}${src.TranscodingUrl}`,
       isHls: src.TranscodingUrl.includes('.m3u8'),
       playMethod: src.TranscodingUrl.includes('Transcode') || !src.SupportsDirectStream ? 'Transcode' : 'DirectStream',
       playSessionId: info.PlaySessionId,
@@ -108,7 +149,7 @@ export async function getPlayback(
       offsetSeconds: 0,
     };
   }
-  const url = `${JF}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+  const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
   return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
 }
 

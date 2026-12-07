@@ -20,6 +20,13 @@ server {
 
   client_max_body_size 50m;
 
+  # Runtime config for the app. lanOrigin is the address other devices on the LAN (Apple TV) use for AirPlay.
+  location = /config.json {
+    default_type application/json;
+    add_header Cache-Control "no-cache";
+    return 200 '{"lanOrigin":"${LAN_ORIGIN}"}';
+  }
+
   location = /healthz { return 200 'ok'; add_header Content-Type text/plain; }
 
   # Hashed build assets: cache forever in the browser

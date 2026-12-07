@@ -177,6 +177,7 @@ export interface Item {
   ProviderIds?: Record<string, string>;
   PrimaryImageAspectRatio?: number;
   Taglines?: string[];
+  Chapters?: { StartPositionTicks: number; Name?: string }[];
 }
 export interface ItemsResult {
   Items: Item[];

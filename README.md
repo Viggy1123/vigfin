@@ -61,6 +61,15 @@ Then use `https://<your server tailscale name>:8444`.
 
 Vigfin signs in to Seerr with your Jellyfin username and password (`/api/v1/auth/jellyfin`). That works for any user that already exists in Seerr. If someone signs in with Quick Connect, the Requests and Discover pages ask for the password once.
 
+## AirPlay
+
+AirPlay works from Safari on Mac, iPhone and iPad (Apple only allows it there; Chrome, Firefox and Windows have no AirPlay). Tap the AirPlay button in the player's top right.
+
+Why it works here when most web players fail: the Apple TV downloads the video itself, so the player
+1. uses Safari's native HLS instead of a JavaScript player (JavaScript-fed video cannot be AirPlayed),
+2. on hand-off, asks Jellyfin again for a stream the Apple TV plays natively (MP4 or HLS, HEVC, Dolby audio, subtitles inside the stream), and
+3. gives the Apple TV an absolute LAN address (`LAN_ORIGIN` in `docker-compose.yml`, default `http://192.168.86.27:8097`) instead of a hostname it may not resolve.
+
 ## Apple TV
 
 tvOS has no web browser, so no web app (this one included) can run on Apple TV. Realistic options:
