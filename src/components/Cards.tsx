@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { episodeLabel, landscapeImage, posterImage, yearRange, type Item } from '../api/jellyfin';
+import { episodeLabel, landscapeArt, posterImage, yearRange, type Item } from '../api/jellyfin';
 import { tmdbImg, titleOf, yearOf, MediaStatus, type SeerrResult } from '../api/seerr';
 import { Img } from './Img';
 import { IStar } from './Icons';
@@ -16,11 +16,14 @@ function Badges({ it }: { it: Item }) {
   return (
     <>
       {it.UserData?.Played ? <span className="badge badge--tl badge--played">✓</span> : unplayed ? <span className="badge badge--tr">{unplayed > 99 ? '99+' : unplayed}</span> : null}
-      {it.CommunityRating ? (
-        <span className="badge badge--br">
-          <IStar /> {it.CommunityRating.toFixed(1)}
-        </span>
-      ) : null}
+      <div className="badges-br">
+        {it.CriticRating ? <span className="badge">🍅 {it.CriticRating}%</span> : null}
+        {it.CommunityRating ? (
+          <span className="badge">
+            <IStar /> {it.CommunityRating.toFixed(1)}
+          </span>
+        ) : null}
+      </div>
     </>
   );
 }
@@ -53,10 +56,12 @@ export const PosterCard = memo(function PosterCard({ it }: { it: Item }) {
 export const LandscapeCard = memo(function LandscapeCard({ it }: { it: Item }) {
   const title = it.Type === 'Episode' ? it.SeriesName ?? it.Name : it.Name;
   const sub = it.Type === 'Episode' ? `${episodeLabel(it)} · ${it.Name}` : yearRange(it);
+  const art = landscapeArt(it, 560);
   return (
     <Link to={itemHref(it)} className="card card--land">
       <div className="card__art">
-        <Img src={landscapeImage(it, 560)} alt="" />
+        <Img src={art.src} alt="" />
+        {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" decoding="async" />}
         <Badges it={it} />
         <Progress it={it} />
       </div>

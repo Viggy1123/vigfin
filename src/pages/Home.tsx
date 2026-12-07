@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
-import { LandscapeCard, PosterCard, SeerrCard } from '../components/Cards';
+import { LandscapeCard, SeerrCard } from '../components/Cards';
 import { RequestCard } from '../components/RequestCard';
+import { MediaBar } from '../components/MediaBar';
 import { Row } from '../components/Row';
 import { useSeerrUser } from '../lib/useSeerr';
 
 function LatestRow({ lib }: { lib: Item }) {
   const q = useQuery({ queryKey: ['latest', lib.Id], queryFn: () => api.latest(lib.Id) });
-  const shows = lib.CollectionType === 'tvshows';
   if (q.data && !q.data.length) return null;
   return (
-    <Row title={`Recently Added ${lib.Name}`} href={`/library/${lib.Id}`} kind={shows ? 'land' : 'poster'} loading={q.isLoading}>
-      {q.data?.map((it) => (shows ? <LandscapeCard key={it.Id} it={it} /> : <PosterCard key={it.Id} it={it} />))}
+    <Row title={`Recently Added ${lib.Name}`} href={`/library/${lib.Id}`} kind="land" loading={q.isLoading}>
+      {q.data?.map((it) => <LandscapeCard key={it.Id} it={it} />)}
     </Row>
   );
 }
@@ -48,11 +48,10 @@ export function Home() {
   const resume = useQuery({ queryKey: ['resume'], queryFn: () => api.resume() });
   const nextUp = useQuery({ queryKey: ['nextup'], queryFn: () => api.nextUp() });
   const libs = (views.data?.Items ?? []).filter((v) => v.CollectionType === 'movies' || v.CollectionType === 'tvshows');
-  // Shows first, like the current home screen
-  libs.sort((a, b) => (a.CollectionType === 'tvshows' ? -1 : 0) - (b.CollectionType === 'tvshows' ? -1 : 0));
 
   return (
     <div className="page page--home">
+      <MediaBar />
       {!!resume.data?.Items.length && (
         <Row title="Continue Watching" kind="land">
           {resume.data.Items.map((it) => (

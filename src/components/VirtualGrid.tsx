@@ -62,7 +62,7 @@ export function VirtualGrid<T>({
           <div
             key={r.key}
             className="vgrid__row"
-            style={{ transform: `translateY(${r.start - offset}px)`, gridTemplateColumns: `repeat(${cols}, 1fr)`, gap, height: rowH - gap }}
+            style={{ transform: `translateY(${r.start - offset}px)`, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap, height: rowH - gap }}
           >
             {Array.from({ length: cols }, (_, c) => {
               const i = r.index * cols + c;

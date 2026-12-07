@@ -221,7 +221,7 @@ export const api = {
   views: () => jf<ItemsResult>('/UserViews', { query: { userId: uid() } }),
   resume: (limit = 24) =>
     jf<ItemsResult>('/UserItems/Resume', {
-      query: { userId: uid(), limit, mediaTypes: 'Video', fields: FIELDS, enableImageTypes: 'Primary,Backdrop,Thumb', imageTypeLimit: 1 },
+      query: { userId: uid(), limit, mediaTypes: 'Video', fields: FIELDS, imageTypeLimit: 1 },
     }),
   nextUp: (limit = 24) =>
     jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), limit, fields: FIELDS, enableResumable: false, imageTypeLimit: 1 } }),
@@ -231,6 +231,10 @@ export const api = {
     jf<Item>(`/Items/${id}`, { query: { userId: uid() } }),
   items: (query: Query, signal?: AbortSignal) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), fields: FIELDS, imageTypeLimit: 1, enableTotalRecordCount: true, ...query }, signal }),
+  featured: (limit = 10) =>
+    jf<ItemsResult>('/Items', {
+      query: { userId: uid(), includeItemTypes: 'Movie,Series', recursive: true, sortBy: 'Random', limit, imageTypes: 'Backdrop,Logo', fields: `${FIELDS},Overview,Genres,OfficialRating,RunTimeTicks`, imageTypeLimit: 1 },
+    }),
   nextUpFor: (seriesId: string) => jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), seriesId, limit: 1, enableResumable: true } }),
   personItems: (personId: string) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), personIds: personId, recursive: true, includeItemTypes: 'Movie,Series', sortBy: 'PremiereDate', sortOrder: 'Descending', fields: FIELDS, imageTypeLimit: 1 } }),
@@ -254,16 +258,27 @@ export function imageUrl(itemId: string, type: ImgType, opts: { tag?: string; wi
   return `${JF}/Items/${itemId}/Images/${type}${opts.index !== undefined ? `/${opts.index}` : ''}${qs(q)}`;
 }
 
-/** Best landscape image for a card: Thumb > Backdrop > parent images. */
-export function landscapeImage(it: Item, width: number) {
-  if (it.ImageTags?.Thumb) return imageUrl(it.Id, 'Thumb', { tag: it.ImageTags.Thumb, width });
-  if (it.Type === 'Episode' && it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
-  if (it.BackdropImageTags?.length) return imageUrl(it.Id, 'Backdrop', { tag: it.BackdropImageTags[0], width, index: 0 });
-  if (it.ParentThumbItemId && it.ParentThumbImageTag) return imageUrl(it.ParentThumbItemId, 'Thumb', { tag: it.ParentThumbImageTag, width });
+/**
+ * Best landscape art for a card, preferring images that already carry the title (Thumb / "landscape" art).
+ * Episodes use the show's thumb, like the classic home screen. When only a plain backdrop exists,
+ * `logo` is returned so the card can overlay the title logo on it.
+ */
+export function landscapeArt(it: Item, width: number): { src?: string; logo?: string } {
+  const logo = logoImage(it, Math.round(width * 0.6));
+  if (it.Type === 'Episode') {
+    if (it.ParentThumbItemId && it.ParentThumbImageTag) return { src: imageUrl(it.ParentThumbItemId, 'Thumb', { tag: it.ParentThumbImageTag, width }) };
+    if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.length)
+      return { src: imageUrl(it.ParentBackdropItemId, 'Backdrop', { tag: it.ParentBackdropImageTags[0], width, index: 0 }), logo };
+    if (it.ImageTags?.Primary) return { src: imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width }) };
+    return {};
+  }
+  if (it.ImageTags?.Thumb) return { src: imageUrl(it.Id, 'Thumb', { tag: it.ImageTags.Thumb, width }) };
+  if (it.BackdropImageTags?.length) return { src: imageUrl(it.Id, 'Backdrop', { tag: it.BackdropImageTags[0], width, index: 0 }), logo };
+  if (it.ParentThumbItemId && it.ParentThumbImageTag) return { src: imageUrl(it.ParentThumbItemId, 'Thumb', { tag: it.ParentThumbImageTag, width }) };
   if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.length)
-    return imageUrl(it.ParentBackdropItemId, 'Backdrop', { tag: it.ParentBackdropImageTags[0], width, index: 0 });
-  if (it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
-  return undefined;
+    return { src: imageUrl(it.ParentBackdropItemId, 'Backdrop', { tag: it.ParentBackdropImageTags[0], width, index: 0 }), logo };
+  if (it.ImageTags?.Primary) return { src: imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width }) };
+  return {};
 }
 export function posterImage(it: Item, width: number) {
   if (it.ImageTags?.Primary) return imageUrl(it.Id, 'Primary', { tag: it.ImageTags.Primary, width });
