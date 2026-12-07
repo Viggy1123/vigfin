@@ -201,6 +201,11 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .badge--br { bottom: 8px; right: 8px; }
 .badges-br { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .badges-br .badge { position: static; }
+.card__titleart {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 10% 8%; text-align: center; pointer-events: none;
+  font-size: clamp(18px, 1.9vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -0.01em; text-transform: uppercase;
+  color: #fff; text-shadow: 0 2px 12px #000, 0 0 2px #000; background: linear-gradient(transparent 40%, #0006);
+}
 .card__logo { position: absolute; left: 8%; right: 8%; top: 12%; bottom: 12%; width: 84%; height: 76%; object-fit: contain; filter: drop-shadow(0 2px 8px #000c); pointer-events: none; }
 .badge--played, .badge--ok { background: #22c55e; }
 .badge--pending { background: #f59e0b; color: #111; }

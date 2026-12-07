@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { api, landscapeArt } from '../api/jellyfin';
 import { seerr, tmdbImg, titleOf, yearOf, requestStatusLabel, MediaStatus, type SeerrRequest } from '../api/seerr';
 import { Img } from './Img';
 import { IStar } from './Icons';
@@ -13,12 +14,26 @@ export const RequestCard = memo(function RequestCard({ req, showUser }: { req: S
     queryFn: () => (type === 'tv' ? seerr.tvShow(req.media.tmdbId) : seerr.movie(req.media.tmdbId)),
     staleTime: 60 * 60_000,
   });
+  // Items already in Jellyfin use the same title-art thumbs as the rest of the app.
+  const jfId = req.media.jellyfinMediaId ?? undefined;
+  const jf = useQuery({ queryKey: ['item', jfId], queryFn: () => api.item(jfId!), enabled: !!jfId, staleTime: 10 * 60_000, retry: false });
+  const art = jf.data ? landscapeArt(jf.data, 560) : null;
   const available = req.media.status === MediaStatus.AVAILABLE || req.media.status === MediaStatus.PARTIALLY_AVAILABLE;
   const href = available && req.media.jellyfinMediaId ? `/item/${req.media.jellyfinMediaId}` : `/discover/${type}/${req.media.tmdbId}`;
   return (
     <Link to={href} className="card card--land">
       <div className="card__art">
-        <Img src={tmdbImg(d.data?.backdropPath, 'w780')} alt="" />
+        {art?.src ? (
+          <>
+            <Img src={art.src} alt="" />
+            {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" decoding="async" />}
+          </>
+        ) : (
+          <>
+            <Img src={tmdbImg(d.data?.backdropPath, 'w780')} alt="" />
+            {d.data && !(jfId && jf.isLoading) && <span className="card__titleart">{titleOf(d.data)}</span>}
+          </>
+        )}
         <span className={`badge badge--tr ${available ? 'badge--ok' : 'badge--pending'}`}>{available ? '✓' : requestStatusLabel(req.status)}</span>
         {d.data?.voteAverage ? (
           <span className="badge badge--br">
