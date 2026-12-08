@@ -69,14 +69,14 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
       ];
     default:
       return [
-        { to: '/favorites', label: 'Favorites', icon: <IHeart /> },
         ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <LibIcon /> })),
         ...lib(shows, 'TV Shows').map((l) => ({ ...l, icon: <LibIcon /> })),
-        { to: '/requests', label: 'Requests', icon: <IDownload /> },
-        { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
         { to: '/collections', label: 'Collections', icon: <CollIcon /> },
         { to: '/discover/movie', label: 'Discover Movies', icon: <DiscIcon /> },
         { to: '/discover/tv', label: 'Discover TV', icon: <DiscIcon /> },
+        { to: '/favorites', label: 'Favorites', icon: <IHeart /> },
+        { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
+        { to: '/requests', label: 'Requests', icon: <IDownload /> },
       ];
   }
 }
