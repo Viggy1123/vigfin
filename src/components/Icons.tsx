@@ -37,3 +37,15 @@ export const IGear = () => (<svg {...o}><circle cx="12" cy="12" r="3" /><path d=
 export const IPip = () => (<svg {...o}><rect x="3" y="5" width="18" height="14" rx="2" /><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor" /></svg>);
 export const IAirPlay = () => (<svg {...o}><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" /><path d="m12 15 5 6H7z" fill="currentColor" /></svg>);
 export const ICast = () => (<svg {...o}><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" /><path d="M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4" /><circle cx="2.5" cy="20" r=".8" fill="currentColor" /></svg>);
+export const IClose = () => (<svg {...o}><path d="M6 6l12 12M18 6 6 18" /></svg>);
+export const INextEp = () => (<svg {...p}><path d="M4 5.5v13a.8.8 0 0 0 1.2.7l10-6.5a.8.8 0 0 0 0-1.4l-10-6.5A.8.8 0 0 0 4 5.5Z" /><rect x="17.5" y="5" width="2.6" height="14" rx=".6" /></svg>);
+export const IEpisodes = () => (<svg {...o}><rect x="2.5" y="8" width="15" height="12" rx="1.5" /><path d="M6 4.5h14a1.5 1.5 0 0 1 1.5 1.5v10" /></svg>);
+export const ISubsBubble = () => (<svg {...o}><path d="M3.5 5.5h17v11H12l-4.5 3.5v-3.5h-4z" /><path d="M7 10h4M13 10h4M7 13h7" /></svg>);
+export const ISpeed = () => (<svg {...o}><path d="M4.2 17.5A9 9 0 1 1 19.8 17.5" /><path d="m12 13 4-5" /><circle cx="12" cy="13" r="1.2" fill="currentColor" /></svg>);
+export const IHelp = () => (<svg {...o}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8" /><circle cx="12" cy="17.2" r=".6" fill="currentColor" /></svg>);
+export const ISkip10 = ({ back }: { back?: boolean }) => (
+  <svg {...o} width={30} height={30}>
+    {back ? <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 3.5v3.7h3.7" /> : <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5v3.7h-3.7" />}
+    <text x="12" y="15.3" fontSize="7.6" textAnchor="middle" fill="currentColor" stroke="none" fontWeight="700" fontFamily="inherit">10</text>
+  </svg>
+);

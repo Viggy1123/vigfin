@@ -67,6 +67,16 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
         { to: '/collections', label: 'Collections' },
         { to: '/watchlist', label: 'My Stuff' },
       ];
+    case 'disney':
+      return [
+        { to: '/', label: 'Home', end: true, icon: <DsHome /> },
+        { to: '/search', label: 'Search', icon: <ISearch /> },
+        { to: '/watchlist', label: 'Watchlist', icon: <DsPlus /> },
+        ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <DsFilm /> })),
+        ...lib(shows, 'Series').map((l) => ({ ...l, icon: <DsTv /> })),
+        { to: '/discover/movie', label: 'Discover', icon: <DsStar /> },
+        { to: '/requests', label: 'Requests', icon: <IDownload /> },
+      ];
     default:
       return [
         ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <LibIcon /> })),
@@ -81,7 +91,13 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
   }
 }
 
-const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "vig's server" };
+const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "vig's server", disney: "Vig's" };
+const ds = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true } as const;
+const DsHome = () => (<svg {...ds}><path d="M12 3.2 2.8 11h2.7v9.3h5V14.5h3v5.8h5V11h2.7z" /></svg>);
+const DsPlus = () => (<svg {...ds}><path d="M10.8 4h2.4v6.8H20v2.4h-6.8V20h-2.4v-6.8H4v-2.4h6.8z" /></svg>);
+const DsStar = () => (<svg {...ds}><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" /></svg>);
+const DsFilm = () => (<svg {...ds}><path d="M4 4h16v16H4zm2 2v2h2V6zm10 0v2h2V6zM6 10v4h2v-4zm10 0v4h2v-4zM6 16v2h2v-2zm10 0v2h2v-2zm-6-10v12h4V6z" /></svg>);
+const DsTv = () => (<svg {...ds}><path d="M3 6h18v12H3zm2 2v8h14V8zm3 11.5h8V21H8z" /></svg>);
 
 export const Nav = memo(function Nav() {
   const nav = useNavigate();
@@ -116,6 +132,7 @@ export const Nav = memo(function Nav() {
       <Link to="/" className="nav__brand">
         {theme === 'vig' && <img src="/icon.svg" alt="" width={26} height={26} />}
         <span>{BRAND[theme]}</span>
+        {theme === 'disney' && <i className="nav__plus">+</i>}
       </Link>
       <nav className="nav__links">
         {links(theme, movies, shows).map((l) => (

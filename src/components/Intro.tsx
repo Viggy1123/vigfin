@@ -22,8 +22,8 @@ const stop = () => {
   playing = null;
   emit();
 };
-const LENGTH: Record<ThemeId, number> = { netflix: 3000, prime: 2700, apple: 2600, vig: 2500 };
-const BG: Record<ThemeId, string> = { netflix: '#000', prime: '#0f171e', apple: '#000', vig: '#0b0b0e' };
+const LENGTH: Record<ThemeId, number> = { netflix: 3000, prime: 2700, apple: 2600, vig: 2500, disney: 3000 };
+const BG: Record<ThemeId, string> = { netflix: '#000', prime: '#0f171e', apple: '#000', vig: '#0b0b0e', disney: 'radial-gradient(ellipse at 50% 120%, #1a3f8f 0%, #0a1240 45%, #040714 80%)' };
 
 // Ribbon palette for the Netflix-style dive: reds and pinks with a little purple (Vig's accent)
 const RIBBONS = Array.from({ length: 18 }, (_, i) => {
@@ -135,6 +135,28 @@ export function Intro() {
             </span>
           </div>
         </>
+      )}
+      {t === 'disney' && (
+        <div className="dsi">
+          <div className="dsi__stars" />
+          <div className="dsi__lockup">
+            <svg className="dsi__arc" viewBox="0 0 600 200" aria-hidden>
+              <defs>
+                <linearGradient id="dsiArc" x1="0" x2="1">
+                  <stop offset="0" stopColor="#fff" stopOpacity="0" />
+                  <stop offset="0.55" stopColor="#bfe9ff" />
+                  <stop offset="1" stopColor="#fff" />
+                </linearGradient>
+              </defs>
+              <path d="M40 190 C 140 20, 460 0, 580 120" fill="none" stroke="url(#dsiArc)" strokeWidth="5" strokeLinecap="round" pathLength="1" />
+            </svg>
+            <span className="dsi__spark" />
+            <div className="dsi__word">
+              <Letters text="Vig's" step={0.05} base={1.0} />
+              <span className="dsi__plus">+</span>
+            </div>
+          </div>
+        </div>
       )}
       {t === 'vig' && (
         <div className="vgi__lockup">

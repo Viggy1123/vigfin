@@ -116,7 +116,7 @@ export function SeekBar({
 
   return (
     <div className="seek">
-      <span>{fmt(shown)}</span>
+      <span className="seek__cur">{fmt(shown)}</span>
       <div
         ref={bar}
         className={`seek__bar ${scrub !== null ? 'seek__bar--drag' : ''}`}
@@ -172,7 +172,8 @@ export function SeekBar({
           </div>
         )}
       </div>
-      <span>-{fmt(total - shown)}</span>
+      <span className="seek__tot">{fmt(total)}</span>
+      <span className="seek__rem">-{fmt(total - shown)}</span>
     </div>
   );
 }

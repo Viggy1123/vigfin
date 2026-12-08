@@ -5,12 +5,13 @@ import { autoCap, LADDER, markSmooth, saveCap, shortLabel, stepBelow } from '../
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
-import { api, episodeLabel, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
+import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
 import { getPlayback, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
-import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio } from '../components/Icons';
+import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { appConfig } from '../lib/config';
+import { useTheme } from '../lib/theme';
 
 type WebkitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void;
@@ -20,7 +21,13 @@ type WebkitVideo = HTMLVideoElement & {
   webkitSetPresentationMode?: (m: string) => void;
 };
 
-type Menu = null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info';
+type Menu =
+  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info'
+  // themed panels
+  | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
+const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
+const SUB_SIZES = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
+type SubSize = keyof typeof SUB_SIZES;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const ASPECTS = { contain: 'Auto', cover: 'Cover', fill: 'Stretch' } as const;
 
@@ -60,6 +67,8 @@ export default function Player() {
   const [airplayOn, setAirplayOn] = useState(false);
   const [method, setMethod] = useState('');
   const hideTimer = useRef<number | undefined>(undefined);
+  const skin = useTheme();
+  const [subSize, setSubSize] = useState<SubSize>(() => (localStorage.getItem('vigfin.subsize') as SubSize) || 'medium');
   const menuOpen = useRef(false);
   menuOpen.current = menu !== null;
 
@@ -426,7 +435,19 @@ export default function Player() {
   const subs = streams.filter((s) => s.Type === 'Subtitle');
   const vstream = streams.find((s) => s.Type === 'Video');
   const nextEp = next.data?.Items[0];
-  const showNext = nextEp && nextEp.Id !== id && dur > 0 && time > dur - 45;
+  const isEp = it?.Type === 'Episode';
+  const seasonEps = useQuery({
+    queryKey: ['episodes', it?.SeriesId, it?.SeasonId],
+    queryFn: () => api.episodes(it!.SeriesId!, it!.SeasonId!),
+    enabled: isEp && !!it?.SeriesId && !!it?.SeasonId,
+    staleTime: 300_000,
+  });
+  const eps = seasonEps.data?.Items ?? [];
+  const epIdx = eps.findIndex((e) => e.Id === id);
+  const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? (nextEp && nextEp.Id !== id ? nextEp : undefined);
+  const similar = useQuery({ queryKey: ['similar', it?.SeriesId ?? id], queryFn: () => api.similar(it?.SeriesId ?? id), enabled: menu === 'ap-rec' && !!it });
+  const goTo = (target: string) => nav(`/play/${target}`, { replace: true });
+  const showNext = upNext && dur > 0 && time > dur - 45;
 
   // Remote control from the Jellyfin dashboard / other Jellyfin apps
   const remote = useRef<(c: RemoteCommand) => void>(() => {});
@@ -451,7 +472,7 @@ export default function Player() {
           if (c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
           break;
         case 'NextTrack':
-          if (nextEp && nextEp.Id !== id) nav(`/play/${nextEp.Id}`, { replace: true });
+          if (upNext) goTo(upNext.Id);
           break;
         case 'PreviousTrack':
           seekTo(0);
@@ -508,6 +529,363 @@ export default function Player() {
   const title = it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)} · ${it.Name}` : `${it.Name}${it.ProductionYear ? ` (${it.ProductionYear})` : ''}`) : '';
   const qualityLabel = quality ? shortLabel(quality) : `Auto (${shortLabel(actualBps())})`;
   const volLevel = muted ? 0 : volume;
+  const runtimeLabel = totalDur ? `${Math.floor(totalDur / 3600) ? `${Math.floor(totalDur / 3600)}h ` : ''}${Math.round((totalDur % 3600) / 60)}m` : '';
+
+  // ---------- shared pieces for the themed player layouts ----------
+  const showName = it ? (isEp ? (it.SeriesName ?? '') : it.Name) : '';
+  const seekBar = (
+    <SeekBar
+      time={time}
+      total={totalDur}
+      buffered={buffered}
+      chapters={chapters}
+      item={it}
+      sourceId={plan.current?.source.Id}
+      onSeek={seekTo}
+      onActivity={poke}
+    />
+  );
+  const volBar = (
+    <div className="volume__bar">
+      <div className="volume__fill" style={{ transform: `scaleX(${volLevel})` }} />
+      <span className="volume__thumb" style={{ left: `${volLevel * 100}%` }} />
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={volLevel}
+        aria-label="Volume"
+        onChange={(e) => {
+          setVolume(Number(e.target.value));
+          setMuted(false);
+        }}
+      />
+    </div>
+  );
+  const muteBtn = (
+    <button className="pbtn" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+      <IVol level={volLevel} />
+    </button>
+  );
+  const flip = (m: Menu) => setMenu(menu === m ? null : m);
+  const btn = (label: string, icon: React.ReactNode, onClick: () => void, extra = '') => (
+    <button className={`pbtn ${extra}`} onClick={onClick} aria-label={label} title={label}>
+      {icon}
+    </button>
+  );
+  const playBtn = (extra = '') => btn(paused ? 'Play' : 'Pause', paused ? <IPlay /> : <IPause />, toggle, `pbtn--play ${extra}`);
+  const back10 = (extra = '') => btn('Back 10 seconds', <ISkip10 back />, () => seek(-10), extra);
+  const fwd10 = (extra = '') => btn('Forward 10 seconds', <ISkip10 />, () => seek(10), extra);
+  const hasLang = subs.length > 0 || audios.length > 1;
+  const canPip = !!(document.pictureInPictureEnabled || video.current?.webkitSupportsPresentationMode);
+  const airplayBtn = airplayAvail
+    ? btn('AirPlay', <IAirPlay />, () => video.current?.webkitShowPlaybackTargetPicker?.(), airplayOn ? 'pbtn--on' : '')
+    : null;
+  const settingsBtn = (extra = '') => btn('Settings', <IGear />, () => setMenu(menu ? null : 'settings'), `${extra} ${menu === 'settings' ? 'pbtn--on' : ''}`);
+  const fullBtn = (extra = '') => btn('Fullscreen', <IFull />, fullscreen, extra);
+  const LangCol = ({ title, kind }: { title: string; kind: 'audio' | 'subs' }) => (
+    <div className="lang__col">
+      <h3>{title}</h3>
+      {kind === 'subs' && (
+        <button className={`lang__opt ${subIdx === -1 ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
+          Off
+        </button>
+      )}
+      {(kind === 'subs' ? subs : audios).map((s) => {
+        const on = kind === 'subs' ? subIdx === s.Index : audioIdx === s.Index;
+        return (
+          <button key={s.Index} className={`lang__opt ${on ? 'on' : ''}`} onClick={() => (kind === 'subs' ? chooseSub(s.Index) : chooseAudio(s.Index))}>
+            {s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const SubStyleCol = () => (
+    <div className="lang__col">
+      <h3>Subtitle Style</h3>
+      {(Object.keys(SUB_SIZES) as SubSize[]).map((k) => (
+        <button
+          key={k}
+          className={`lang__opt ${subSize === k ? 'on' : ''}`}
+          onClick={() => {
+            setSubSize(k);
+            localStorage.setItem('vigfin.subsize', k);
+          }}
+        >
+          {SUB_SIZES[k]}
+        </button>
+      ))}
+    </div>
+  );
+  const epThumb = (e: Item, w: number) => (e.ImageTags?.Primary ? imageUrl(e.Id, 'Primary', { tag: e.ImageTags.Primary, width: w }) : landscapeArt(e, w).src);
+  const EpisodeList = () => (
+    <>
+      <h3>{it?.ParentIndexNumber !== undefined ? `Season ${it.ParentIndexNumber}` : 'Episodes'}</h3>
+      <div className="eplist">
+        {eps.map((e) => {
+          const on = e.Id === id;
+          const src = on ? epThumb(e, 320) : undefined;
+          return (
+            <button key={e.Id} className={`eplist__ep ${on ? 'on' : ''}`} onClick={() => (on ? setMenu(null) : goTo(e.Id))}>
+              <span className="eplist__n">{e.IndexNumber}</span>
+              <span className="eplist__name">{e.Name}</span>
+              {on && (
+                <span className="eplist__more">
+                  {src && <img src={src} alt="" loading="lazy" />}
+                  {e.Overview && <span>{e.Overview}</span>}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+  const Tray = ({ items, play }: { items: Item[]; play: boolean }) => (
+    <div className="aptray__row">
+      {items.map((x) => {
+        const src = play ? epThumb(x, 400) : landscapeArt(x, 400).src;
+        return (
+          <button key={x.Id} className="aptray__card" onClick={() => (play ? goTo(x.Id) : nav(`/item/${x.Id}`))}>
+            <span className="aptray__img">{src && <img src={src} alt="" loading="lazy" />}</span>
+            <span className="aptray__t">{play && x.IndexNumber !== undefined ? `${x.IndexNumber}. ${x.Name}` : x.Name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  let skinUi: React.ReactNode = null;
+  if (skin === 'netflix') {
+    skinUi = (
+      <>
+        <div className="player__top nfp__top">
+          {btn('Back', <IBack />, () => nav(-1), 'nfp__back')}
+          <div className="controls__spacer" />
+          {airplayBtn}
+        </div>
+        <div className="player__bottom nfp">
+          {seekBar}
+          <div className="controls nfp__controls">
+            {playBtn()}
+            {back10()}
+            {fwd10()}
+            <div className="nfvol">
+              <div className="nfvol__pop">{volBar}</div>
+              {muteBtn}
+            </div>
+            <div className="nfp__title">
+              <b>{showName}</b>
+              {isEp && it && (
+                <span>
+                  {episodeLabel(it)} {it.Name}
+                </span>
+              )}
+            </div>
+            <div className="controls__spacer" />
+            {upNext && btn('Next Episode', <INextEp />, () => goTo(upNext.Id))}
+            {isEp && eps.length > 0 && btn('Episodes', <IEpisodes />, () => flip('episodes'), menu === 'episodes' ? 'pbtn--on' : '')}
+            {hasLang && btn('Audio & Subtitles', <ISubsBubble />, () => flip('nf-lang'), menu === 'nf-lang' ? 'pbtn--on' : '')}
+            {btn('Playback Speed', <ISpeed />, () => flip('nf-speed'), menu === 'nf-speed' ? 'pbtn--on' : '')}
+            {settingsBtn()}
+            {fullBtn()}
+          </div>
+        </div>
+      </>
+    );
+  } else if (skin === 'apple') {
+    skinUi = (
+      <>
+        <div className="player__top app__top">
+          {btn('Close', <IClose />, () => nav(-1), 'app__round')}
+          <div className="controls__spacer" />
+          {airplayBtn}
+          <div className="volume app__vol">
+            {muteBtn}
+            {volBar}
+          </div>
+        </div>
+        <div className="player__mid app__mid">
+          {back10()}
+          {playBtn()}
+          {fwd10()}
+        </div>
+        <div className="player__bottom app">
+          <div className="app__row">
+            <div className="app__titles">
+              <div className="app__show">{isEp ? showName : [it?.ProductionYear, it?.OfficialRating, it?.Genres?.[0]].filter(Boolean).join(' · ')}</div>
+              <div className="app__name">{it?.Name}</div>
+            </div>
+            <div className="app__btns">
+              {btn('Playback Speed', <ISpeed />, () => flip('ap-speed'), `app__round ${menu === 'ap-speed' ? 'pbtn--on' : ''}`)}
+              {subs.length > 0 && btn('Subtitles', <ICC />, () => flip('subs'), `app__round ${subIdx !== -1 ? 'pbtn--on' : ''}`)}
+              {audios.length > 1 && btn('Audio', <IAudio />, () => flip('audio'), 'app__round')}
+              {canPip && btn('Picture in Picture', <IPip />, pip, 'app__round')}
+              {settingsBtn('app__round')}
+              {fullBtn('app__round')}
+            </div>
+          </div>
+          {seekBar}
+          <div className="app__tabs">
+            <button className={menu === 'ap-info' ? 'on' : ''} onClick={() => flip('ap-info')}>
+              Info
+            </button>
+            <button className={menu === 'ap-rec' ? 'on' : ''} onClick={() => flip('ap-rec')}>
+              Recommended
+            </button>
+            {isEp && epIdx >= 0 && epIdx < eps.length - 1 && (
+              <button className={menu === 'ap-next' ? 'on' : ''} onClick={() => flip('ap-next')}>
+                Up Next
+              </button>
+            )}
+          </div>
+          {menu === 'ap-info' && it && (
+            <div className="aptray aptray--info">
+              <div>
+                <b>{isEp ? `${showName}: ${episodeLabel(it)}` : it.Name}</b>
+                <span>{[it.ProductionYear, it.OfficialRating, runtimeLabel, it.Genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</span>
+              </div>
+              <p>{it.Overview}</p>
+            </div>
+          )}
+          {menu === 'ap-rec' && (
+            <div className="aptray">{similar.data ? <Tray items={similar.data.Items.slice(0, 12)} play={false} /> : <Spinner />}</div>
+          )}
+          {menu === 'ap-next' && (
+            <div className="aptray">
+              <Tray items={eps.slice(epIdx + 1)} play />
+            </div>
+          )}
+        </div>
+      </>
+    );
+  } else if (skin === 'prime') {
+    skinUi = (
+      <>
+        <div className="player__top pvp__top">
+          <div className="pvp__title">
+            <b>{showName}</b>
+            {isEp && it && (
+              <span>
+                Season {it.ParentIndexNumber}, Ep. {it.IndexNumber} {it.Name}
+              </span>
+            )}
+          </div>
+          <div className="pvp__icons">
+            {hasLang && btn('Subtitles and Audio', <ISubsBubble />, () => flip('pv-lang'), menu === 'pv-lang' ? 'pbtn--on' : '')}
+            {settingsBtn()}
+            <div className="volume pvp__vol">
+              {volBar}
+              {muteBtn}
+            </div>
+            {airplayBtn}
+            {fullBtn()}
+            {btn('Close', <IClose />, () => nav(-1))}
+          </div>
+        </div>
+        <div className="player__mid pvp__mid">
+          {back10()}
+          {playBtn()}
+          {fwd10()}
+        </div>
+        <div className="player__bottom pvp">
+          {seekBar}
+          <div className="controls pvp__controls">
+            <div className="controls__spacer" />
+            {ends && <span className="controls__ends">Ends at {ends}</span>}
+            {upNext && (
+              <button className="pvp__nextep" onClick={() => goTo(upNext.Id)}>
+                Next episode <INextEp />
+              </button>
+            )}
+          </div>
+        </div>
+      </>
+    );
+  } else if (skin === 'disney') {
+    skinUi = (
+      <>
+        <div className="player__top dsp__top">
+          {btn('Back', <IBack />, () => nav(-1), 'dsp__back')}
+          <div className="dsp__title">
+            <b>{showName}</b>
+            {isEp && it && (
+              <span>
+                S{it.ParentIndexNumber}:E{it.IndexNumber} {it.Name}
+              </span>
+            )}
+          </div>
+          <div className="controls__spacer" />
+          {airplayBtn}
+          {hasLang && btn('Audio & Subtitles', <ISubsBubble />, () => flip('ds-lang'), menu === 'ds-lang' ? 'pbtn--on' : '')}
+          {settingsBtn()}
+          {fullBtn()}
+        </div>
+        <div className="player__mid dsp__mid">
+          {btn('Previous chapter', <IRew />, () => chapterJump(-1))}
+          {back10()}
+          {playBtn()}
+          {fwd10()}
+          {btn('Next chapter', <IFwd />, () => chapterJump(1))}
+        </div>
+        <div className="player__bottom dsp">
+          <div className="controls dsp__controls">
+            <div className="volume">
+              {muteBtn}
+              {volBar}
+            </div>
+            <div className="controls__spacer" />
+            {upNext && (
+              <button className="dsp__nextep" onClick={() => goTo(upNext.Id)}>
+                <INextEp /> Next Episode
+              </button>
+            )}
+          </div>
+          {seekBar}
+        </div>
+      </>
+    );
+  }
+
+  const panels = menu && PANELS.has(menu) && (
+    <div className={`ppanel ppanel--${menu}`} onMouseMove={(e) => e.stopPropagation()}>
+      {(menu === 'nf-lang' || menu === 'ds-lang') && (
+        <div className="lang">
+          {audios.length > 0 && <LangCol title="Audio" kind="audio" />}
+          <LangCol title="Subtitles" kind="subs" />
+        </div>
+      )}
+      {menu === 'pv-lang' && (
+        <div className="lang">
+          <LangCol title="Subtitles" kind="subs" />
+          {audios.length > 0 && <LangCol title="Audio Options" kind="audio" />}
+          <SubStyleCol />
+        </div>
+      )}
+      {menu === 'nf-speed' && (
+        <>
+          <h3>Playback Speed</h3>
+          <div className="nfspeed">
+            {[0.5, 0.75, 1, 1.25, 1.5].map((x) => (
+              <button key={x} className={speed === x ? 'on' : ''} onClick={() => setSpeed(x)}>
+                <i />
+                <span>{x === 1 ? '1x (Normal)' : `${x}x`}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {menu === 'ap-speed' &&
+        [2, 1.5, 1.25, 1, 0.75, 0.5].map((x) => (
+          <button key={x} className={`lang__opt ${speed === x ? 'on' : ''}`} onClick={() => (setSpeed(x), setMenu(null))}>
+            {x === 1 ? 'Normal' : `${x}x`}
+          </button>
+        ))}
+      {menu === 'episodes' && <EpisodeList />}
+    </div>
+  );
 
   const Opt = ({ on, onClick, children }: { on?: boolean; onClick: () => void; children: React.ReactNode }) => (
     <button className={`pm__opt ${on ? 'on' : ''}`} onClick={onClick}>
@@ -516,7 +894,7 @@ export default function Player() {
   );
 
   return (
-    <div className={`player ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={poke}>
+    <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={poke}>
       <video
         ref={video}
         className="player__video"
@@ -584,7 +962,7 @@ export default function Player() {
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onEnded={() => {
           if (repeat) return;
-          if (nextEp && nextEp.Id !== id) nav(`/play/${nextEp.Id}`, { replace: true });
+          if (upNext) goTo(upNext.Id);
           else nav(-1);
         }}
         onError={() => !hls.current && setError('This file could not be played here.')}
@@ -606,6 +984,8 @@ export default function Player() {
         </div>
       )}
 
+      {skin === 'vig' ? (
+        <>
       <div className="player__top">
         <button className="pbtn" onClick={() => nav(-1)} aria-label="Back">
           <IBack />
@@ -619,13 +999,6 @@ export default function Player() {
         )}
       </div>
 
-      {showNext && (
-        <button className="btn btn--grad player__next" onClick={() => nav(`/play/${nextEp.Id}`, { replace: true })}>
-          Next: {episodeLabel(nextEp)} {nextEp.Name}
-        </button>
-      )}
-
-      {toast && <div className="player__toast">{toast}</div>}
       <div className="player__bottom">
         <SeekBar
           time={time}
@@ -711,7 +1084,20 @@ export default function Player() {
         </div>
       </div>
 
-      {menu && (
+        </>
+      ) : (
+        skinUi
+      )}
+
+      {showNext && (
+        <button className="btn btn--grad player__next" onClick={() => goTo(upNext.Id)}>
+          Next: {episodeLabel(upNext)} {upNext.Name}
+        </button>
+      )}
+
+      {toast && <div className="player__toast">{toast}</div>}
+      {panels}
+      {menu && !PANELS.has(menu) && (
         <div className="pmenu" onMouseMove={(e) => e.stopPropagation()}>
           {menu === 'settings' && (
             <>

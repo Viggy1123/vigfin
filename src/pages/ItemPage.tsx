@@ -247,7 +247,7 @@ export default function ItemPage() {
   const logoFailed = failedLogo === id;
   const setLogoFailed = () => setFailedLogo(id);
   const lang = item.MediaSources?.[0]?.MediaStreams?.find((s) => s.Type === 'Audio' && s.IsDefault)?.Language;
-  if (theme !== 'vig') return <StyledDetail theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
+  if (theme !== 'vig' && theme !== 'disney') return <StyledDetail theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
 
   return (
     <div className="detail">

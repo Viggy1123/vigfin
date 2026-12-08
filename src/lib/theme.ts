@@ -5,6 +5,7 @@ export const THEMES = [
   { id: 'netflix', label: 'Netflix style', swatch: '#e50914' },
   { id: 'apple', label: 'Apple TV style', swatch: 'linear-gradient(135deg,#f5f5f7,#8e8e93)' },
   { id: 'prime', label: 'Prime Video style', swatch: '#1a98ff' },
+  { id: 'disney', label: 'Disney+ style', swatch: 'linear-gradient(135deg,#0b1e5b,#1fb5c9)' },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]['id'];
 
@@ -17,7 +18,7 @@ const subs = new Set<() => void>();
 export function applyTheme(id: ThemeId = current) {
   document.documentElement.dataset.theme = id;
   const meta = document.querySelector('meta[name=theme-color]');
-  meta?.setAttribute('content', id === 'netflix' ? '#141414' : id === 'apple' ? '#000000' : id === 'prime' ? '#0f171e' : '#0b0b0e');
+  meta?.setAttribute('content', id === 'netflix' ? '#141414' : id === 'apple' ? '#000000' : id === 'prime' ? '#0f171e' : id === 'disney' ? '#1a1d29' : '#0b0b0e');
 }
 export function setTheme(id: ThemeId) {
   current = id;
