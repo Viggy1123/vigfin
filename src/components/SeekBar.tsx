@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, JF, session, type Item, type TrickplayInfo } from '../api/jellyfin';
 
@@ -10,6 +10,9 @@ const fmt = (s: number) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 };
 
+/** What the player knows about trickplay, shown in Playback Info to make problems obvious. */
+export const trickplayStatus = { text: 'Checking…' };
+
 /** Picks the trickplay sheet closest to 320px wide for the playing media source. */
 function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
   const extra = useQuery({
@@ -19,7 +22,7 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
     staleTime: Infinity,
   });
   const data = item?.Trickplay ?? extra.data ?? undefined;
-  return useMemo(() => {
+  const tp = useMemo(() => {
     const all = data;
     if (!all || !item) return null;
     const bySource = (sourceId && all[sourceId]) || Object.values(all)[0];
@@ -30,6 +33,24 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
     const src = sourceId && all[sourceId] ? sourceId : Object.keys(all)[0];
     return { info, url: (n: number) => `${JF}/Videos/${item.Id}/Trickplay/${info.Width}/${n}.jpg?MediaSourceId=${src}&api_key=${session().token}` };
   }, [data, item, sourceId]);
+  // check the first tile sheet once, so Playback Info can say exactly what's wrong
+  useEffect(() => {
+    if (!item) return;
+    if (!tp) {
+      trickplayStatus.text = item.Trickplay || extra.isFetched ? 'None on the server for this file' : 'Checking…';
+      return;
+    }
+    const { info } = tp;
+    trickplayStatus.text = `${info.Width}px, ${info.ThumbnailCount} thumbs, checking image…`;
+    fetch(tp.url(0))
+      .then((r) => {
+        trickplayStatus.text = r.ok
+          ? `OK (${info.Width}px, ${info.ThumbnailCount} thumbs every ${info.Interval / 1000}s)`
+          : `Image request failed: HTTP ${r.status}`;
+      })
+      .catch((e) => (trickplayStatus.text = `Image request failed: ${e}`));
+  }, [tp, item, extra.isFetched]);
+  return tp;
 }
 
 function Thumb({ info, url, t }: { info: TrickplayInfo; url: (n: number) => string; t: number }) {

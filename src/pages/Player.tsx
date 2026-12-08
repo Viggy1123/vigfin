@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SeekBar } from '../components/SeekBar';
+import { SeekBar, trickplayStatus } from '../components/SeekBar';
 import { autoCap, LADDER, markSmooth, saveCap, shortLabel, stepBelow } from '../lib/autoQuality';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -698,6 +698,7 @@ export default function Player() {
               {plan.current?.source.Bitrate ? <div><span>Bitrate</span><b>{(plan.current.source.Bitrate / 1e6).toFixed(1)} Mbps</b></div> : null}
               <div><span>Output</span><b>{video.current ? `${video.current.videoWidth}x${video.current.videoHeight}` : ''}</b></div>
               {airplayOn && <div><span>AirPlay</span><b>On</b></div>}
+              <div><span>Trickplay</span><b>{trickplayStatus.text}</b></div>
             </div>
           )}
           {menu === 'subs' && (
