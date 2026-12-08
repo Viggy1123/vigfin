@@ -67,7 +67,7 @@ function PreviewBody({ item, rect, prime }: { item: Item; rect: DOMRect; prime: 
       onMouseEnter={previewKeep}
       onMouseLeave={previewLeave}
     >
-      <div className="hp__art" onClick={go} role="link">
+      <div className="hp__art" onClick={play} role="button" title={playable ? "Play" : "Open"}>
         {art.src && <img src={art.src} alt="" decoding="async" />}
         {art.logo && <img className="card__logo" src={art.logo} alt="" decoding="async" />}
         {!!pct && !ud.Played && (
