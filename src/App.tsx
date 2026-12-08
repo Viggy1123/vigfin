@@ -11,6 +11,7 @@ import { Login } from './pages/Login';
 
 // Everything but Home and Login is code-split so first paint stays small.
 const Library = lazy(() => import('./pages/Library'));
+const Explore = lazy(() => import('./pages/Explore'));
 const ItemPage = lazy(() => import('./pages/ItemPage'));
 const Collection = lazy(() => import('./pages/Collection'));
 const Collections = lazy(() => import('./pages/Collections'));
@@ -53,6 +54,7 @@ export function App() {
             <Route path="/requests" element={<Requests />} />
             <Route path="/discover/:type" element={<Discover />} />
             <Route path="/discover/:type/:id" element={<DiscoverDetail />} />
+            <Route path="/explore/:key" element={<Explore />} />
             <Route path="/search" element={<Search />} />
             <Route path="/play/:id" element={<Player />} />
             <Route path="*" element={<Navigate to="/" replace />} />

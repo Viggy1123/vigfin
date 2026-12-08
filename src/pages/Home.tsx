@@ -85,8 +85,8 @@ function VigHome() {
         <LatestRow key={l.Id} lib={l} title={`Recently Added ${l.Name}`} />
       ))}
       <RequestsRow title="My Requests" />
-      <SeerrRow title="Discover Movies" k="movies" fn={() => seerr.movies()} href="/discover/movie" />
-      <SeerrRow title="Discover TV Shows" k="tv" fn={() => seerr.tv()} href="/discover/tv" />
+      <SeerrRow title="Discover Movies" k="movies" fn={() => seerr.movies()} href="/explore/movies" />
+      <SeerrRow title="Discover TV Shows" k="tv" fn={() => seerr.tv()} href="/explore/tv" />
     </>
   );
 }
@@ -109,9 +109,9 @@ function NetflixHome() {
       <ItemsRow title="My List" items={list.data?.Items} href="/watchlist" />
       {shows && <LatestRow lib={shows} title="TV Shows" />}
       <TopRow title="Top 10 TV Shows Today" type="Series" />
-      <SeerrRow title="Trending Now" k="trending" fn={() => seerr.trending()} landscape href="/discover/movie" />
+      <SeerrRow title="Trending Now" k="trending" fn={() => seerr.trending()} landscape href="/explore/trending" />
       <RequestsRow title="Your Requests" />
-      <SeerrRow title="Coming Soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/discover/movie" />
+      <SeerrRow title="Coming Soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/explore/upcoming-movies" />
     </>
   );
 }
@@ -130,8 +130,8 @@ function AppleHome() {
       <TopRow title="Top Movies" type="Movie" />
       <ItemsRow title="Watchlist" items={list.data?.Items} kind="poster" href="/watchlist" />
       <TopRow title="Top TV Shows" type="Series" />
-      <SeerrRow title="Coming to Theaters" k="upcoming-movies" fn={() => seerr.upcomingMovies()} href="/discover/movie" />
-      <SeerrRow title="Trending" k="trending" fn={() => seerr.trending()} href="/discover/movie" />
+      <SeerrRow title="Coming to Theaters" k="upcoming-movies" fn={() => seerr.upcomingMovies()} href="/explore/upcoming-movies" />
+      <SeerrRow title="Trending" k="trending" fn={() => seerr.trending()} href="/explore/trending" />
       <RequestsRow title="Requests" />
     </>
   );
@@ -151,8 +151,8 @@ function PrimeHome() {
       {shows && <LatestRow lib={shows} title="Recently added TV" />}
       <ItemsRow title="My Stuff" items={list.data?.Items} href="/watchlist" />
       <TopRow title="Top 10 TV shows" type="Series" />
-      <SeerrRow title="Coming soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/discover/movie" />
-      <SeerrRow title="Popular movies" k="movies" fn={() => seerr.movies()} landscape href="/discover/movie" />
+      <SeerrRow title="Coming soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/explore/upcoming-movies" />
+      <SeerrRow title="Popular movies" k="movies" fn={() => seerr.movies()} landscape href="/explore/movies" />
       <RequestsRow title="Your requests" />
     </>
   );

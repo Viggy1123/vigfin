@@ -941,3 +941,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 [data-theme='netflix'] .row .badge--played, [data-theme='prime'] .row .badge--played { display: none; }
 .nf-episodes select, .pv-select { height: auto; line-height: 1.3; }
 [data-theme='prime'] .mb-slide__content { left: clamp(28px, 6vw, 90px); }
+/* click-and-drag rows */
+.row__track--drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.row__track--drag > * { pointer-events: none; }
+.row__track img { -webkit-user-drag: none; }

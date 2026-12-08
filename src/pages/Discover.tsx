@@ -10,7 +10,7 @@ function SRow({ title, k, fn, filter }: { title: string; k: string; fn: () => Pr
   const q = useQuery({ queryKey: ['seerr', 'discover', k], queryFn: fn, staleTime: 30 * 60_000 });
   const list = (q.data?.results ?? []).filter((r) => r.mediaType !== 'person' && (!filter || r.mediaType === filter));
   return (
-    <Row title={title} loading={q.isLoading}>
+    <Row title={title} loading={q.isLoading} href={`/explore/${k}`}>
       {list.map((r) => (
         <SeerrCard key={r.id} r={r} />
       ))}
@@ -35,14 +35,12 @@ export default function Discover() {
         <>
           <SRow title="Trending shows this week" k="trending-tv" fn={() => seerr.trending()} filter="tv" />
           <SRow title="Popular shows" k="tv" fn={() => seerr.tv()} />
-          <SRow title="Popular shows, page 2" k="tv2" fn={() => seerr.tv(2)} />
           <SRow title="Upcoming shows" k="upcoming-tv" fn={() => seerr.upcomingTv()} />
         </>
       ) : (
         <>
           <SRow title="Trending movies this week" k="trending-movie" fn={() => seerr.trending()} filter="movie" />
           <SRow title="Popular movies" k="movies" fn={() => seerr.movies()} />
-          <SRow title="Popular movies, page 2" k="movies2" fn={() => seerr.movies(2)} />
           <SRow title="Upcoming movies" k="upcoming-movies" fn={() => seerr.upcomingMovies()} />
         </>
       )}
