@@ -826,15 +826,13 @@ export default function Player() {
           {fullBtn()}
         </div>
         <div className="player__mid dsp__mid">
-          {btn('Previous chapter', <IRew />, () => chapterJump(-1))}
           {back10()}
           {playBtn()}
           {fwd10()}
-          {btn('Next chapter', <IFwd />, () => chapterJump(1))}
         </div>
         <div className="player__bottom dsp">
           <div className="controls dsp__controls">
-            <div className="volume">
+            <div className="volume dsp__vol">
               {muteBtn}
               {volBar}
             </div>

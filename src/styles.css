@@ -1450,3 +1450,22 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   .lang__col { min-width: 140px; flex: 1; }
   .nfspeed { gap: 18px; }
 }
+/* Disney+ player, closer to the real one */
+.player--disney .player__top { background: linear-gradient(#000000d9, #00000080 55%, transparent); padding-bottom: 90px; }
+.player--disney .player__bottom { background: linear-gradient(transparent, #00000099 40%, #000000e0); padding-top: 120px; }
+.player--disney .dsp__title b { text-shadow: 0 2px 12px #0009; }
+.player--disney .dsp__title span { color: #f9f9f9cc; font-size: 18px; text-shadow: 0 1px 8px #0009; }
+.dsp__mid { gap: clamp(40px, 8vw, 120px); }
+.dsp__mid .pbtn { width: 76px; height: 76px; }
+.dsp__mid .pbtn svg { width: 46px; height: 46px; filter: drop-shadow(0 2px 8px #0008); }
+.dsp__mid .pbtn--play { width: 110px; height: 110px; }
+.dsp__mid .pbtn--play svg { width: 84px; height: 84px; }
+.player--disney .dsp__mid .pbtn:hover { transform: scale(1.1); }
+.dsp__vol .volume__bar { width: 0; margin: 0; opacity: 0; transition: opacity 0.15s; }
+.dsp__vol:hover .volume__bar, .dsp__vol:focus-within .volume__bar { width: 110px; opacity: 1; margin-left: 4px; }
+.dsp__vol .volume__fill, .dsp__vol .volume__thumb { background: #f9f9f9; }
+.player--disney .seek { gap: 18px; }
+.player--disney .seek__rem { min-width: 56px; text-align: right; }
+.player--disney .seek__bar:hover .seek__track, .player--disney .seek__bar--drag .seek__track { transform: scaleY(2); }
+.dsp__nextep { height: 46px; border-radius: 6px; box-shadow: 0 4px 16px #0006; }
+.player--disney .player__top .pbtn svg { width: 30px; height: 30px; }
