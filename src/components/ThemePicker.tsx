@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { setTheme, THEMES, useTheme } from '../lib/theme';
+import { playIntro } from './Intro';
 
 export function ThemePicker() {
   const theme = useTheme();
@@ -38,7 +39,10 @@ export function ThemePicker() {
               aria-selected={t.id === theme}
               className={`theme__opt ${t.id === theme ? 'on' : ''}`}
               onClick={() => {
-                setTheme(t.id);
+                if (t.id !== theme) {
+                  playIntro(t.id);
+                  setTheme(t.id);
+                }
                 setOpen(false);
               }}
             >

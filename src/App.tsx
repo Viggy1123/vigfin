@@ -7,6 +7,7 @@ import { Nav } from './components/Nav';
 import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
+import { Intro } from './components/Intro';
 import { Login } from './pages/Login';
 
 // Everything but Home and Login is code-split so first paint stays small.
@@ -63,6 +64,7 @@ export function App() {
       </main>
       <HoverPreview />
       <ItemMenu />
+      <Intro />
     </>
   );
 }

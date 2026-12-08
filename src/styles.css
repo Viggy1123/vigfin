@@ -945,3 +945,86 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .row__track--drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .row__track--drag > * { pointer-events: none; }
 .row__track img { -webkit-user-drag: none; }
+
+/* =====================================================================
+   THEME INTROS (play after switching themes; transform/opacity only)
+   ===================================================================== */
+.intro { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; overflow: hidden; cursor: pointer; animation: introOut var(--len) linear both; }
+@keyframes introOut { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+.intro__stage { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.intro__word { position: relative; z-index: 2; white-space: nowrap; }
+
+/* Netflix style: red wordmark punches in, then the camera dives through it into light streaks */
+.intro--netflix { background: #000; }
+.intro--netflix .intro__word {
+  font: 400 clamp(90px, 17vw, 260px) / 1 'Bebas Neue', 'Arial Narrow', sans-serif; color: #e50914; letter-spacing: 0.02em;
+  text-shadow: 0 6px 24px #00000080; animation: nfWord 2.6s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+@keyframes nfWord {
+  0% { opacity: 0; transform: scale(0.8); }
+  12% { opacity: 1; transform: scale(1.04); }
+  20% { transform: scale(1); }
+  42% { opacity: 1; transform: scale(1.08); }
+  70% { opacity: 0; transform: scale(9); }
+  100% { opacity: 0; transform: scale(9); }
+}
+.intro__streaks { position: absolute; left: 50%; top: 0; bottom: 0; width: min(80vw, 900px); transform: translateX(-50%); }
+.intro__streaks i {
+  position: absolute; top: -10%; bottom: -10%; width: 2.6%; border-radius: 40%; box-shadow: 0 0 22px currentColor; opacity: 0; transform: scaleX(0.3) scaleY(0);
+  animation: nfStreak 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes nfStreak {
+  0% { opacity: 0; transform: scaleX(0.3) scaleY(0); }
+  25% { opacity: 1; transform: scaleX(1) scaleY(1); }
+  100% { opacity: 0; transform: scaleX(2.6) scaleY(1.3) translateY(-4%); }
+}
+
+/* Prime style: wordmark rises, a blue light line draws beneath it, then a soft blue bloom */
+.intro--prime { background: radial-gradient(ellipse at center, #13212d 0%, #0f171e 60%); }
+.intro--prime .intro__stage { grid-template-rows: auto auto auto; align-content: center; gap: 0; }
+.intro--prime .intro__word {
+  font: 800 clamp(48px, 8vw, 120px) / 1 'Amazon Ember', 'Inter Variable', sans-serif; color: #fff; letter-spacing: -0.03em;
+  animation: pvWord 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes pvWord { 0% { opacity: 0; transform: translateY(24px) scale(0.96); } 22% { opacity: 1; transform: none; } 80% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.04); } }
+.intro__line {
+  width: clamp(220px, 34vw, 520px); height: 6px; margin-top: 14px; border-radius: 6px; z-index: 2;
+  background: linear-gradient(90deg, #1a98ff00, #1a98ff 25%, #79d0ff 60%, #1a98ff); transform-origin: left; transform: scaleX(0);
+  animation: pvLine 2.4s cubic-bezier(0.6, 0, 0.2, 1) both; box-shadow: 0 0 18px #1a98ffaa;
+}
+@keyframes pvLine { 0%, 18% { transform: scaleX(0); opacity: 1; } 45% { transform: scaleX(1); } 80% { opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.intro__sub { z-index: 2; margin-top: 12px; font: 600 clamp(16px, 1.8vw, 24px) / 1 'Inter Variable', sans-serif; letter-spacing: 0.5em; color: #aab6c0; text-transform: uppercase; animation: pvSub 2.4s ease both; }
+@keyframes pvSub { 0%, 35% { opacity: 0; transform: translateY(6px); } 55%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.intro__glow { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; background: radial-gradient(circle, #1a98ff55 0%, #1a98ff00 65%); animation: pvGlow 2.4s ease both; }
+@keyframes pvGlow { 0%, 30% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
+
+/* Apple TV style: calm fade up of a silver wordmark with a single light sweep */
+.intro--apple { background: #000; }
+.intro--apple .intro__word {
+  display: flex; align-items: center; gap: 0.18em; font: 600 clamp(54px, 9vw, 130px) / 1 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', sans-serif;
+  letter-spacing: -0.035em; color: #f5f5f7; animation: apWord 2.3s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+@keyframes apWord { 0% { opacity: 0; transform: scale(0.9); } 30% { opacity: 1; transform: scale(1); } 78% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.03); } }
+.intro__shine {
+  position: absolute; z-index: 3; top: 30%; bottom: 30%; left: 50%; width: 18vw; margin-left: -9vw; pointer-events: none;
+  background: linear-gradient(100deg, #fff0 0%, #ffffff40 50%, #fff0 100%); mix-blend-mode: overlay; transform: translateX(-60vw) skewX(-18deg);
+  animation: apShine 2.3s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+@keyframes apShine { 0%, 32% { transform: translateX(-60vw) skewX(-18deg); } 70%, 100% { transform: translateX(60vw) skewX(-18deg); } }
+
+/* Vig's default: the icon spins in inside a gradient ring, name slides out beside it */
+.intro--vig { background: radial-gradient(circle at center, #16122a 0%, #0b0b0e 65%); }
+.intro--vig .intro__stage { grid-auto-flow: column; justify-content: center; gap: 22px; }
+.intro__ring {
+  position: absolute; left: 50%; top: 50%; width: 165%; height: 165%; margin: -82.5% 0 0 -82.5%; border-radius: 50%;
+  background: conic-gradient(from 0deg, #8b5cf6, #22d3ee, #8b5cf6); opacity: 0;
+  -webkit-mask: radial-gradient(circle, transparent 64%, #000 65%, #000 67%, transparent 68%); mask: radial-gradient(circle, transparent 64%, #000 65%, #000 67%, transparent 68%);
+  animation: vgRing 2.2s ease both;
+}
+@keyframes vgRing { 0% { opacity: 0; transform: scale(0.5) rotate(0); } 35% { opacity: 1; } 80% { opacity: 0.6; transform: scale(1.1) rotate(220deg); } 100% { opacity: 0; transform: scale(1.4) rotate(300deg); } }
+.intro__mark { position: relative; z-index: 2; display: grid; place-items: center; }
+.intro__icon { position: relative; width: clamp(64px, 9vw, 120px); height: auto; z-index: 2; animation: vgIcon 2.2s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes vgIcon { 0% { opacity: 0; transform: scale(0.3) rotate(-120deg); } 28% { opacity: 1; transform: none; } 82% { opacity: 1; } 100% { opacity: 0; transform: scale(1.06); } }
+.intro--vig .intro__word { font: 800 clamp(38px, 6vw, 84px) / 1 'Inter Variable', sans-serif; letter-spacing: -0.02em; color: #fff; animation: vgWord 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes vgWord { 0%, 18% { opacity: 0; transform: translateX(-24px); } 42% { opacity: 1; transform: none; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .intro { display: none; } }
