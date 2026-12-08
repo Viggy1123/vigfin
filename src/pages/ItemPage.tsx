@@ -222,6 +222,7 @@ export default function ItemPage() {
   const item = q.data;
   const isSeries = item?.Type === 'Series';
   const nextUp = useQuery({ queryKey: ['nextup', 'series', id], queryFn: () => api.nextUpFor(id), enabled: isSeries });
+  const [failedLogo, setFailedLogo] = useState('');
   const similar = useQuery({ queryKey: ['similar', id], queryFn: () => api.similar(id), enabled: item?.Type === 'Movie' || isSeries });
 
   useEffect(() => {
@@ -243,6 +244,8 @@ export default function ItemPage() {
   const resumeTicks = isSeries ? next?.UserData?.PlaybackPositionTicks : item.UserData?.PlaybackPositionTicks;
   const backdrop = backdropImage(item, 1600);
   const logo = logoImage(item, 700);
+  const logoFailed = failedLogo === id;
+  const setLogoFailed = () => setFailedLogo(id);
   const lang = item.MediaSources?.[0]?.MediaStreams?.find((s) => s.Type === 'Audio' && s.IsDefault)?.Language;
   if (theme !== 'vig') return <StyledDetail theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
 
@@ -261,12 +264,25 @@ export default function ItemPage() {
           ) : null}
         </div>
         <div className="detail__info">
-          {item.Type === 'Episode' && (
-            <Link to={`/item/${item.SeriesId}`} className="detail__series">
-              {item.SeriesName} · {episodeLabel(item)}
-            </Link>
+          {item.Type === 'Episode' ? (
+            <>
+              {logo && !logoFailed ? (
+                <Link to={`/item/${item.SeriesId}`} title={item.SeriesName}>
+                  <img className="detail__logo detail__logo--series" src={logo} alt={item.SeriesName} decoding="async" onError={setLogoFailed} />
+                </Link>
+              ) : (
+                <Link to={`/item/${item.SeriesId}`} className="detail__series">
+                  {item.SeriesName}
+                </Link>
+              )}
+              <div className="detail__eplabel">{episodeLabel(item)}</div>
+              <h1 className="detail__title detail__title--ep">{item.Name}</h1>
+            </>
+          ) : logo && !logoFailed ? (
+            <img className="detail__logo" src={logo} alt={item.Name} decoding="async" onError={setLogoFailed} />
+          ) : (
+            <h1 className="detail__title">{item.Name}</h1>
           )}
-          {logo && item.Type !== 'Episode' ? <img className="detail__logo" src={logo} alt={item.Name} decoding="async" /> : <h1 className="detail__title">{item.Name}</h1>}
           <div className="meta">
             {yearRange(item) && <span>{yearRange(item)}</span>}
             {!!item.RunTimeTicks && <span>{runtime(item.RunTimeTicks)}</span>}

@@ -8,6 +8,7 @@ import { api, episodeLabel, JF, TICKS_PER_SEC, type Item, type MediaStream, type
 import { getPlayback, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio } from '../components/Icons';
 import { Spinner } from '../components/Status';
+import { PlayerLoader } from '../components/PlayerLoader';
 import { appConfig } from '../lib/config';
 
 type WebkitVideo = HTMLVideoElement & {
@@ -52,6 +53,7 @@ export default function Player() {
   const [quality, setQuality] = useState<number | undefined>(() => Number(localStorage.getItem('vigfin.quality')) || undefined);
   const [autoBps, setAutoBps] = useState(autoCap);
   const [toast, setToast] = useState('');
+  const [started, setStarted] = useState(false);
   const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, smoothSecs: 0, lastT: 0, smoothMarked: false });
   const [airplayAvail, setAirplayAvail] = useState(false);
   const [airplayOn, setAirplayOn] = useState(false);
@@ -280,6 +282,8 @@ export default function Player() {
     }, 3000);
   }, []);
 
+  useEffect(() => setStarted(false), [id]);
+
   // restart the auto-hide countdown once a menu closes
   useEffect(() => {
     if (!menu) poke();
@@ -454,7 +458,10 @@ export default function Player() {
           const r = report({ IsPaused: true });
           if (r) reportProgress(r);
         }}
-        onLoadedData={(e) => e.currentTarget.getAttribute('poster') && e.currentTarget.removeAttribute('poster')}
+        onLoadedData={(e) => {
+          if (e.currentTarget.getAttribute('poster')) e.currentTarget.removeAttribute('poster');
+          if (e.currentTarget.paused) setStarted(true);
+        }}
         onSeeking={() => (abr.current.seekAt = performance.now())}
         onWaiting={() => {
           if (ignoringStalls() || quality !== undefined) return;
@@ -465,6 +472,7 @@ export default function Player() {
           a.timer = window.setTimeout(() => video.current && !video.current.paused && video.current.readyState < 3 && stepDown(), 2500);
         }}
         onPlaying={(e) => {
+          setStarted(true);
           if (e.currentTarget.getAttribute('poster')) e.currentTarget.removeAttribute('poster');
           const a = abr.current;
           window.clearTimeout(a.timer);
@@ -501,7 +509,8 @@ export default function Player() {
         }}
         onError={() => !hls.current && setError('This file could not be played here.')}
       />
-      {!ready && !error && <Spinner full />}
+      {!started && !error && <PlayerLoader item={it} />}
+      {started && !ready && !error && <Spinner full />}
       {airplayOn && (
         <div className="player__airplay">
           <IAirPlay />
