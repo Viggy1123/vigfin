@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useDragScroll } from '../lib/dragScroll';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, episodeLabel, imageUrl, landscapeArt, logoImage, runtime, yearRange, TICKS_PER_SEC, type Item } from '../api/jellyfin';
@@ -297,10 +298,12 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
 // =====================================================================
 function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
   const nav = useNavigate();
+  const epTrack = useRef<HTMLDivElement>(null);
   const toggle = useUserDataToggle(item);
   const u = item.UserData ?? {};
   const isSeries = item.Type === 'Series';
   const ep = useEpisodes(item);
+  useDragScroll(epTrack, `${ep.loading}${ep.current}`);
   const logo = logoImage(item, 800);
   const [more, setMore] = useState(false);
   const directors = people(item, 'Director');
@@ -375,7 +378,7 @@ function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
             {ep.loading ? (
               <Spinner />
             ) : (
-              <div className="row__track ap-eps">
+              <div className="row__track ap-eps" ref={epTrack}>
                 {ep.episodes.map((e) => (
                   <Link key={e.Id} to={playHref(e.Id, e.UserData?.PlaybackPositionTicks)!} className="ap-ep">
                     <div className="ap-ep__img">

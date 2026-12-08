@@ -6,6 +6,8 @@ import type { Item } from '../api/jellyfin';
 export interface Preview {
   item: Item;
   rect: DOMRect;
+  /** the row the card lives in, so a drag can start on the preview */
+  track?: HTMLElement | null;
   context?: 'resume';
 }
 let state: Preview | null = null;
@@ -23,7 +25,7 @@ export function previewEnter(item: Item, el: HTMLElement, context?: 'resume') {
   window.clearTimeout(hideTimer);
   const delay = state ? 120 : t === 'netflix' ? 450 : 350;
   timer = window.setTimeout(() => {
-    state = { item, rect: el.getBoundingClientRect(), context };
+    state = { item, rect: el.getBoundingClientRect(), context, track: el.closest<HTMLElement>('.row__track') };
     emit();
   }, delay);
 }

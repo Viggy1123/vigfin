@@ -1061,3 +1061,4 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .seekprev__time { font-size: 14px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #000000b3; color: #fff; }
 /* Netflix/Prime: the hover preview carries its own ⋮ button, and it would cover the card's ⋮ anyway */
 @media (hover: hover) { [data-theme='netflix'] .card__more, [data-theme='prime'] .card__more { display: none; } }
+html.dragging, html.dragging * { cursor: grabbing !important; user-select: none; }

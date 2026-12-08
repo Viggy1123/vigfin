@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, landscapeArt, runtime, yearRange, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
 import { hidePreview, previewKeep, previewLeave, usePreview } from '../lib/hoverPreview';
 import { openItemMenu } from '../lib/itemMenu';
+import { beginDrag } from '../lib/dragScroll';
 import { useTheme } from '../lib/theme';
 import { IStar } from './Icons';
 
@@ -18,10 +19,10 @@ export function HoverPreview() {
   const p = usePreview();
   const theme = useTheme();
   if (!p || (theme !== 'netflix' && theme !== 'prime')) return null;
-  return <PreviewBody key={p.item.Id} item={p.item} rect={p.rect} prime={theme === 'prime'} />;
+  return <PreviewBody key={p.item.Id} item={p.item} rect={p.rect} track={p.track} prime={theme === 'prime'} />;
 }
 
-function PreviewBody({ item, rect, prime }: { item: Item; rect: DOMRect; prime: boolean }) {
+function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; track?: HTMLElement | null; prime: boolean }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [ud, setUd] = useState<UserData>(item.UserData ?? {});
@@ -66,6 +67,11 @@ function PreviewBody({ item, rect, prime }: { item: Item; rect: DOMRect; prime: 
       style={{ left, top, width: w, transformOrigin: `${originX}px ${artH / 2}px`, ['--hp-from' as string]: String(1 / scale) }}
       onMouseEnter={previewKeep}
       onMouseLeave={previewLeave}
+      onPointerDown={(e) => {
+        // drag sideways on the preview scrolls the row underneath it
+        if (track && !(e.target as HTMLElement).closest('button')) beginDrag(track, e);
+      }}
+      onDragStart={(e) => e.preventDefault()}
     >
       <div className="hp__art" onClick={play} role="button" title={playable ? "Play" : "Open"}>
         {art.src && <img src={art.src} alt="" decoding="async" />}
