@@ -577,7 +577,8 @@ export default function Player() {
   const playBtn = (extra = '') => btn(paused ? 'Play' : 'Pause', paused ? <IPlay /> : <IPause />, toggle, `pbtn--play ${extra}`);
   const back10 = (extra = '') => btn('Back 10 seconds', <ISkip10 back />, () => seek(-10), extra);
   const fwd10 = (extra = '') => btn('Forward 10 seconds', <ISkip10 />, () => seek(10), extra);
-  const hasLang = subs.length > 0 || audios.length > 1;
+  // always offered, like the real apps; lists "Off" when the file has no subtitles
+  const hasLang = true;
   const canPip = !!(document.pictureInPictureEnabled || video.current?.webkitSupportsPresentationMode);
   const airplayBtn = airplayAvail
     ? btn('AirPlay', <IAirPlay />, () => video.current?.webkitShowPlaybackTargetPicker?.(), airplayOn ? 'pbtn--on' : '')
@@ -592,6 +593,7 @@ export default function Player() {
           Off
         </button>
       )}
+      {kind === 'subs' && !subs.length && <span className="lang__none">None in this file</span>}
       {(kind === 'subs' ? subs : audios).map((s) => {
         const on = kind === 'subs' ? subIdx === s.Index : audioIdx === s.Index;
         return (
@@ -720,7 +722,7 @@ export default function Player() {
             </div>
             <div className="app__btns">
               {btn('Playback Speed', <ISpeed />, () => flip('ap-speed'), `app__round ${menu === 'ap-speed' ? 'pbtn--on' : ''}`)}
-              {subs.length > 0 && btn('Subtitles', <ICC />, () => flip('subs'), `app__round ${subIdx !== -1 ? 'pbtn--on' : ''}`)}
+              {btn('Subtitles', <ICC />, () => flip('subs'), `app__round ${subIdx !== -1 ? 'pbtn--on' : ''}`)}
               {audios.length > 1 && btn('Audio', <IAudio />, () => flip('audio'), 'app__round')}
               {canPip && btn('Picture in Picture', <IPip />, pip, 'app__round')}
               {settingsBtn('app__round')}
@@ -1036,11 +1038,9 @@ export default function Player() {
           <button className="pbtn" onClick={toggleFav} aria-label="Favorite" title="Favorite">
             <IHeart on={it?.UserData?.IsFavorite} />
           </button>
-          {subs.length > 0 && (
-            <button className={`pbtn ${subIdx !== -1 ? 'pbtn--on' : ''}`} onClick={() => setMenu(menu === 'subs' ? null : 'subs')} aria-label="Subtitles" title="Subtitles">
-              <ICC />
-            </button>
-          )}
+          <button className={`pbtn ${subIdx !== -1 ? 'pbtn--on' : ''}`} onClick={() => setMenu(menu === 'subs' ? null : 'subs')} aria-label="Subtitles" title="Subtitles">
+            <ICC />
+          </button>
           {audios.length > 1 && (
             <button className="pbtn" onClick={() => setMenu(menu === 'audio' ? null : 'audio')} aria-label="Audio track" title="Audio track">
               <IAudio />
@@ -1101,6 +1101,16 @@ export default function Player() {
         <div className="pmenu" onMouseMove={(e) => e.stopPropagation()}>
           {menu === 'settings' && (
             <>
+              <button className="pm__row" onClick={() => setMenu('subs')}>
+                <span>Subtitles</span>
+                <span className="pm__val">{subIdx === -1 ? 'Off' : (subs.find((x) => x.Index === subIdx)?.Language ?? 'On')}</span>
+              </button>
+              {audios.length > 1 && (
+                <button className="pm__row" onClick={() => setMenu('audio')}>
+                  <span>Audio</span>
+                  <span className="pm__val">{audios.find((x) => x.Index === audioIdx)?.Language ?? ''}</span>
+                </button>
+              )}
               <button className="pm__row" onClick={() => setMenu('aspect')}>
                 <span>Aspect Ratio</span>
                 <span className="pm__val">{ASPECTS[aspect]}</span>
@@ -1170,6 +1180,7 @@ export default function Player() {
           {menu === 'subs' && (
             <>
               <h3>Subtitles</h3>
+              {!subs.length && <p className="pm__none">This file has no subtitles.</p>}
               <Opt on={subIdx === -1} onClick={() => chooseSub(-1)}>
                 Off
               </Opt>
