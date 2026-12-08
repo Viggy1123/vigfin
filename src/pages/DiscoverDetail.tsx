@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { seerr, statusLabel, tmdbImg, titleOf, yearOf, MediaStatus } from '../api/seerr';
@@ -6,6 +7,7 @@ import { Img } from '../components/Img';
 import { ProvidersBox } from '../components/Providers';
 import { ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
+import { SeasonPicker, seasonStates } from '../components/SeasonPicker';
 
 export default function DiscoverDetail() {
   const { type = 'movie', id = '' } = useParams();
@@ -19,9 +21,11 @@ export default function DiscoverDetail() {
     enabled: !!me.data,
     staleTime: 10 * 60_000,
   });
+  const [picking, setPicking] = useState(false);
   const req = useMutation({
-    mutationFn: () => seerr.request(tv ? 'tv' : 'movie', Number(id), 'all'),
+    mutationFn: (seasons?: number[]) => seerr.request(tv ? 'tv' : 'movie', Number(id), seasons),
     onSuccess: () => {
+      setPicking(false);
       qc.invalidateQueries({ queryKey: ['seerr'] });
     },
   });
@@ -34,6 +38,10 @@ export default function DiscoverDetail() {
   const jfId = d.mediaInfo?.jellyfinMediaId;
   const available = status === MediaStatus.AVAILABLE || status === MediaStatus.PARTIALLY_AVAILABLE;
   const pending = status === MediaStatus.PENDING || status === MediaStatus.PROCESSING;
+  const states = tv ? seasonStates(d) : new Map();
+  const seasonList = (d.seasons ?? []).filter((s) => s.seasonNumber > 0);
+  // shows can still take requests for seasons that are not on the server or requested yet
+  const moreSeasons = tv && (d.seasons ?? []).some((s) => !states.has(s.seasonNumber));
   const trailer = d.relatedVideos?.find((v) => v.site === 'YouTube' && v.type === 'Trailer');
 
   return (
@@ -64,13 +72,18 @@ export default function DiscoverDetail() {
               <button className="btn btn--play" onClick={() => nav(`/item/${jfId}`)} autoFocus>
                 <IPlay /> Watch now
               </button>
-            ) : pending || req.isSuccess ? (
+            ) : (pending || req.isSuccess) && !moreSeasons ? (
               <button className="btn" disabled>
                 Requested
               </button>
-            ) : (
-              <button className="btn btn--grad" onClick={() => req.mutate()} disabled={req.isPending} autoFocus>
-                {req.isPending ? 'Requesting...' : tv ? 'Request all seasons' : 'Request'}
+            ) : tv ? null : (
+              <button className="btn btn--grad" onClick={() => req.mutate(undefined)} disabled={req.isPending} autoFocus>
+                {req.isPending ? 'Requesting...' : 'Request'}
+              </button>
+            )}
+            {tv && moreSeasons && (
+              <button className="btn btn--grad" onClick={() => setPicking(true)} autoFocus={!(available && jfId)}>
+                {states.size ? 'Request more seasons' : 'Request'}
               </button>
             )}
             {trailer && (
@@ -81,8 +94,21 @@ export default function DiscoverDetail() {
           </div>
           {req.isError && <p className="error">Request failed. You may not have permission, or it already exists.</p>}
           {d.tagline && <p className="tagline">{d.tagline}</p>}
+          {tv && seasonList.length > 0 && (
+            <div className="sp__summary">
+              {seasonList.map((s) => {
+                const st = states.get(s.seasonNumber);
+                return (
+                  <span key={s.seasonNumber} className={`sp__pill ${st ? `sp__pill--${st}` : ''}`} title={st ?? 'Not requested'}>
+                    S{s.seasonNumber} <small>{s.episodeCount} ep</small>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {d.overview && <p className="overview">{d.overview}</p>}
           <ProvidersBox details={d} />
+          {picking && <SeasonPicker details={d} busy={req.isPending} onClose={() => setPicking(false)} onSubmit={(seasons) => req.mutate(seasons)} />}
           {!!d.credits?.cast.length && (
             <div className="credits">
               <div className="credits__row">

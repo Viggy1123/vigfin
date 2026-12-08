@@ -35,6 +35,8 @@ export interface MediaInfo {
   status: number;
   jellyfinMediaId?: string | null;
   requests?: SeerrRequest[];
+  /** per-season availability (TV) */
+  seasons?: { seasonNumber: number; status: number }[];
 }
 export interface SeerrResult {
   id: number;
@@ -68,6 +70,7 @@ export interface SeerrRequest {
   type: 'movie' | 'tv';
   media: MediaInfo & { mediaType: 'movie' | 'tv' };
   requestedBy?: SeerrUser;
+  seasons?: { seasonNumber: number; status: number }[];
 }
 export interface WatchProvider {
   iso_3166_1: string;
@@ -82,7 +85,7 @@ export interface SeerrDetails extends SeerrResult {
   genres?: { id: number; name: string }[];
   watchProviders?: WatchProvider[];
   numberOfSeasons?: number;
-  seasons?: { seasonNumber: number; name: string; episodeCount: number }[];
+  seasons?: { seasonNumber: number; name: string; episodeCount: number; airDate?: string | null; posterPath?: string | null }[];
   credits?: { cast: { id: number; name: string; character: string; profilePath?: string }[] };
   relatedVideos?: { key: string; site: string; type: string; name: string }[];
   externalIds?: { imdbId?: string };
