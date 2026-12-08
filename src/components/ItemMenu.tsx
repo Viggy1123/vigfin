@@ -81,14 +81,14 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
   };
   const copyUrl = async () => {
     const origin = (await appConfig()).lanOrigin;
-    const url = `${origin}${JF}/Videos/${it.Id}/stream?static=true&api_key=${session().token}`;
+    const url = `${origin}${JF}/Videos/${it.Id}/stream?static=true&ApiKey=${session().token}`;
     await navigator.clipboard?.writeText(url).catch(() => {});
     setToast('Stream URL copied');
     window.setTimeout(closeItemMenu, 900);
   };
   const download = () => {
     const a = document.createElement('a');
-    a.href = `${JF}/Items/${it.Id}/Download?api_key=${session().token}`;
+    a.href = `${JF}/Items/${it.Id}/Download?ApiKey=${session().token}`;
     a.download = '';
     document.body.appendChild(a);
     a.click();

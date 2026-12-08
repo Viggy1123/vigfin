@@ -31,7 +31,7 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
     if (!infos.length) return null;
     const info = infos.reduce((a, b) => (Math.abs(b.Width - 320) < Math.abs(a.Width - 320) ? b : a));
     const src = sourceId && all[sourceId] ? sourceId : Object.keys(all)[0];
-    return { info, url: (n: number) => `${JF}/Videos/${item.Id}/Trickplay/${info.Width}/${n}.jpg?MediaSourceId=${src}&api_key=${session().token}` };
+    return { info, url: (n: number) => `${JF}/Videos/${item.Id}/Trickplay/${info.Width}/${n}.jpg?MediaSourceId=${src}&ApiKey=${session().token}` };
   }, [data, item, sourceId]);
   // check the first tile sheet once, so Playback Info can say exactly what's wrong
   useEffect(() => {

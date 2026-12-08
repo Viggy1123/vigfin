@@ -136,7 +136,7 @@ export async function getPlayback(
   const subStream = src.MediaStreams?.find((m) => m.Index === opts.subtitleIndex);
   const needsBurn = subStream && (subStream.DeliveryMethod === 'Encode' || (opts.airplay && subStream.DeliveryMethod === 'Hls'));
   if (src.SupportsDirectPlay && !needsBurn && !src.TranscodingUrl) {
-    const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+    const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&ApiKey=${s.token}`;
     return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
   }
   if (src.TranscodingUrl) {
@@ -149,7 +149,7 @@ export async function getPlayback(
       offsetSeconds: 0,
     };
   }
-  const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&api_key=${s.token}`;
+  const url = `${base}/Videos/${itemId}/stream?static=true&mediaSourceId=${src.Id}&playSessionId=${info.PlaySessionId}&ApiKey=${s.token}`;
   return { url, isHls: false, playMethod: 'DirectPlay', playSessionId: info.PlaySessionId, source: src, offsetSeconds: 0 };
 }
 
