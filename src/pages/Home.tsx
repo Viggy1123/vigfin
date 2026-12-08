@@ -1,78 +1,168 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, type Item } from '../api/jellyfin';
+import { api, session, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
-import { LandscapeCard, PosterCard, SeerrCard } from '../components/Cards';
-import { useTheme } from '../lib/theme';
-import { RequestCard } from '../components/RequestCard';
+import { LandscapeCard, PosterCard, RankCard, SeerrCard } from '../components/Cards';
 import { MediaBar } from '../components/MediaBar';
+import { RequestCard } from '../components/RequestCard';
 import { Row } from '../components/Row';
 import { useSeerrUser } from '../lib/useSeerr';
+import { useTheme } from '../lib/theme';
 
-function LatestRow({ lib }: { lib: Item }) {
-  const q = useQuery({ queryKey: ['latest', lib.Id], queryFn: () => api.latest(lib.Id) });
-  // Apple TV style uses tall poster art; the others use wide title art
-  const posters = useTheme() === 'apple';
-  if (q.data && !q.data.length) return null;
+const SERVER = "Vig's Server";
+
+// ---------- data hooks (shared by every theme, cached by react-query) ----------
+function useLibs() {
+  const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
+  const items = views.data?.Items ?? [];
+  return { movies: items.find((v) => v.CollectionType === 'movies'), shows: items.find((v) => v.CollectionType === 'tvshows'), all: items.filter((v) => v.CollectionType === 'movies' || v.CollectionType === 'tvshows') };
+}
+const useResume = () => useQuery({ queryKey: ['resume'], queryFn: () => api.resume() });
+const useNextUp = () => useQuery({ queryKey: ['nextup'], queryFn: () => api.nextUp() });
+const useLatest = (lib?: Item) => useQuery({ queryKey: ['latest', lib?.Id], queryFn: () => api.latest(lib!.Id), enabled: !!lib });
+const useTop = (type: 'Movie' | 'Series') => useQuery({ queryKey: ['top10', type], queryFn: () => api.top10(type), staleTime: 30 * 60_000 });
+const useList = () =>
+  useQuery({ queryKey: ['watchlist', 'row'], queryFn: () => api.rowItems({ filters: 'Likes', includeItemTypes: 'Movie,Series', sortBy: 'DateCreated', sortOrder: 'Descending' }) });
+
+type Kind = 'land' | 'poster';
+function ItemsRow({ title, items, kind = 'land', loading, href, resume }: { title: string; items?: Item[]; kind?: Kind; loading?: boolean; href?: string; resume?: boolean }) {
+  if (!loading && !items?.length) return null;
   return (
-    <Row title={`Recently Added ${lib.Name}`} href={`/library/${lib.Id}`} kind={posters ? 'poster' : 'land'} loading={q.isLoading}>
-      {q.data?.map((it) => (posters ? <PosterCard key={it.Id} it={it} /> : <LandscapeCard key={it.Id} it={it} />))}
+    <Row title={title} kind={kind} loading={loading} href={href}>
+      {items?.map((it) => (kind === 'land' ? <LandscapeCard key={it.Id} it={it} context={resume ? 'resume' : undefined} /> : <PosterCard key={it.Id} it={it} />))}
     </Row>
   );
 }
-
-function SeerrRows() {
+function TopRow({ title, type }: { title: string; type: 'Movie' | 'Series' }) {
+  const q = useTop(type);
+  if (!q.isLoading && !q.data?.Items.length) return null;
+  return (
+    <Row title={title} kind="rank" loading={q.isLoading}>
+      {q.data?.Items.map((it, i) => <RankCard key={it.Id} it={it} rank={i + 1} />)}
+    </Row>
+  );
+}
+function SeerrRow({ title, k, fn, landscape, href }: { title: string; k: string; fn: () => ReturnType<typeof seerr.trending>; landscape?: boolean; href?: string }) {
   const me = useSeerrUser();
-  const enabled = !!me.data;
-  const reqs = useQuery({ queryKey: ['seerr', 'requests', me.data?.id], queryFn: () => seerr.requests(me.data!.id, 20), enabled });
-  const movies = useQuery({ queryKey: ['seerr', 'discover', 'movies'], queryFn: () => seerr.movies(), enabled, staleTime: 30 * 60_000 });
-  const tv = useQuery({ queryKey: ['seerr', 'discover', 'tv'], queryFn: () => seerr.tv(), enabled, staleTime: 30 * 60_000 });
-  if (!enabled) return null;
+  const q = useQuery({ queryKey: ['seerr', 'discover', k], queryFn: fn, enabled: !!me.data, staleTime: 30 * 60_000 });
+  if (!me.data) return null;
+  const list = (q.data?.results ?? []).filter((r) => r.mediaType !== 'person');
+  return (
+    <Row title={title} kind={landscape ? 'land' : 'poster'} loading={q.isLoading} href={href}>
+      {list.map((r) => (
+        <SeerrCard key={`${r.mediaType}${r.id}`} r={r} landscape={landscape} />
+      ))}
+    </Row>
+  );
+}
+function RequestsRow({ title }: { title: string }) {
+  const me = useSeerrUser();
+  const q = useQuery({ queryKey: ['seerr', 'requests', me.data?.id], queryFn: () => seerr.requests(me.data!.id, 20), enabled: !!me.data });
+  if (!q.data?.results.length) return null;
+  return (
+    <Row title={title} href="/requests" kind="land">
+      {q.data.results.map((r) => (
+        <RequestCard key={r.id} req={r} />
+      ))}
+    </Row>
+  );
+}
+function merge(a?: Item[], b?: Item[]) {
+  const seen = new Set<string>();
+  return [...(a ?? []), ...(b ?? [])].filter((i) => (seen.has(i.Id) ? false : (seen.add(i.Id), true)));
+}
+
+// ---------- layouts ----------
+function VigHome() {
+  const { all } = useLibs();
+  const resume = useResume();
+  const nextUp = useNextUp();
   return (
     <>
-      {!!reqs.data?.results.length && (
-        <Row title="My Requests" href="/requests" kind="land">
-          {reqs.data.results.map((r) => (
-            <RequestCard key={r.id} req={r} />
-          ))}
-        </Row>
-      )}
-      <Row title="Discover Movies" href="/discover/movie" loading={movies.isLoading}>
-        {movies.data?.results.map((r) => <SeerrCard key={r.id} r={r} />)}
-      </Row>
-      <Row title="Discover TV Shows" href="/discover/tv" loading={tv.isLoading}>
-        {tv.data?.results.map((r) => <SeerrCard key={r.id} r={r} />)}
-      </Row>
+      <MediaBar />
+      <ItemsRow title="Continue Watching" items={resume.data?.Items} resume />
+      <ItemsRow title="Next Up" items={nextUp.data?.Items} />
+      {all.map((l) => (
+        <LatestRow key={l.Id} lib={l} title={`Recently Added ${l.Name}`} />
+      ))}
+      <RequestsRow title="My Requests" />
+      <SeerrRow title="Discover Movies" k="movies" fn={() => seerr.movies()} href="/discover/movie" />
+      <SeerrRow title="Discover TV Shows" k="tv" fn={() => seerr.tv()} href="/discover/tv" />
+    </>
+  );
+}
+function LatestRow({ lib, title, kind = 'land' }: { lib: Item; title: string; kind?: Kind }) {
+  const q = useLatest(lib);
+  return <ItemsRow title={title} items={q.data} kind={kind} loading={q.isLoading} href={`/library/${lib.Id}`} />;
+}
+
+function NetflixHome() {
+  const { movies, shows } = useLibs();
+  const resume = useResume();
+  const nextUp = useNextUp();
+  const list = useList();
+  return (
+    <>
+      <MediaBar />
+      <ItemsRow title={`Continue Watching for ${session().userName}`} items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
+      <TopRow title={`Top 10 Movies on ${SERVER} Today`} type="Movie" />
+      {movies && <LatestRow lib={movies} title={`New on ${SERVER}`} />}
+      <ItemsRow title="My List" items={list.data?.Items} href="/watchlist" />
+      {shows && <LatestRow lib={shows} title="TV Shows" />}
+      <TopRow title="Top 10 TV Shows Today" type="Series" />
+      <SeerrRow title="Trending Now" k="trending" fn={() => seerr.trending()} landscape href="/discover/movie" />
+      <RequestsRow title="Your Requests" />
+      <SeerrRow title="Coming Soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/discover/movie" />
+    </>
+  );
+}
+
+function AppleHome() {
+  const { movies, shows } = useLibs();
+  const resume = useResume();
+  const nextUp = useNextUp();
+  const list = useList();
+  return (
+    <>
+      <MediaBar />
+      <ItemsRow title="Up Next" items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
+      {movies && <LatestRow lib={movies} title="New Movies" kind="poster" />}
+      {shows && <LatestRow lib={shows} title="New Episodes & Shows" kind="poster" />}
+      <TopRow title="Top Movies" type="Movie" />
+      <ItemsRow title="Watchlist" items={list.data?.Items} kind="poster" href="/watchlist" />
+      <TopRow title="Top TV Shows" type="Series" />
+      <SeerrRow title="Coming to Theaters" k="upcoming-movies" fn={() => seerr.upcomingMovies()} href="/discover/movie" />
+      <SeerrRow title="Trending" k="trending" fn={() => seerr.trending()} href="/discover/movie" />
+      <RequestsRow title="Requests" />
+    </>
+  );
+}
+
+function PrimeHome() {
+  const { movies, shows } = useLibs();
+  const resume = useResume();
+  const nextUp = useNextUp();
+  const list = useList();
+  return (
+    <>
+      <MediaBar />
+      <ItemsRow title="Continue watching" items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
+      <TopRow title={`Top 10 on ${SERVER}`} type="Movie" />
+      {movies && <LatestRow lib={movies} title="Recently added movies" />}
+      {shows && <LatestRow lib={shows} title="Recently added TV" />}
+      <ItemsRow title="My Stuff" items={list.data?.Items} href="/watchlist" />
+      <TopRow title="Top 10 TV shows" type="Series" />
+      <SeerrRow title="Coming soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/discover/movie" />
+      <SeerrRow title="Popular movies" k="movies" fn={() => seerr.movies()} landscape href="/discover/movie" />
+      <RequestsRow title="Your requests" />
     </>
   );
 }
 
 export function Home() {
-  const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
-  const resume = useQuery({ queryKey: ['resume'], queryFn: () => api.resume() });
-  const nextUp = useQuery({ queryKey: ['nextup'], queryFn: () => api.nextUp() });
-  const libs = (views.data?.Items ?? []).filter((v) => v.CollectionType === 'movies' || v.CollectionType === 'tvshows');
-
+  const theme = useTheme();
   return (
     <div className="page page--home">
-      <MediaBar />
-      {!!resume.data?.Items.length && (
-        <Row title="Continue Watching" kind="land">
-          {resume.data.Items.map((it) => (
-            <LandscapeCard key={it.Id} it={it} context="resume" />
-          ))}
-        </Row>
-      )}
-      {!!nextUp.data?.Items.length && (
-        <Row title="Next Up" kind="land">
-          {nextUp.data.Items.map((it) => (
-            <LandscapeCard key={it.Id} it={it} />
-          ))}
-        </Row>
-      )}
-      {libs.map((l) => (
-        <LatestRow key={l.Id} lib={l} />
-      ))}
-      <SeerrRows />
+      {theme === 'netflix' ? <NetflixHome /> : theme === 'apple' ? <AppleHome /> : theme === 'prime' ? <PrimeHome /> : <VigHome />}
     </div>
   );
 }

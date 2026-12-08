@@ -4,6 +4,7 @@ import { episodeLabel, landscapeArt, posterImage, yearRange, type Item } from '.
 import { tmdbImg, titleOf, yearOf, MediaStatus, type SeerrResult } from '../api/seerr';
 import { Img } from './Img';
 import { openItemMenu } from '../lib/itemMenu';
+import { previewEnter, previewLeave } from '../lib/hoverPreview';
 import { IStar } from './Icons';
 
 export function itemHref(it: Item) {
@@ -62,7 +63,13 @@ function Progress({ it }: { it: Item }) {
 export const PosterCard = memo(function PosterCard({ it }: { it: Item }) {
   const sub = it.Type === 'Episode' ? `${it.SeriesName ?? ''}` : yearRange(it);
   return (
-    <Link to={itemHref(it)} className="card card--poster" onContextMenu={(e) => openMenu(e, it)}>
+    <Link
+      to={itemHref(it)}
+      className="card card--poster"
+      onContextMenu={(e) => openMenu(e, it)}
+      onMouseEnter={(e) => previewEnter(it, e.currentTarget.firstElementChild as HTMLElement)}
+      onMouseLeave={previewLeave}
+    >
       <div className="card__art">
         <Img src={posterImage(it, 360)} alt="" />
         <More it={it} />
@@ -77,10 +84,17 @@ export const PosterCard = memo(function PosterCard({ it }: { it: Item }) {
 
 export const LandscapeCard = memo(function LandscapeCard({ it, context }: { it: Item; context?: 'resume' }) {
   const title = it.Type === 'Episode' ? it.SeriesName ?? it.Name : it.Name;
-  const sub = it.Type === 'Episode' ? `${episodeLabel(it)} · ${it.Name}` : yearRange(it);
+  const left = it.UserData?.PlaybackPositionTicks && it.RunTimeTicks ? Math.max(1, Math.round((it.RunTimeTicks - it.UserData.PlaybackPositionTicks) / 600_000_000)) : 0;
+  const sub = it.Type === 'Episode' ? `${episodeLabel(it)} · ${it.Name}` : left ? `${left} min left` : yearRange(it);
   const art = landscapeArt(it, 560);
   return (
-    <Link to={itemHref(it)} className="card card--land" onContextMenu={(e) => openMenu(e, it, context)}>
+    <Link
+      to={itemHref(it)}
+      className="card card--land"
+      onContextMenu={(e) => openMenu(e, it, context)}
+      onMouseEnter={(e) => previewEnter(it, e.currentTarget.firstElementChild as HTMLElement, context)}
+      onMouseLeave={previewLeave}
+    >
       <div className="card__art">
         <Img src={art.src} alt="" />
         <More it={it} context={context} />
@@ -102,6 +116,7 @@ export const SeerrCard = memo(function SeerrCard({ r, landscape = false }: { r: 
     <Link to={`/discover/${r.mediaType}/${r.id}`} className={`card ${landscape ? 'card--land' : 'card--poster'}`}>
       <div className="card__art">
         <Img src={landscape ? tmdbImg(r.backdropPath, 'w780') : tmdbImg(r.posterPath, 'w342')} alt="" />
+        {landscape && <span className="card__titleart">{titleOf(r)}</span>}
         <span className={`pill pill--${r.mediaType}`}>{r.mediaType === 'tv' ? 'SERIES' : 'MOVIE'}</span>
         {available ? <span className="badge badge--tr badge--ok">✓</span> : requested ? <span className="badge badge--tr badge--pending">⏳</span> : null}
         {r.voteAverage ? (
@@ -112,6 +127,32 @@ export const SeerrCard = memo(function SeerrCard({ r, landscape = false }: { r: 
       </div>
       <div className="card__title">{titleOf(r)}</div>
       <div className="card__sub">{yearOf(r)}</div>
+    </Link>
+  );
+});
+
+/** Ranked row item: big number beside a poster (Top 10 rows). */
+export const RankCard = memo(function RankCard({ it, rank }: { it: Item; rank: number }) {
+  return (
+    <Link
+      to={itemHref(it)}
+      className="card card--rank"
+      onContextMenu={(e) => openMenu(e, it)}
+      onMouseEnter={(e) => previewEnter(it, e.currentTarget.querySelector('.card__art') as HTMLElement)}
+      onMouseLeave={previewLeave}
+    >
+      <span className="rank__n" aria-hidden>
+        {rank}
+      </span>
+      <div className="card__art">
+        <Img src={posterImage(it, 300)} alt="" />
+      </div>
+      <div className="rank__text">
+        <div className="card__title">
+          <b className="rank__inline">{rank}</b> {it.Name}
+        </div>
+        <div className="card__sub">{yearRange(it)}</div>
+      </div>
     </Link>
   );
 });

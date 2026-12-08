@@ -7,7 +7,7 @@ import { IChevL, IChevR } from './Icons';
  * instead of JS-driven carousels. The section uses content-visibility so off-screen rows skip
  * layout and paint entirely.
  */
-export function Row({ title, href, children, kind = 'poster', loading }: { title: string; href?: string; children: ReactNode; kind?: 'poster' | 'land'; loading?: boolean }) {
+export function Row({ title, href, children, kind = 'poster', loading }: { title: string; href?: string; children: ReactNode; kind?: 'poster' | 'land' | 'rank'; loading?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => {
     const el = track.current;
@@ -19,12 +19,18 @@ export function Row({ title, href, children, kind = 'poster', loading }: { title
         <h2>
           {href ? (
             <Link to={href}>
-              {title} <span className="row__more">›</span>
+              {title} <span className="row__explore">Explore All</span>
+              <span className="row__more">›</span>
             </Link>
           ) : (
             title
           )}
         </h2>
+        {href && (
+          <Link to={href} className="row__seemore">
+            See more
+          </Link>
+        )}
         <div className="row__arrows">
           <button className="iconbtn iconbtn--sm" onClick={() => scroll(-1)} aria-label="Scroll left" tabIndex={-1}>
             <IChevL />
@@ -35,7 +41,7 @@ export function Row({ title, href, children, kind = 'poster', loading }: { title
         </div>
       </header>
       <div className="row__track" ref={track}>
-        {loading ? Array.from({ length: 8 }, (_, i) => <div key={i} className={`card card--${kind} card--skeleton`}><div className="card__art" /></div>) : children}
+        {loading ? Array.from({ length: 8 }, (_, i) => <div key={i} className={`card card--${kind === "rank" ? "poster" : kind} card--skeleton`}><div className="card__art" /></div>) : children}
       </div>
     </section>
   );

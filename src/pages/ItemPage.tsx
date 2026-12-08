@@ -8,14 +8,16 @@ import { Img } from '../components/Img';
 import { LibraryProviders } from '../components/Providers';
 import { Row } from '../components/Row';
 import { ErrorState, Spinner } from '../components/Status';
+import { useTheme } from '../lib/theme';
+import { StyledDetail } from './StyledDetail';
 
-function fmtSize(bytes?: number) {
+export function fmtSize(bytes?: number) {
   if (!bytes) return '';
   const gb = bytes / 1024 ** 3;
   return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
-function useUserDataToggle(item: Item) {
+export function useUserDataToggle(item: Item) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (kind: 'fav' | 'played' | 'watch') => {
@@ -64,7 +66,7 @@ function Actions({ item, playId, resumeTicks }: { item: Item; playId?: string; r
   );
 }
 
-function MediaInfo({ item }: { item: Item }) {
+export function MediaInfo({ item }: { item: Item }) {
   const src = item.MediaSources?.[0];
   if (!src) return null;
   const v = src.MediaStreams?.find((s) => s.Type === 'Video');
@@ -94,7 +96,7 @@ function MediaInfo({ item }: { item: Item }) {
   );
 }
 
-function Credits({ item }: { item: Item }) {
+export function Credits({ item }: { item: Item }) {
   const people = item.People ?? [];
   const groups: [string, string[]][] = [
     ['Directors', people.filter((p) => p.Type === 'Director').map((p) => p.Name)],
@@ -122,7 +124,7 @@ function Credits({ item }: { item: Item }) {
   );
 }
 
-function Cast({ item }: { item: Item }) {
+export function Cast({ item }: { item: Item }) {
   const cast = (item.People ?? []).filter((p) => p.Type === 'Actor' || p.Type === 'GuestStar').slice(0, 30);
   if (!cast.length) return null;
   return (
@@ -215,6 +217,7 @@ function PersonPage({ item }: { item: Item }) {
 
 export default function ItemPage() {
   const { id = '' } = useParams();
+  const theme = useTheme();
   const q = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
   const item = q.data;
   const isSeries = item?.Type === 'Series';
@@ -241,6 +244,7 @@ export default function ItemPage() {
   const backdrop = backdropImage(item, 1600);
   const logo = logoImage(item, 700);
   const lang = item.MediaSources?.[0]?.MediaStreams?.find((s) => s.Type === 'Audio' && s.IsDefault)?.Language;
+  if (theme !== 'vig') return <StyledDetail theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
 
   return (
     <div className="detail">

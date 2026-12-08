@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, JF, session, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
 import { appConfig } from '../lib/config';
+import { classicUrl } from '../lib/classic';
 import { closeItemMenu, useItemMenu } from '../lib/itemMenu';
 
 type View = 'main' | 'collection' | 'playlist' | 'info' | 'delete';
@@ -133,7 +134,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
                 <Btn
                   onClick={() => {
                     closeItemMenu();
-                    window.open(`/jf/web/#/details?id=${it.Id}`, '_blank');
+                    window.open(classicUrl(`/details?id=${it.Id}`), '_blank', 'noopener');
                   }}
                 >
                   Edit metadata, images or identify (Jellyfin)

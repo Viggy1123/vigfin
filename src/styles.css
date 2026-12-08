@@ -496,19 +496,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 [data-theme='netflix'] .row__head h2 { border: 0; padding: 0; font-size: clamp(16px, 1.4vw, 22px); color: #e5e5e5; font-weight: 700; }
 [data-theme='netflix'] .row__track { padding-top: 22px; }
 [data-theme='netflix'] .row__arrows .iconbtn { border-radius: 4px; background: #00000080; }
-[data-theme='netflix'] .card { position: relative; z-index: 0; }
-[data-theme='netflix'] .card__art { transition: transform 0.25s ease; }
-[data-theme='netflix'] .card__art::after { box-shadow: 0 0 0 0 transparent; }
-[data-theme='netflix'] .row .card__title, [data-theme='netflix'] .row .card__sub {
-  opacity: 0; transform: translateY(-6px); transition: opacity 0.2s ease, transform 0.25s ease;
-}
-@media (hover: hover) {
-  [data-theme='netflix'] .card:hover { z-index: 3; }
-  [data-theme='netflix'] .card:hover .card__art { transform: scale(1.14); transition-delay: 0.25s; }
-  [data-theme='netflix'] .row .card:hover .card__title, [data-theme='netflix'] .row .card:hover .card__sub { opacity: 1; transform: translateY(10px); transition-delay: 0.25s; }
-}
-[data-theme='netflix'] .card:focus-visible .card__art { transform: scale(1.14); }
-[data-theme='netflix'] .row .card:focus-visible .card__title, [data-theme='netflix'] .row .card:focus-visible .card__sub { opacity: 1; transform: translateY(10px); }
+[data-theme='netflix'] .card:focus-visible .card__art { transform: scale(1.08); }
 [data-theme='netflix'] .card__art::after { box-shadow: inset 0 0 0 2px #fff; }
 [data-theme='netflix'] .badge--tr:not(.badge--ok):not(.badge--pending) { border-radius: 2px; }
 [data-theme='netflix'] .seek__fill, [data-theme='netflix'] .volume__fill { background: #e50914; }
@@ -602,26 +590,353 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 [data-theme='prime'] .row__head h2 { border: 0; padding: 0; font-size: 19px; font-weight: 700; }
 [data-theme='prime'] .row__more { color: #1a98ff; font-size: 14px; }
 [data-theme='prime'] .row__track { padding-top: 18px; padding-bottom: 24px; }
-[data-theme='prime'] .card { position: relative; z-index: 0; }
 [data-theme='prime'] .card__art::after { box-shadow: inset 0 0 0 2px #fff; }
-[data-theme='prime'] .row .card--land .card__title, [data-theme='prime'] .row .card--land .card__sub { opacity: 0; transition: opacity 0.2s ease, transform 0.25s ease; }
-@media (hover: hover) {
-  [data-theme='prime'] .card:hover { z-index: 3; }
-  [data-theme='prime'] .card:hover .card__art { transform: scale(1.09); transition-delay: 0.12s; }
-  [data-theme='prime'] .row .card--land:hover .card__title, [data-theme='prime'] .row .card--land:hover .card__sub { opacity: 1; transform: translateY(8px); transition-delay: 0.12s; }
-}
-[data-theme='prime'] .card:focus-visible .card__art { transform: scale(1.09); }
-[data-theme='prime'] .row .card--land:focus-visible .card__title, [data-theme='prime'] .row .card--land:focus-visible .card__sub { opacity: 1; transform: translateY(8px); }
+[data-theme='prime'] .card:focus-visible .card__art { transform: scale(1.06); }
 [data-theme='prime'] .seek__fill, [data-theme='prime'] .volume__fill, [data-theme='prime'] .seek__thumb { background: #1a98ff; }
 [data-theme='prime'] .pbtn--play { box-shadow: none; }
-/* Netflix/Prime: hidden-until-hover titles take no space, so rows stay tight */
-[data-theme='netflix'] .row .card__title, [data-theme='netflix'] .row .card__sub,
-[data-theme='prime'] .row .card--land .card__title, [data-theme='prime'] .row .card--land .card__sub {
-  position: absolute; left: 2px; right: 2px; pointer-events: none;
+
+/* =====================================================================
+   SHARED PIECES used by the styled themes
+   ===================================================================== */
+
+/* ---------- Account menu (Jellyfin-style user menu) ---------- */
+.umenu {
+  position: absolute; right: 0; top: 48px; z-index: 70; min-width: 250px; padding: 6px 0;
+  background: #202020; border-radius: 6px; box-shadow: 0 12px 40px #000d, 0 0 0 1px #ffffff14;
+  animation: umIn 0.14s ease both; transform-origin: top right;
 }
-[data-theme='netflix'] .row .card__title, [data-theme='prime'] .row .card--land .card__title { top: 100%; margin-top: 4px; }
-[data-theme='netflix'] .row .card__sub, [data-theme='prime'] .row .card--land .card__sub { top: calc(100% + 24px); }
-[data-theme='netflix'] .row__track { padding-bottom: 54px; margin-bottom: 0; }
-[data-theme='netflix'] .row { margin-bottom: 0; }
-[data-theme='prime'] .row--land .row__track { padding-bottom: 48px; margin-bottom: 0; }
-[data-theme='prime'] .row { margin-bottom: 6px; }
+@keyframes umIn { from { opacity: 0; transform: scale(0.96); } }
+.umenu__name { padding: 10px 18px 10px; font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 1px solid #ffffff14; margin-bottom: 6px; }
+.umenu__item {
+  display: flex; align-items: center; gap: 18px; width: 100%; padding: 11px 20px; border: 0; background: none;
+  color: #f2f2f2; font-size: 15px; text-align: left; cursor: pointer;
+}
+.umenu__item svg { opacity: 0.85; flex-shrink: 0; }
+.umenu__item:hover, .umenu__item:focus-visible { background: #ffffff14; outline: none; }
+.umenu__sep { height: 1px; background: #ffffff14; margin: 6px 0; }
+.umenu__qc { padding: 8px 18px 12px; width: 280px; }
+.umenu__qc p { font-size: 13.5px; color: #cfcfd6; margin-bottom: 10px; line-height: 1.45; }
+.umenu__qc input { width: 100%; height: 42px; padding: 0 12px; border-radius: 6px; border: 1px solid #ffffff26; background: #121212; color: #fff; font-size: 18px; letter-spacing: 0.2em; margin-bottom: 10px; }
+.umenu__row { display: flex; gap: 8px; justify-content: flex-end; }
+.umenu__row .btn { height: 36px; padding: 0 14px; }
+.umenu__qc .umenu__msg { margin: 10px 0 0; color: var(--text); }
+[data-theme='netflix'] .umenu { background: #000000f0; border-radius: 2px; box-shadow: 0 0 0 1px #ffffff26; top: 50px; }
+[data-theme='netflix'] .umenu::before { content: ''; position: absolute; right: 14px; top: -14px; border: 7px solid transparent; border-bottom-color: #e5e5e5; }
+[data-theme='netflix'] .umenu__item { font-size: 13.5px; padding: 9px 16px; gap: 12px; }
+[data-theme='netflix'] .umenu__item:hover { background: none; text-decoration: underline; }
+[data-theme='apple'] .umenu { background: #2c2c2e; border-radius: 14px; padding: 6px; }
+[data-theme='apple'] .umenu__item { border-radius: 8px; font-size: 14.5px; }
+[data-theme='apple'] .umenu__name, [data-theme='apple'] .umenu__sep { margin-left: -6px; margin-right: -6px; }
+[data-theme='prime'] .umenu { background: #191e25; border-radius: 8px; box-shadow: 0 0 0 1px #ffffff1f, 0 12px 40px #000c; }
+[data-theme='prime'] .umenu__item:hover { background: #fff; color: #0f171e; }
+
+/* ---------- Hover preview (Netflix / Prime mini modal) ---------- */
+.hp {
+  position: fixed; z-index: 65; overflow: hidden; background: #181818; border-radius: 6px;
+  box-shadow: 0 10px 34px #000000d9; opacity: 0; transform: scale(var(--hp-from, 0.66));
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.18s ease; will-change: transform;
+}
+.hp--in { opacity: 1; transform: none; }
+.hp__art { position: relative; aspect-ratio: 16 / 9; background: #222; cursor: pointer; }
+.hp__art > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hp__art .card__logo { top: auto; bottom: 10%; left: 6%; right: auto; width: 46%; height: 40%; object-position: left bottom; }
+.hp__body { padding: 12px 16px 16px; }
+.hp__buttons { display: flex; align-items: center; gap: 8px; }
+.hp__spacer { flex: 1; }
+.hp__circle {
+  width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid #ffffff80; background: #2a2a2ab3; color: #fff; cursor: pointer; font-size: 18px; font-weight: 700;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.hp__circle:hover { border-color: #fff; }
+.hp__circle:active { transform: scale(0.94); }
+.hp__circle--solid { background: #fff; border-color: #fff; color: #000; }
+.hp__circle--solid:hover { background: #e6e6e6; }
+.hp__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 12px 0 8px; font-size: 14px; color: #bcbcbc; }
+.hp__score { color: #46d369; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.hp__mpaa { border: 1px solid #ffffff66; padding: 0 5px; font-size: 12px; line-height: 1.45; }
+.hp__watched { color: #46d369; font-weight: 600; }
+.hp__genres { display: flex; flex-wrap: wrap; font-size: 14px; color: #fff; }
+.hp__genres i { font-style: normal; color: #646464; margin: 0 6px; }
+.hp__ep { margin-top: 6px; font-size: 13px; color: #d2d2d2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp--prime { background: #1a242f; border-radius: 10px; }
+.hp--prime .hp__body { padding: 14px 16px 16px; }
+.hp--prime .hp__title { font-size: 17px; font-weight: 700; margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp--prime .hp__circle { border: 0; background: #ffffff26; width: 40px; height: 40px; }
+.hp--prime .hp__circle:hover { background: #ffffff40; }
+.hp--prime .hp__circle--solid { background: #fff; color: #0f171e; width: 44px; height: 44px; }
+.hp__playlabel { font-weight: 700; font-size: 15px; margin-right: 6px; white-space: nowrap; }
+.hp--prime .hp__meta { color: #aab6c0; font-weight: 600; }
+.hp--prime .hp__score { color: #fff; }
+.hp--prime .hp__score svg { color: #ffa724; }
+.hp--prime .hp__mpaa { border-color: #aab6c066; border-radius: 3px; }
+.hp__included { color: #1a98ff; font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+.hp__overview { font-size: 13.5px; line-height: 1.45; color: #aab6c0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- Row extras ---------- */
+.row__explore, .row__seemore { display: none; }
+.row--rank { contain-intrinsic-size: auto 300px; }
+
+/* ---------- Top 10 cards ---------- */
+.card--rank { position: relative; display: flex; align-items: flex-end; width: calc(var(--poster-w) * 1.5); }
+.card--rank .card__art { flex: 0 0 66.67%; z-index: 1; }
+.rank__n {
+  flex: 1 1 auto; min-width: 0; text-align: right; margin-right: -0.06em; z-index: 0;
+  font: 900 calc(var(--poster-w) * 1.32) / 0.74 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.09em; color: var(--bg); -webkit-text-stroke: 4px #595959; user-select: none;
+}
+.row--rank .card--rank:nth-child(10) { width: calc(var(--poster-w) * 1.95); }
+.row--rank .card--rank:nth-child(10) .card__art { flex-basis: 51.3%; }
+.rank__text { display: none; }
+.rank__inline { font-weight: 800; margin-right: 6px; }
+
+/* ---------- Media bar extras ---------- */
+.mb-included, .mb-maturity, .mb-appleline { display: none; }
+.mb-circle {
+  width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; border: 0;
+  background: #ffffff2e; color: #fff; font-size: 22px; font-weight: 600; line-height: 1; cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.mb-circle:hover { background: #ffffff47; }
+.mb-circle:active { transform: scale(0.94); }
+
+/* =====================================================================
+   NETFLIX fidelity
+   ===================================================================== */
+[data-theme='netflix'] .row .card__title, [data-theme='netflix'] .row .card__sub { display: none; }
+[data-theme='netflix'] .row__track { padding-top: 6px; padding-bottom: 10px; }
+[data-theme='netflix'] .row { margin-bottom: 22px; position: relative; }
+[data-theme='netflix'] .page--home > .row:first-of-type { margin-top: -12vh; }
+@media (hover: hover) {
+  [data-theme='netflix'] .card:hover .card__art { transform: none; }
+  [data-theme='netflix'] .card:hover .card__art::after { opacity: 0; }
+}
+[data-theme='netflix'] .row__head h2 a { display: inline-flex; align-items: baseline; gap: 6px; }
+[data-theme='netflix'] .row__explore {
+  display: inline-block; font-size: 13px; font-weight: 700; color: #54b9c5; opacity: 0;
+  transform: translateX(-12px); transition: opacity 0.3s ease, transform 0.45s ease;
+}
+[data-theme='netflix'] .row__head h2 .row__more { color: #54b9c5; opacity: 0; transition: opacity 0.3s ease, transform 0.45s ease; font-size: 0.9em; }
+[data-theme='netflix'] .row:hover .row__head h2 .row__more { opacity: 1; }
+[data-theme='netflix'] .row__head h2 a:hover .row__explore { opacity: 1; transform: none; }
+[data-theme='netflix'] .row__head h2 a:hover .row__more { transform: translateX(4px); }
+/* full-height edge arrows */
+[data-theme='netflix'] .row__arrows .iconbtn {
+  position: absolute; z-index: 4; top: 34px; bottom: 10px; height: auto; width: calc(var(--pad) - 6px); min-width: 26px;
+  border-radius: 0; background: #14141480; color: #fff; opacity: 0; transition: opacity 0.2s ease;
+}
+[data-theme='netflix'] .row__arrows .iconbtn:first-child { left: 0; border-radius: 0 4px 4px 0; }
+[data-theme='netflix'] .row__arrows .iconbtn:last-child { right: 0; border-radius: 4px 0 0 4px; }
+[data-theme='netflix'] .row__arrows .iconbtn svg { width: 30px; height: 30px; transition: transform 0.15s ease; }
+[data-theme='netflix'] .row:hover .row__arrows .iconbtn { opacity: 1; }
+[data-theme='netflix'] .row__arrows .iconbtn:hover { background: #141414b3; }
+[data-theme='netflix'] .row__arrows .iconbtn:hover svg { transform: scale(1.25); }
+/* billboard */
+[data-theme='netflix'] .mediabar .meta { display: none; }
+[data-theme='netflix'] .mb-slide__logo { max-width: min(520px, 40vw); max-height: 30vh; margin-bottom: 1.4vw; }
+[data-theme='netflix'] .mb-slide__overview { font-size: clamp(14px, 1.25vw, 20px); color: #fff; text-shadow: 2px 2px 4px #00000073; width: min(560px, 36vw); }
+[data-theme='netflix'] .mediabar .btn { height: clamp(38px, 3vw, 52px); padding: 0 clamp(18px, 2vw, 32px); font-size: clamp(15px, 1.2vw, 20px); gap: 10px; }
+[data-theme='netflix'] .mediabar .btn--play { color: #000; }
+[data-theme='netflix'] .mb-maturity {
+  display: block; position: absolute; right: 0; bottom: 33%; z-index: 2; padding: 6px 70px 6px 12px;
+  border-left: 3px solid #dcdcdc; background: #33333399; font-size: clamp(13px, 1.1vw, 18px);
+}
+[data-theme='netflix'] .mb-arrow { display: none; }
+[data-theme='netflix'] .rank__n { -webkit-text-stroke-color: #595959; }
+
+/* detail page as Netflix's preview modal */
+[data-theme='netflix'] .nf-detail { padding: 30px 12px 40px; background: radial-gradient(ellipse at top, #222 0%, #0b0b0b 70%); min-height: 100vh; }
+.nf-modal { position: relative; max-width: 880px; margin: 0 auto; background: #181818; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 40px #000000e6; }
+.nf-close { position: absolute; top: 14px; right: 14px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #181818; color: #fff; font-size: 16px; cursor: pointer; }
+.nf-hero { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.nf-hero__shade { position: absolute; inset: 0; background: linear-gradient(0deg, #181818 0%, transparent 45%); }
+.nf-hero__content { position: absolute; left: 48px; right: 48px; bottom: 7%; }
+.nf-hero__logo { display: block; max-width: 44%; max-height: 120px; object-fit: contain; object-position: left bottom; margin-bottom: 22px; }
+.nf-hero__title { font-size: clamp(26px, 4vw, 42px); margin-bottom: 20px; }
+.nf-hero__buttons { display: flex; align-items: center; gap: 10px; }
+.nf-hero__buttons .hp__circle { width: 42px; height: 42px; font-size: 20px; }
+.nf-playbtn { height: 44px; padding: 0 26px 0 22px; font-size: 17px; gap: 10px; border-radius: 4px; color: #000; }
+.nf-info { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; padding: 6px 48px 24px; }
+.nf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #bcbcbc; font-size: 15px; margin-bottom: 8px; }
+.nf-match { color: #46d369; font-weight: 700; }
+.nf-box { border: 1px solid #ffffff66; padding: 0 6px; font-size: 12px; line-height: 1.5; border-radius: 3px; }
+.nf-watched { color: #46d369; font-weight: 600; }
+.nf-next { font-size: 17px; margin: 16px 0 6px; }
+.nf-overview { font-size: 15px; line-height: 1.55; margin-top: 10px; }
+.nf-info__right p, .nf-about p { font-size: 14px; color: #ddd; margin-bottom: 10px; line-height: 1.45; }
+.nf-info__right p > span:first-child, .nf-about p > span:first-child { color: #777; }
+.nf-info__right a { color: #fff; }
+.nf-info__right a:hover { text-decoration: underline; }
+.nf-episodes, .nf-more { padding: 0 48px 24px; }
+.nf-episodes__head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 18px; }
+.nf-episodes h3, .nf-more h3, .nf-about h3 { font-size: 24px; font-weight: 700; }
+.nf-episodes select { background: #242424; border: 1px solid #4d4d4d; color: #fff; padding: 10px 14px; font-size: 16px; font-weight: 700; border-radius: 4px; }
+.nf-season1 { font-size: 16px; color: #d2d2d2; }
+.nf-ep { display: grid; grid-template-columns: 36px 150px minmax(0, 1fr); gap: 18px; align-items: center; padding: 22px 20px; border-bottom: 1px solid #404040; border-radius: 4px; }
+.nf-ep:hover, .nf-ep--current { background: #333; }
+.nf-ep__n { font-size: 24px; color: #d2d2d2; text-align: center; }
+.nf-ep__img { position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #222; }
+.nf-ep__play { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #fff; background: #0000008c; opacity: 0; transition: opacity 0.15s ease; }
+.nf-ep:hover .nf-ep__play { opacity: 1; }
+.nf-ep__row { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; margin-bottom: 6px; }
+.nf-ep__text p { color: #d2d2d2; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-more h3 { margin: 16px 0 18px; }
+.nf-more__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.nf-more__card { background: #2f2f2f; border-radius: 4px; overflow: hidden; }
+.nf-more__img { position: relative; aspect-ratio: 16 / 9; background: #222; }
+.nf-more__dur { position: absolute; top: 8px; right: 10px; font-size: 14px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+.nf-more__body { padding: 12px 14px 18px; }
+.nf-more__body p { font-size: 13.5px; color: #d2d2d2; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-about { padding: 26px 48px 40px; margin: 0 48px; padding-left: 0; padding-right: 0; border-top: 2px solid #404040; }
+.nf-about h3 { font-weight: 400; margin-bottom: 14px; }
+.nf-about .nf-box { color: #fff; }
+.sd-providers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.sd-providers img { width: 30px; height: 30px; border-radius: 7px; }
+@media (max-width: 720px) {
+  .nf-hero__content { left: 18px; right: 18px; }
+  .nf-info { grid-template-columns: 1fr; gap: 6px; padding: 6px 18px 18px; }
+  .nf-episodes, .nf-more { padding: 0 14px 18px; }
+  .nf-about { margin: 0 18px; }
+  .nf-ep { grid-template-columns: 110px minmax(0, 1fr); padding: 14px 6px; gap: 12px; }
+  .nf-ep__n { display: none; }
+}
+
+/* =====================================================================
+   APPLE TV fidelity
+   ===================================================================== */
+[data-theme='apple'] .row--rank .card--rank { width: var(--poster-w); display: block; }
+[data-theme='apple'] .row--rank .card--rank .card__art { flex: none; }
+[data-theme='apple'] .rank__n { display: none; }
+[data-theme='apple'] .rank__text { display: block; }
+[data-theme='apple'] .row__head h2 a { display: inline-flex; align-items: center; gap: 4px; }
+[data-theme='apple'] .row__head h2 .row__more { font-size: 1.1em; transform: translateY(-1px); }
+[data-theme='apple'] .mediabar .meta { margin-bottom: 10px; }
+[data-theme='apple'] .mb-appleline { display: inline; color: #ffffffb3; font-size: 15px; font-weight: 600; }
+[data-theme='apple'] .mb-slide__overview { font-size: 15px; color: #ffffffd9; }
+[data-theme='apple'] .mb-slide__logo { max-height: 170px; }
+[data-theme='apple'] .mb-applebtn { min-width: 210px; height: 50px; justify-content: center; font-size: 17px; font-weight: 600; border-radius: 12px; gap: 8px; }
+[data-theme='apple'] .mb-circle { width: 50px; height: 50px; background: #ffffff33; }
+[data-theme='apple'] .mb-arrow { display: none; }
+
+.ap-detail { margin-top: calc(var(--nav-h) * -1); }
+.ap-hero { position: relative; height: clamp(540px, 92vh, 1000px); overflow: hidden; background: #000; }
+.ap-hero__shade { position: absolute; inset: 0; background: linear-gradient(0deg, #000 0%, #000000c0 26%, transparent 62%), linear-gradient(90deg, #00000099 0%, transparent 55%); }
+.ap-hero__content {
+  position: absolute; left: var(--pad); right: var(--pad); bottom: clamp(30px, 6vh, 64px);
+  display: grid; grid-template-columns: auto minmax(0, 560px); column-gap: clamp(24px, 4vw, 64px); align-items: end;
+}
+.ap-hero__logo { grid-column: 1 / -1; display: block; max-width: min(460px, 70vw); max-height: 180px; object-fit: contain; object-position: left bottom; margin-bottom: 26px; }
+.ap-hero__title { grid-column: 1 / -1; font-size: clamp(32px, 4.5vw, 60px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 24px; }
+.ap-hero__row { display: flex; align-items: center; gap: 12px; }
+.ap-play { min-width: 220px; height: 52px; justify-content: center; font-size: 17px; font-weight: 600; border-radius: 12px; gap: 8px; }
+.ap-hero__row .mb-circle { width: 52px; height: 52px; background: #ffffff33; }
+.ap-overview { font-size: 15px; line-height: 1.5; color: #ffffffd9; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ap-overview.open { display: block; }
+.ap-more { border: 0; background: none; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
+.ap-line { margin-top: 10px; color: #ffffffa6; font-size: 14px; font-weight: 600; }
+.ap-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ap-badges span { border: 1px solid #ffffff80; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; color: #ffffffcc; line-height: 1.6; }
+.ap-badges .ap-star { border: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #fff; }
+.ap-sections { padding: 28px var(--pad) 0; }
+.ap-sections .row { margin-left: calc(var(--pad) * -1); margin-right: calc(var(--pad) * -1); }
+.ap-seasons { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.ap-seasons button { flex-shrink: 0; border: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 600; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+.ap-seasons button:hover { color: #fff; }
+.ap-seasons button.on { background: #f5f5f7; color: #000; }
+.ap-eps { margin: 0 calc(var(--pad) * -1) 26px; padding-bottom: 18px; }
+.ap-ep { width: clamp(250px, 24vw, 380px); }
+.ap-ep__img { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #1c1c1e; transition: transform 0.2s ease; }
+@media (hover: hover) { .ap-ep:hover .ap-ep__img { transform: scale(1.03); } }
+.ap-ep__label { margin-top: 12px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); }
+.ap-ep__title { font-size: 16px; font-weight: 600; margin: 3px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-ep__ov { font-size: 13.5px; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ap-ep__dur { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.ap-info { padding: 30px 0 40px; border-top: 1px solid #ffffff1f; }
+.ap-info h2 { font-size: 22px; margin-bottom: 18px; }
+.ap-info__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 22px 28px; }
+.ap-info h4 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.ap-info p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 760px) {
+  .ap-hero { height: auto; min-height: 92vh; }
+  .ap-hero__content { grid-template-columns: 1fr; row-gap: 16px; }
+  .ap-play { flex: 1; min-width: 0; }
+}
+
+/* =====================================================================
+   PRIME VIDEO fidelity
+   ===================================================================== */
+[data-theme='prime'] .row .card__title, [data-theme='prime'] .row .card__sub { display: none; }
+[data-theme='prime'] .row__track { padding-top: 6px; padding-bottom: 12px; }
+[data-theme='prime'] .row { margin-bottom: 26px; }
+@media (hover: hover) {
+  [data-theme='prime'] .card:hover .card__art { transform: none; }
+  [data-theme='prime'] .card:hover .card__art::after { opacity: 0; }
+}
+[data-theme='prime'] .row__head h2 .row__more { display: none; }
+[data-theme='prime'] .row__head h2 a:hover { color: #fff; }
+[data-theme='prime'] .row__seemore { display: block; margin-left: auto; margin-right: 14px; font-size: 15px; font-weight: 700; color: #aab6c0; }
+[data-theme='prime'] .row__seemore:hover { color: #fff; }
+[data-theme='prime'] .row__arrows .iconbtn { background: #ffffff1a; }
+[data-theme='prime'] .rank__n { color: var(--bg); -webkit-text-stroke: 3px #8197a4; }
+[data-theme='prime'] .mb-included { display: block; color: #1a98ff; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+[data-theme='prime'] .mediabar .meta { font-weight: 600; color: #aab6c0; }
+[data-theme='prime'] .mb-primeplay { display: inline-flex; align-items: center; gap: 14px; border: 0; background: none; color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; margin-right: 8px; }
+[data-theme='prime'] .mb-primeplay__circle { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #0f171e; transition: transform 0.15s ease; }
+[data-theme='prime'] .mb-primeplay__circle svg { width: 24px; height: 24px; }
+[data-theme='prime'] .mb-primeplay:hover .mb-primeplay__circle { transform: scale(1.07); }
+[data-theme='prime'] .mb-circle { width: 50px; height: 50px; background: #ffffff26; font-size: 21px; }
+
+.pv-hero { position: relative; min-height: clamp(520px, 80vh, 900px); display: flex; align-items: center; overflow: hidden; }
+.pv-hero__art { position: absolute; top: 0; right: 0; width: 74%; height: 100%; }
+.pv-hero__shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0f171e 26%, #0f171ee0 36%, #0f171e55 56%, transparent 76%), linear-gradient(0deg, #0f171e 0%, transparent 28%); }
+.pv-hero__content { position: relative; z-index: 1; padding: 50px var(--pad) 40px; width: min(720px, 100%); }
+.pv-hero__logo { display: block; max-width: min(420px, 80%); max-height: 160px; object-fit: contain; object-position: left bottom; margin-bottom: 20px; }
+.pv-hero__title { font-size: clamp(30px, 4vw, 48px); margin-bottom: 16px; }
+.pv-season { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+.pv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: #aab6c0; font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+.pv-score { display: inline-flex; align-items: center; gap: 4px; color: #fff; }
+.pv-score svg { color: #ffa724; }
+.pv-box { border: 1px solid #aab6c099; border-radius: 3px; padding: 0 5px; font-size: 12px; line-height: 1.6; }
+.pv-overview { font-size: 16px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pv-included { color: #1a98ff; font-size: 15px; font-weight: 700; margin: 14px 0 22px; }
+.pv-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.pv-play {
+  display: inline-flex; align-items: center; gap: 14px; height: 58px; padding: 0 30px 0 22px; border: 0; border-radius: 8px;
+  background: #fff; color: #0f171e; font-size: 17px; font-weight: 700; cursor: pointer; transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.pv-play:hover { background: #e3e6e8; }
+.pv-play:active { transform: scale(0.97); }
+.pv-play svg { width: 24px; height: 24px; }
+.pv-play span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.pv-play small { font-size: 12px; color: #425265; font-weight: 600; }
+.pv-buttons .mb-circle { width: 54px; height: 54px; background: #ffffff26; font-size: 21px; }
+.pv-tabs { display: flex; gap: 30px; padding: 0 var(--pad); border-bottom: 1px solid #ffffff1f; }
+.pv-tabs button { position: relative; border: 0; background: none; color: #aab6c0; font-size: 18px; font-weight: 700; padding: 14px 0; cursor: pointer; }
+.pv-tabs button:hover { color: #fff; }
+.pv-tabs button.on { color: #fff; }
+.pv-tabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px; background: #fff; }
+.pv-tabbody { padding: 24px var(--pad) 40px; }
+.pv-select { background: #1b2530; border: 1px solid #33404f; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.pv-ep { display: grid; grid-template-columns: clamp(200px, 22vw, 300px) minmax(0, 1fr); gap: 24px; padding: 20px 0; border-bottom: 1px solid #ffffff14; }
+.pv-ep__img { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #1b2530; }
+.pv-ep__play { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; display: grid; place-items: center; border-radius: 50%; background: #ffffffe6; color: #0f171e; opacity: 0; transition: opacity 0.15s ease, transform 0.15s ease; transform: scale(0.9); }
+.pv-ep:hover .pv-ep__play { opacity: 1; transform: none; }
+.pv-ep__text b { font-size: 17px; }
+.pv-ep__meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #aab6c0; font-size: 14px; font-weight: 600; margin: 6px 0 8px; }
+.pv-ep__text p { font-size: 15px; line-height: 1.5; color: #d6dde2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pv-watched { color: #1a98ff; }
+.pv-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 32px; }
+.pv-details h4 { font-size: 15px; color: #aab6c0; margin-bottom: 4px; }
+.pv-details p { font-size: 15px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .pv-hero { display: block; min-height: 0; }
+  .pv-hero__art { position: relative; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .pv-hero__shade { background: linear-gradient(0deg, #0f171e 40%, transparent 60%); }
+  .pv-hero__content { margin-top: -18vw; padding-top: 0; }
+  .pv-ep { grid-template-columns: 1fr; gap: 12px; }
+}
+/* Netflix and Prime rows show clean art: ratings live in the hover preview */
+[data-theme='netflix'] .row .badges-br, [data-theme='prime'] .row .badges-br,
+[data-theme='netflix'] .row .badge--played, [data-theme='prime'] .row .badge--played { display: none; }
+.nf-episodes select, .pv-select { height: auto; line-height: 1.3; }
+[data-theme='prime'] .mb-slide__content { left: clamp(28px, 6vw, 90px); }

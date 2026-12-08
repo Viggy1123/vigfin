@@ -184,7 +184,9 @@ export interface ItemsResult {
   TotalRecordCount: number;
 }
 
-export const FIELDS = 'PrimaryImageAspectRatio,ProductionYear,EndDate,Status,CommunityRating,ChildCount';
+export const FIELDS = 'PrimaryImageAspectRatio,ProductionYear,EndDate,Status,CommunityRating,ChildCount,Genres';
+/** Rows that show hover previews also need the synopsis. */
+export const ROW_FIELDS = `${FIELDS},Overview`;
 
 // ---------- Auth ----------
 export async function authenticate(username: string, password: string) {
@@ -222,12 +224,12 @@ export const api = {
   views: () => jf<ItemsResult>('/UserViews', { query: { userId: uid() } }),
   resume: (limit = 24) =>
     jf<ItemsResult>('/UserItems/Resume', {
-      query: { userId: uid(), limit, mediaTypes: 'Video', fields: FIELDS, imageTypeLimit: 1 },
+      query: { userId: uid(), limit, mediaTypes: 'Video', fields: ROW_FIELDS, imageTypeLimit: 1 },
     }),
   nextUp: (limit = 24) =>
-    jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), limit, fields: FIELDS, enableResumable: false, imageTypeLimit: 1 } }),
+    jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), limit, fields: ROW_FIELDS, enableResumable: false, imageTypeLimit: 1 } }),
   latest: (parentId: string, limit = 24) =>
-    jf<Item[]>('/Items/Latest', { query: { userId: uid(), parentId, limit, fields: FIELDS, groupItems: true, imageTypeLimit: 1 } }),
+    jf<Item[]>('/Items/Latest', { query: { userId: uid(), parentId, limit, fields: ROW_FIELDS, groupItems: true, imageTypeLimit: 1 } }),
   item: (id: string) =>
     jf<Item>(`/Items/${id}`, { query: { userId: uid() } }),
   items: (query: Query, signal?: AbortSignal) =>
@@ -245,6 +247,14 @@ export const api = {
     jf<ItemsResult>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), seasonId, fields: 'Overview,PrimaryImageAspectRatio' } }),
   setFavorite: (id: string, fav: boolean) => jf<UserData>(`/UserFavoriteItems/${id}`, { method: fav ? 'POST' : 'DELETE', query: { userId: uid() } }),
   setPlayed: (id: string, played: boolean) => jf<UserData>(`/UserPlayedItems/${id}`, { method: played ? 'POST' : 'DELETE', query: { userId: uid() } }),
+  top10: (type: 'Movie' | 'Series') => {
+    const y = new Date().getFullYear();
+    return jf<ItemsResult>('/Items', {
+      query: { userId: uid(), includeItemTypes: type, recursive: true, sortBy: 'CommunityRating,SortName', sortOrder: 'Descending', years: [y, y - 1, y - 2, y - 3].map(String), limit: 10, fields: ROW_FIELDS, imageTypeLimit: 1 },
+    });
+  },
+  rowItems: (query: Query) => jf<ItemsResult>('/Items', { query: { userId: uid(), recursive: true, fields: ROW_FIELDS, imageTypeLimit: 1, limit: 24, ...query } }),
+  quickConnectAuthorize: (code: string) => jf<boolean>('/QuickConnect/Authorize', { method: 'POST', query: { code, userId: uid() } }),
   me: () => jf<{ Id: string; Name: string; Policy?: { IsAdministrator?: boolean; EnableContentDeletion?: boolean } }>('/Users/Me'),
   hideFromResume: (id: string) => jf<UserData>(`/UserItems/${id}/UserData`, { method: 'POST', query: { userId: uid() }, body: { PlaybackPositionTicks: 0 } }),
   collections: () => jf<ItemsResult>('/Items', { query: { userId: uid(), includeItemTypes: 'BoxSet', recursive: true, sortBy: 'SortName', limit: 500 } }),

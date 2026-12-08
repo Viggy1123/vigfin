@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HoverPreview } from './components/HoverPreview';
+import { hidePreview } from './lib/hoverPreview';
 import { ItemMenu } from './components/ItemMenu';
 import { Nav } from './components/Nav';
 import { Spinner } from './components/Status';
@@ -22,7 +24,10 @@ const Player = lazy(() => import('./pages/Player'));
 
 function ScrollTop() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    hidePreview();
+  }, [pathname]);
   return null;
 }
 
@@ -54,6 +59,7 @@ export function App() {
           </Routes>
         </Suspense>
       </main>
+      <HoverPreview />
       <ItemMenu />
     </>
   );

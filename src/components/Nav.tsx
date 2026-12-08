@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
-import { useAuth } from '../lib/auth';
+import { useTheme, type ThemeId } from '../lib/theme';
 import { IBookmark, IDownload, IHeart, ISearch } from './Icons';
 import { ThemePicker } from './ThemePicker';
+import { UserMenu } from './UserMenu';
 
 const LibIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -25,11 +26,71 @@ const DiscIcon = () => (
   </svg>
 );
 
+interface L {
+  to: string;
+  label: string;
+  icon?: React.ReactNode;
+  end?: boolean;
+}
+
+function links(theme: ThemeId, movies?: string, shows?: string): L[] {
+  const lib = (id: string | undefined, label: string): L[] => (id ? [{ to: `/library/${id}`, label }] : []);
+  switch (theme) {
+    case 'netflix':
+      return [
+        { to: '/', label: 'Home', end: true },
+        ...lib(shows, 'TV Shows'),
+        ...lib(movies, 'Movies'),
+        { to: '/discover/movie', label: 'New & Popular' },
+        { to: '/watchlist', label: 'My List' },
+        { to: '/requests', label: 'Requests' },
+        { to: '/collections', label: 'Collections' },
+      ];
+    case 'apple':
+      return [
+        { to: '/search', label: 'Search', icon: <ISearch /> },
+        { to: '/', label: 'Home', end: true },
+        ...lib(shows, 'TV Shows'),
+        ...lib(movies, 'Movies'),
+        { to: '/discover/movie', label: 'Discover' },
+        { to: '/requests', label: 'Requests' },
+        { to: '/watchlist', label: 'Up Next' },
+        { to: '/collections', label: 'Library' },
+      ];
+    case 'prime':
+      return [
+        { to: '/', label: 'Home', end: true },
+        ...lib(movies, 'Movies'),
+        ...lib(shows, 'TV Shows'),
+        { to: '/discover/movie', label: 'Discover' },
+        { to: '/requests', label: 'Requests' },
+        { to: '/collections', label: 'Collections' },
+        { to: '/watchlist', label: 'My Stuff' },
+      ];
+    default:
+      return [
+        { to: '/favorites', label: 'Favorites', icon: <IHeart /> },
+        ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <LibIcon /> })),
+        ...lib(shows, 'TV Shows').map((l) => ({ ...l, icon: <LibIcon /> })),
+        { to: '/requests', label: 'Requests', icon: <IDownload /> },
+        { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
+        { to: '/collections', label: 'Collections', icon: <CollIcon /> },
+        { to: '/discover/movie', label: 'Discover Movies', icon: <DiscIcon /> },
+        { to: '/discover/tv', label: 'Discover TV', icon: <DiscIcon /> },
+      ];
+  }
+}
+
+const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "vig's server" };
+
 export const Nav = memo(function Nav() {
-  const { session, signOut } = useAuth();
   const nav = useNavigate();
-  const [menu, setMenu] = useState(false);
+  const theme = useTheme();
   const header = useRef<HTMLElement>(null);
+  const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
+  const movies = views.data?.Items.find((v) => v.CollectionType === 'movies')?.Id;
+  const shows = views.data?.Items.find((v) => v.CollectionType === 'tvshows')?.Id;
+
   // Toggle a class only when crossing the threshold (no React re-render per scroll event).
   useEffect(() => {
     let top: boolean | null = null;
@@ -49,61 +110,28 @@ export const Nav = memo(function Nav() {
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);
   }, []);
-  const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
-  const libs = (views.data?.Items ?? []).filter((v) => v.CollectionType === 'movies' || v.CollectionType === 'tvshows');
 
   return (
     <header className="nav" ref={header}>
       <Link to="/" className="nav__brand">
-        <img src="/icon.svg" alt="" width={26} height={26} />
-        <span>Vig's Server</span>
+        {theme === 'vig' && <img src="/icon.svg" alt="" width={26} height={26} />}
+        <span>{BRAND[theme]}</span>
       </Link>
       <nav className="nav__links">
-        <NavLink to="/favorites">
-          <IHeart /> <span>Favorites</span>
-        </NavLink>
-        {libs.map((l) => (
-          <NavLink key={l.Id} to={`/library/${l.Id}`}>
-            <LibIcon /> <span>{l.Name}</span>
+        {links(theme, movies, shows).map((l) => (
+          <NavLink key={l.to + l.label} to={l.to} end={l.end}>
+            {l.icon} <span>{l.label}</span>
           </NavLink>
         ))}
-        <NavLink to="/requests">
-          <IDownload /> <span>Requests</span>
-        </NavLink>
-        <NavLink to="/watchlist">
-          <IBookmark /> <span>Watchlist</span>
-        </NavLink>
-        <NavLink to="/collections">
-          <CollIcon /> <span>Collections</span>
-        </NavLink>
-        <NavLink to="/discover/movie">
-          <DiscIcon /> <span>Discover Movies</span>
-        </NavLink>
-        <NavLink to="/discover/tv">
-          <DiscIcon /> <span>Discover TV</span>
-        </NavLink>
       </nav>
       <div className="nav__right">
         <ThemePicker />
-        <button className="iconbtn" onClick={() => nav('/search')} aria-label="Search">
-          <ISearch />
-        </button>
-        <div className="nav__user">
-          <button className="avatar" onClick={() => setMenu((m) => !m)} aria-label="Account">
-            {session?.userName?.[0]?.toUpperCase() ?? '?'}
+        {theme !== 'apple' && (
+          <button className="iconbtn" onClick={() => nav('/search')} aria-label="Search">
+            <ISearch />
           </button>
-          {menu && (
-            <div className="menu" onMouseLeave={() => setMenu(false)}>
-              <div className="menu__name">{session?.userName}</div>
-              <a href="/jf/web/" className="menu__item">
-                Open classic Jellyfin
-              </a>
-              <button className="menu__item" onClick={() => signOut()}>
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
+        )}
+        <UserMenu />
       </div>
     </header>
   );

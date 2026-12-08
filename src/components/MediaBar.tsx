@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, logoImage, runtime, yearRange, type Item } from '../api/jellyfin';
 import { IChevL, IChevR, IPlay, IStar } from './Icons';
+import { useTheme } from '../lib/theme';
 
 const INTERVAL = 8000;
 
@@ -20,6 +21,8 @@ export function MediaBar() {
   const [visible, setVisible] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
+  const theme = useTheme();
+  const [liked, setLiked] = useState<Record<string, boolean>>({});
   const width = Math.min(1920, Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)));
 
   const go = (n: number) => {
@@ -73,40 +76,83 @@ export function MediaBar() {
   const slide = (it: Item, state: 'in' | 'out') => {
     const logo = logoImage(it, 600);
     const resume = it.UserData?.PlaybackPositionTicks;
+    // Movies play straight away; shows open their page (pick an episode)
+    const play = () => (it.Type === 'Movie' ? nav(`/play/${it.Id}${resume ? `?t=${resume}` : ''}`) : nav(`/item/${it.Id}`));
+    const toggleList = () => {
+      const next = !(liked[it.Id] ?? it.UserData?.Likes);
+      setLiked((l) => ({ ...l, [it.Id]: next }));
+      api.setLiked(it.Id, next).catch(() => {});
+    };
     return (
       <div key={it.Id + state} className={`mb-slide mb-slide--${state}`}>
         <img className="mb-slide__bg" src={backdropImage(it, width)} alt="" decoding="async" />
         <div className="mb-slide__shade" />
         <div className="mb-slide__content">
           {logo ? <img className="mb-slide__logo" src={logo} alt={it.Name} decoding="async" /> : <h2 className="mb-slide__title">{it.Name}</h2>}
+          {theme === 'prime' && <div className="mb-included">✓ In your library</div>}
           <div className="meta">
-            {yearRange(it) && <span>{yearRange(it)}</span>}
-            {it.OfficialRating && <span className="meta__rating">{it.OfficialRating}</span>}
-            {it.CommunityRating ? (
-              <span className="meta__star">
-                <IStar /> {it.CommunityRating.toFixed(1)}
-              </span>
-            ) : null}
-            {it.CriticRating ? <span>🍅 {it.CriticRating}%</span> : null}
-            {it.Type === 'Movie' && it.RunTimeTicks ? <span>{runtime(it.RunTimeTicks)}</span> : null}
-            {it.Genres?.slice(0, 3).map((g) => <span key={g}>{g}</span>)}
+            {theme === 'apple' ? (
+              <span className="mb-appleline">{[it.Genres?.[0], it.ProductionYear, it.OfficialRating, it.Type === 'Movie' ? runtime(it.RunTimeTicks) : null].filter(Boolean).join(' · ')}</span>
+            ) : (
+              <>
+                {it.CommunityRating ? (
+                  <span className="meta__star">
+                    <IStar /> {it.CommunityRating.toFixed(1)}
+                  </span>
+                ) : null}
+                {yearRange(it) && <span>{yearRange(it)}</span>}
+                {it.Type === 'Movie' && it.RunTimeTicks ? <span>{runtime(it.RunTimeTicks)}</span> : null}
+                {theme !== 'netflix' && it.OfficialRating && <span className="meta__rating">{it.OfficialRating}</span>}
+                {theme === 'vig' && it.CriticRating ? <span>🍅 {it.CriticRating}%</span> : null}
+                {theme !== 'netflix' && it.Genres?.slice(0, 3).map((g) => <span key={g}>{g}</span>)}
+              </>
+            )}
           </div>
           {it.Overview && <p className="mb-slide__overview">{it.Overview}</p>}
           <div className="actions">
-            {it.Type === 'Movie' ? (
-              <button className="btn btn--play" onClick={() => nav(`/play/${it.Id}${resume ? `?t=${resume}` : ''}`)}>
-                <IPlay /> {resume ? 'Resume' : 'Play'}
-              </button>
+            {theme === 'prime' ? (
+              <>
+                <button className="mb-primeplay" onClick={play}>
+                  <span className="mb-primeplay__circle">
+                    <IPlay />
+                  </span>
+                  {resume ? 'Resume' : it.Type === 'Movie' ? 'Play' : 'Watch now'}
+                </button>
+                <button className="mb-circle" onClick={toggleList} aria-label="Watchlist" title="Watchlist">
+                  {liked[it.Id] ?? it.UserData?.Likes ? '✓' : '+'}
+                </button>
+                <Link className="mb-circle" to={`/item/${it.Id}`} aria-label="Details" title="Details">
+                  i
+                </Link>
+              </>
+            ) : theme === 'apple' ? (
+              <>
+                <button className="btn btn--play mb-applebtn" onClick={play}>
+                  <IPlay /> {resume ? 'Resume' : 'Play'}
+                </button>
+                <button className="mb-circle" onClick={toggleList} aria-label="Add to Up Next" title="Add to Up Next">
+                  {liked[it.Id] ?? it.UserData?.Likes ? '✓' : '+'}
+                </button>
+              </>
             ) : (
-              <Link className="btn btn--play" to={`/item/${it.Id}`}>
-                <IPlay /> Watch
-              </Link>
+              <>
+                <button className="btn btn--play" onClick={play}>
+                  <IPlay /> {resume ? 'Resume' : 'Play'}
+                </button>
+                <Link className="btn btn--glass" to={`/item/${it.Id}`}>
+                  {theme === 'netflix' && (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 11v6M12 7.5v.5" strokeLinecap="round" />
+                    </svg>
+                  )}
+                  {theme === 'netflix' ? 'More Info' : 'More info'}
+                </Link>
+              </>
             )}
-            <Link className="btn btn--glass" to={`/item/${it.Id}`}>
-              More info
-            </Link>
           </div>
         </div>
+        {theme === 'netflix' && it.OfficialRating && <div className="mb-maturity">{it.OfficialRating}</div>}
       </div>
     );
   };
