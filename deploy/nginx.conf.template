@@ -80,8 +80,32 @@ server {
     proxy_cookie_path / /;
   }
 
-  # ---- SPA ----
+  # ---- Vig's Server app pages (lowercase routes; Jellyfin's own API paths are capitalized) ----
+  location = / { try_files /index.html =404; }
+  location ~ ^/(library|item|play|search|discover|explore|collections?|favorites|watchlist|requests)(/|$) {
+    try_files /index.html =404;
+  }
+
+  # ---- Everything else goes straight to Jellyfin ----
+  # This lets this address replace Jellyfin's: phone/TV apps, Seerr, Sonarr/Radarr and the classic
+  # web UI at /web keep working because their requests (/System, /Users, /Items, /socket, /web, ...)
+  # are passed through untouched. Our own static files (icons, manifest, sw.js) are served first.
   location / {
-    try_files $uri /index.html;
+    try_files $uri @jellyfin;
+  }
+  location @jellyfin {
+    proxy_pass ${JELLYFIN_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
   }
 }

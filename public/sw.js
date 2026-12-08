@@ -1,6 +1,6 @@
 // Minimal service worker: cache hashed build assets forever, keep the app shell fresh.
 // API, image and video requests are never touched (nginx caches images server side).
-const CACHE = 'vigfin-v1';
+const CACHE = 'vigfin-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -10,7 +10,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.startsWith('/jf/') || url.pathname.startsWith('/seerr/')) return;
+  // only our own app; Jellyfin's pages and API (passed through by nginx) are never touched
+  if (url.pathname.startsWith('/jf/') || url.pathname.startsWith('/seerr/') || url.pathname.startsWith('/web')) return;
+  if (!/^\/($|assets\/|library|item|play|search|discover|explore|collections?|favorites|watchlist|requests)/.test(url.pathname)) return;
   if (url.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.open(CACHE).then(async (c) => {

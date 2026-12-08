@@ -1,4 +1,4 @@
-/** Link into the classic Jellyfin web UI (same host, port 8096). */
+/** Link into the classic Jellyfin web UI, passed through by this server's nginx at /web. */
 export function classicUrl(hash = '/home') {
-  return `${location.protocol === 'https:' ? 'http:' : location.protocol}//${location.hostname}:8096/web/#${hash}`;
+  return `${location.origin}/web/#${hash}`;
 }
