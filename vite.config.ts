@@ -22,7 +22,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/jf': { target: JELLYFIN, changeOrigin: true, rewrite: (p) => p.replace(/^\/jf/, '') },
+      '/jf': { target: JELLYFIN, changeOrigin: true, ws: true, rewrite: (p) => p.replace(/^\/jf/, '') },
       '/seerr': { target: SEERR, changeOrigin: true, rewrite: (p) => p.replace(/^\/seerr/, '') },
     },
   },

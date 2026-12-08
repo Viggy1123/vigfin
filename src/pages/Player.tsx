@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SeekBar, trickplayStatus } from '../components/SeekBar';
+import { setRemotePlayer, type RemoteCommand } from '../lib/remote';
 import { autoCap, LADDER, markSmooth, saveCap, shortLabel, stepBelow } from '../lib/autoQuality';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -85,6 +86,9 @@ export default function Player() {
         PlaySessionId: p.playSessionId,
         PositionTicks: Math.round((v.currentTime + p.offsetSeconds) * TICKS_PER_SEC),
         IsPaused: v.paused,
+        CanSeek: true,
+        IsMuted: v.muted,
+        VolumeLevel: Math.round(v.volume * 100),
         PlayMethod: p.playMethod,
         AudioStreamIndex: live.current.audioIdx,
         SubtitleStreamIndex: live.current.subIdx,
@@ -423,6 +427,82 @@ export default function Player() {
   const vstream = streams.find((s) => s.Type === 'Video');
   const nextEp = next.data?.Items[0];
   const showNext = nextEp && nextEp.Id !== id && dur > 0 && time > dur - 45;
+
+  // Remote control from the Jellyfin dashboard / other Jellyfin apps
+  const remote = useRef<(c: RemoteCommand) => void>(() => {});
+  remote.current = (c) => {
+    const v = video.current;
+    if (!v) return;
+    if (c.type === 'playstate') {
+      switch (c.command) {
+        case 'PlayPause':
+          toggle();
+          break;
+        case 'Pause':
+          v.pause();
+          break;
+        case 'Unpause':
+          v.play();
+          break;
+        case 'Stop':
+          nav(-1);
+          break;
+        case 'Seek':
+          if (c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
+          break;
+        case 'NextTrack':
+          if (nextEp && nextEp.Id !== id) nav(`/play/${nextEp.Id}`, { replace: true });
+          break;
+        case 'PreviousTrack':
+          seekTo(0);
+          break;
+        case 'FastForward':
+          seek(30);
+          break;
+        case 'Rewind':
+          seek(-10);
+          break;
+      }
+      poke();
+      return;
+    }
+    const a = c.args;
+    switch (c.name) {
+      case 'SetVolume':
+        setVolume(Math.max(0, Math.min(1, Number(a.Volume) / 100)));
+        setMuted(false);
+        break;
+      case 'VolumeUp':
+        setVolume((x) => Math.min(1, x + 0.05));
+        break;
+      case 'VolumeDown':
+        setVolume((x) => Math.max(0, x - 0.05));
+        break;
+      case 'Mute':
+        setMuted(true);
+        break;
+      case 'Unmute':
+        setMuted(false);
+        break;
+      case 'ToggleMute':
+        setMuted((m) => !m);
+        break;
+      case 'SetAudioStreamIndex':
+        chooseAudio(Number(a.Index));
+        break;
+      case 'SetSubtitleStreamIndex':
+        chooseSub(Number(a.Index));
+        break;
+      case 'ToggleFullscreen':
+        fullscreen();
+        break;
+    }
+    poke();
+  };
+  useEffect(() => {
+    setRemotePlayer((c) => remote.current(c));
+    return () => setRemotePlayer(null);
+  }, []);
   const totalDur = dur || (it?.RunTimeTicks ?? 0) / TICKS_PER_SEC;
   const ends = totalDur ? new Date(Date.now() + ((totalDur - time) / speed) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   const title = it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)} · ${it.Name}` : `${it.Name}${it.ProductionYear ? ` (${it.ProductionYear})` : ''}`) : '';

@@ -1102,3 +1102,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 @keyframes plDot { 0%, 80%, 100% { transform: translateY(0) scale(0.8); opacity: 0.5; } 40% { transform: translateY(-10px) scale(1); opacity: 1; } }
 .ploader--prime .ploader__bg { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .ploader__spin, .ploader__spin i, .ploader__bg { animation-duration: 3s !important; } }
+/* message from the Jellyfin dashboard */
+.rmsg { position: fixed; left: 50%; top: 24px; z-index: 400; transform: translateX(-50%); width: min(520px, 92vw); padding: 16px 20px; border-radius: 14px; background: #16161cf2; box-shadow: 0 0 0 1px #ffffff1f, 0 16px 44px #000c; cursor: pointer; animation: rmsgIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rmsgIn { from { opacity: 0; transform: translate(-50%, -12px); } }
+.rmsg__head { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+.rmsg__text { font-size: 15px; line-height: 1.45; color: #e5e5ea; white-space: pre-wrap; }

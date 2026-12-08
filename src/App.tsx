@@ -8,6 +8,8 @@ import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
 import { Intro } from './components/Intro';
+import { RemoteMessage } from './components/RemoteMessage';
+import { useRemoteControl } from './lib/remote';
 import { Login } from './pages/Login';
 
 // Everything but Home and Login is code-split so first paint stays small.
@@ -36,6 +38,7 @@ function ScrollTop() {
 export function App() {
   const { session } = useAuth();
   const loc = useLocation();
+  useRemoteControl(!!session);
   if (!session) return <Login />;
   const inPlayer = loc.pathname.startsWith('/play/');
   return (
@@ -65,6 +68,7 @@ export function App() {
       <HoverPreview />
       <ItemMenu />
       <Intro />
+      <RemoteMessage />
     </>
   );
 }
