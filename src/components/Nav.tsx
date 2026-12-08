@@ -1,9 +1,10 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
 import { useAuth } from '../lib/auth';
 import { IBookmark, IDownload, IHeart, ISearch } from './Icons';
+import { ThemePicker } from './ThemePicker';
 
 const LibIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -28,11 +29,31 @@ export const Nav = memo(function Nav() {
   const { session, signOut } = useAuth();
   const nav = useNavigate();
   const [menu, setMenu] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  // Toggle a class only when crossing the threshold (no React re-render per scroll event).
+  useEffect(() => {
+    let top: boolean | null = null;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const t = window.scrollY < 40;
+      if (t !== top) {
+        top = t;
+        header.current?.classList.toggle('nav--top', t);
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  }, []);
   const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
   const libs = (views.data?.Items ?? []).filter((v) => v.CollectionType === 'movies' || v.CollectionType === 'tvshows');
 
   return (
-    <header className="nav">
+    <header className="nav" ref={header}>
       <Link to="/" className="nav__brand">
         <img src="/icon.svg" alt="" width={26} height={26} />
         <span>Vig's Server</span>
@@ -63,6 +84,7 @@ export const Nav = memo(function Nav() {
         </NavLink>
       </nav>
       <div className="nav__right">
+        <ThemePicker />
         <button className="iconbtn" onClick={() => nav('/search')} aria-label="Search">
           <ISearch />
         </button>

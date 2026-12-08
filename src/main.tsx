@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import { installSpatialNav } from './lib/spatialNav';
+import { applyTheme } from './lib/theme';
 import './styles.css';
 
 const qc = new QueryClient({
@@ -13,6 +14,7 @@ const qc = new QueryClient({
   },
 });
 
+applyTheme();
 installSpatialNav();
 
 createRoot(document.getElementById('root')!).render(

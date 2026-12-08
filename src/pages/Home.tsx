@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
-import { LandscapeCard, SeerrCard } from '../components/Cards';
+import { LandscapeCard, PosterCard, SeerrCard } from '../components/Cards';
+import { useTheme } from '../lib/theme';
 import { RequestCard } from '../components/RequestCard';
 import { MediaBar } from '../components/MediaBar';
 import { Row } from '../components/Row';
@@ -9,10 +10,12 @@ import { useSeerrUser } from '../lib/useSeerr';
 
 function LatestRow({ lib }: { lib: Item }) {
   const q = useQuery({ queryKey: ['latest', lib.Id], queryFn: () => api.latest(lib.Id) });
+  // Apple TV style uses tall poster art; the others use wide title art
+  const posters = useTheme() === 'apple';
   if (q.data && !q.data.length) return null;
   return (
-    <Row title={`Recently Added ${lib.Name}`} href={`/library/${lib.Id}`} kind="land" loading={q.isLoading}>
-      {q.data?.map((it) => <LandscapeCard key={it.Id} it={it} />)}
+    <Row title={`Recently Added ${lib.Name}`} href={`/library/${lib.Id}`} kind={posters ? 'poster' : 'land'} loading={q.isLoading}>
+      {q.data?.map((it) => (posters ? <PosterCard key={it.Id} it={it} /> : <LandscapeCard key={it.Id} it={it} />))}
     </Row>
   );
 }
