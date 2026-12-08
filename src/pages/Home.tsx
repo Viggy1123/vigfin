@@ -55,7 +55,7 @@ export function Home() {
       {!!resume.data?.Items.length && (
         <Row title="Continue Watching" kind="land">
           {resume.data.Items.map((it) => (
-            <LandscapeCard key={it.Id} it={it} />
+            <LandscapeCard key={it.Id} it={it} context="resume" />
           ))}
         </Row>
       )}

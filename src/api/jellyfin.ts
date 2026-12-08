@@ -245,6 +245,20 @@ export const api = {
     jf<ItemsResult>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), seasonId, fields: 'Overview,PrimaryImageAspectRatio' } }),
   setFavorite: (id: string, fav: boolean) => jf<UserData>(`/UserFavoriteItems/${id}`, { method: fav ? 'POST' : 'DELETE', query: { userId: uid() } }),
   setPlayed: (id: string, played: boolean) => jf<UserData>(`/UserPlayedItems/${id}`, { method: played ? 'POST' : 'DELETE', query: { userId: uid() } }),
+  me: () => jf<{ Id: string; Name: string; Policy?: { IsAdministrator?: boolean; EnableContentDeletion?: boolean } }>('/Users/Me'),
+  hideFromResume: (id: string) => jf<UserData>(`/UserItems/${id}/UserData`, { method: 'POST', query: { userId: uid() }, body: { PlaybackPositionTicks: 0 } }),
+  collections: () => jf<ItemsResult>('/Items', { query: { userId: uid(), includeItemTypes: 'BoxSet', recursive: true, sortBy: 'SortName', limit: 500 } }),
+  addToCollection: (collectionId: string, ids: string) => jf(`/Collections/${collectionId}/Items`, { method: 'POST', query: { ids } }),
+  createCollection: (name: string, ids: string) => jf<{ Id: string }>('/Collections', { method: 'POST', query: { name, ids } }),
+  playlists: () => jf<ItemsResult>('/Items', { query: { userId: uid(), includeItemTypes: 'Playlist', recursive: true, sortBy: 'SortName', limit: 500 } }),
+  addToPlaylist: (playlistId: string, ids: string) => jf(`/Playlists/${playlistId}/Items`, { method: 'POST', query: { ids, userId: uid() } }),
+  createPlaylist: (name: string, ids: string) => jf<{ Id: string }>('/Playlists', { method: 'POST', body: { Name: name, Ids: [ids], UserId: uid(), MediaType: 'Video' } }),
+  refresh: (id: string, replaceImages: boolean) =>
+    jf(`/Items/${id}/Refresh`, {
+      method: 'POST',
+      query: { metadataRefreshMode: 'FullRefresh', imageRefreshMode: 'FullRefresh', replaceAllMetadata: false, replaceAllImages: replaceImages },
+    }),
+  deleteItem: (id: string) => jf(`/Items/${id}`, { method: 'DELETE' }),
   // Watchlist = Jellyfin "Likes" flag (the same storage KefinTweaks' watchlist uses).
   setLiked: (id: string, liked: boolean) =>
     liked

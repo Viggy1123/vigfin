@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ItemMenu } from './components/ItemMenu';
 import { Nav } from './components/Nav';
 import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
@@ -53,6 +54,7 @@ export function App() {
           </Routes>
         </Suspense>
       </main>
+      <ItemMenu />
     </>
   );
 }

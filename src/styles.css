@@ -201,6 +201,37 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .badge--br { bottom: 8px; right: 8px; }
 .badges-br { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .badges-br .badge { position: static; }
+.card__more {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: #000000b8; color: #fff; cursor: pointer; opacity: 0; transition: opacity 0.15s;
+}
+.card__more:hover { background: var(--accent); }
+.card:hover .card__more, .card:focus-visible .card__more { opacity: 1; }
+.card:hover .badges-br, .card:hover .badge--br { opacity: 0; }
+@media (hover: none) { .card__more { opacity: 1; width: 30px; height: 30px; right: 6px; bottom: 6px; } .badges-br { bottom: 42px; } }
+.im__scrim { position: fixed; inset: 0; z-index: 90; }
+.im {
+  position: fixed; z-index: 91; width: 260px; max-height: min(560px, calc(100vh - 16px)); overflow-y: auto;
+  background: #16161c; border: 1px solid #ffffff1a; border-radius: 16px; padding: 6px; box-shadow: 0 18px 50px #000d;
+}
+.im__item, .im__back { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 14.5px; font-weight: 500; color: #f1f1f4; }
+.im__item:hover, .im__item:focus-visible, .im__back:hover { background: #ffffff12; }
+.im__item--danger { color: #fca5a5; }
+.im__back { color: var(--muted); font-weight: 600; }
+.im__sep { height: 1px; background: #ffffff14; margin: 5px 8px; }
+.im__toast { padding: 14px 12px; color: var(--accent2); font-weight: 600; }
+.im__list { max-height: 300px; overflow-y: auto; }
+.im__new { display: flex; gap: 6px; padding: 6px; }
+.im__new input { flex: 1; min-width: 0; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg3); color: var(--text); padding: 0 10px; font: inherit; font-size: 14px; }
+.im__new .btn { height: 36px; padding: 0 14px; }
+.im__info { padding: 4px 12px 10px; display: grid; gap: 7px; font-size: 13px; }
+.im__info div { display: grid; grid-template-columns: 70px 1fr; gap: 8px; }
+.im__info span { color: var(--muted); }
+.im__info b { font-weight: 600; word-break: break-word; }
+.im__confirm { padding: 12px; font-size: 14px; line-height: 1.5; }
+.im__row { display: flex; gap: 8px; justify-content: flex-end; padding: 0 8px 8px; }
+.btn--danger { background: #dc2626; border: 0; color: #fff; }
+.btn--danger:hover { background: #ef4444; }
 .card__titleart {
   position: absolute; inset: 0; display: grid; place-items: center; padding: 10% 8%; text-align: center; pointer-events: none;
   font-size: clamp(18px, 1.9vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -0.01em; text-transform: uppercase;
