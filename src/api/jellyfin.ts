@@ -265,6 +265,9 @@ export const api = {
   },
   rowItems: (query: Query) => jf<ItemsResult>('/Items', { query: { userId: uid(), recursive: true, fields: ROW_FIELDS, imageTypeLimit: 1, limit: 24, ...query } }),
   quickConnectAuthorize: (code: string) => jf<boolean>('/QuickConnect/Authorize', { method: 'POST', query: { code, userId: uid() } }),
+  /** Trickplay sheet info, asked for explicitly (some servers leave it off the full item). */
+  trickplay: (id: string) =>
+    jf<ItemsResult>('/Items', { query: { userId: uid(), ids: id, fields: 'Trickplay,MediaSources' } }).then((r) => r.Items[0]?.Trickplay ?? null),
   me: () => jf<{ Id: string; Name: string; Policy?: { IsAdministrator?: boolean; EnableContentDeletion?: boolean } }>('/Users/Me'),
   hideFromResume: (id: string) => jf<UserData>(`/UserItems/${id}/UserData`, { method: 'POST', query: { userId: uid() }, body: { PlaybackPositionTicks: 0 } }),
   collections: () => jf<ItemsResult>('/Items', { query: { userId: uid(), includeItemTypes: 'BoxSet', recursive: true, sortBy: 'SortName', limit: 500 } }),

@@ -57,6 +57,8 @@ export default function Player() {
   const [airplayOn, setAirplayOn] = useState(false);
   const [method, setMethod] = useState('');
   const hideTimer = useRef<number | undefined>(undefined);
+  const menuOpen = useRef(false);
+  menuOpen.current = menu !== null;
 
   const item = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
   const it = item.data;
@@ -96,6 +98,18 @@ export default function Player() {
       const v = video.current;
       if (!v) return;
       setReady(false);
+      // keep the current picture on screen while the new stream loads (quality/audio changes)
+      if (v.readyState >= 2 && v.videoWidth) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = v.videoWidth;
+          c.height = v.videoHeight;
+          c.getContext('2d')!.drawImage(v, 0, 0);
+          v.poster = c.toDataURL('image/jpeg', 0.85);
+        } catch {
+          /* cross-origin or not ready: fall back to black */
+        }
+      }
       setError('');
       const prev = plan.current;
       const airplay = wireless.current;
@@ -258,12 +272,18 @@ export default function Player() {
     setUi(true);
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
+      if (menuOpen.current) return; // never hide while a settings menu is open
       if (!video.current?.paused) {
         setUi(false);
         setMenu(null);
       }
     }, 3000);
   }, []);
+
+  // restart the auto-hide countdown once a menu closes
+  useEffect(() => {
+    if (!menu) poke();
+  }, [menu, poke]);
 
   const toggle = useCallback(() => {
     const v = video.current;
@@ -434,6 +454,7 @@ export default function Player() {
           const r = report({ IsPaused: true });
           if (r) reportProgress(r);
         }}
+        onLoadedData={(e) => e.currentTarget.getAttribute('poster') && e.currentTarget.removeAttribute('poster')}
         onSeeking={() => (abr.current.seekAt = performance.now())}
         onWaiting={() => {
           if (ignoringStalls() || quality !== undefined) return;
@@ -443,7 +464,8 @@ export default function Player() {
           // one long stall (2.5s) is enough to step down
           a.timer = window.setTimeout(() => video.current && !video.current.paused && video.current.readyState < 3 && stepDown(), 2500);
         }}
-        onPlaying={() => {
+        onPlaying={(e) => {
+          if (e.currentTarget.getAttribute('poster')) e.currentTarget.removeAttribute('poster');
           const a = abr.current;
           window.clearTimeout(a.timer);
           if (!a.stallAt) return;

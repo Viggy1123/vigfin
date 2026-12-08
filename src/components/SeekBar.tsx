@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { JF, session, type Item, type TrickplayInfo } from '../api/jellyfin';
+import { useQuery } from '@tanstack/react-query';
+import { api, JF, session, type Item, type TrickplayInfo } from '../api/jellyfin';
 
 const fmt = (s: number) => {
   s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
@@ -11,8 +12,15 @@ const fmt = (s: number) => {
 
 /** Picks the trickplay sheet closest to 320px wide for the playing media source. */
 function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
+  const extra = useQuery({
+    queryKey: ['trickplay', item?.Id],
+    queryFn: () => api.trickplay(item!.Id),
+    enabled: !!item && !item.Trickplay,
+    staleTime: Infinity,
+  });
+  const data = item?.Trickplay ?? extra.data ?? undefined;
   return useMemo(() => {
-    const all = item?.Trickplay;
+    const all = data;
     if (!all || !item) return null;
     const bySource = (sourceId && all[sourceId]) || Object.values(all)[0];
     if (!bySource) return null;
@@ -21,7 +29,7 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
     const info = infos.reduce((a, b) => (Math.abs(b.Width - 320) < Math.abs(a.Width - 320) ? b : a));
     const src = sourceId && all[sourceId] ? sourceId : Object.keys(all)[0];
     return { info, url: (n: number) => `${JF}/Videos/${item.Id}/Trickplay/${info.Width}/${n}.jpg?MediaSourceId=${src}&api_key=${session().token}` };
-  }, [item, sourceId]);
+  }, [data, item, sourceId]);
 }
 
 function Thumb({ info, url, t }: { info: TrickplayInfo; url: (n: number) => string; t: number }) {
@@ -39,6 +47,7 @@ function Thumb({ info, url, t }: { info: TrickplayInfo; url: (n: number) => stri
         src={url(sheet)}
         alt=""
         draggable={false}
+        onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
         style={{ width: info.Width * info.TileWidth * k, transform: `translate(${-x * k}px, ${-y * k}px)` }}
       />
     </div>
