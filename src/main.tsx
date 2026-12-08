@@ -6,6 +6,8 @@ import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import { installSpatialNav } from './lib/spatialNav';
 import { applyTheme } from './lib/theme';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/bebas-neue/latin-400.css';
 import './styles.css';
 
 const qc = new QueryClient({
