@@ -178,6 +178,16 @@ export interface Item {
   PrimaryImageAspectRatio?: number;
   Taglines?: string[];
   Chapters?: { StartPositionTicks: number; Name?: string }[];
+  /** mediaSourceId -> width -> tile sheet info (Jellyfin 10.9+) */
+  Trickplay?: Record<string, Record<string, TrickplayInfo>>;
+}
+export interface TrickplayInfo {
+  Width: number;
+  Height: number;
+  TileWidth: number;
+  TileHeight: number;
+  ThumbnailCount: number;
+  Interval: number;
 }
 export interface ItemsResult {
   Items: Item[];

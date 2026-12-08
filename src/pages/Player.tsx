@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SeekBar } from '../components/SeekBar';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
@@ -29,13 +30,6 @@ const QUALITIES: { label: string; bps?: number }[] = [
 ];
 const ASPECTS = { contain: 'Auto', cover: 'Cover', fill: 'Stretch' } as const;
 
-function fmt(t: number) {
-  if (!isFinite(t) || t < 0) t = 0;
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = Math.floor(t % 60);
-  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
-}
 
 export default function Player() {
   const { id = '' } = useParams();
@@ -464,28 +458,16 @@ export default function Player() {
       )}
 
       <div className="player__bottom">
-        <div className="seek">
-          <span>{fmt(time)}</span>
-          <div className="seek__bar">
-            <div className="seek__track">
-              <div className="seek__buf" style={{ transform: `scaleX(${totalDur ? Math.min(1, buffered / totalDur) : 0})` }} />
-              <div className="seek__fill" style={{ transform: `scaleX(${totalDur ? time / totalDur : 0})` }} />
-            </div>
-            {totalDur > 0 &&
-              chapters.map((c) => <span key={c} className="seek__chapter" style={{ left: `${(c / totalDur) * 100}%` }} />)}
-            <span className="seek__thumb" style={{ left: `${totalDur ? (time / totalDur) * 100 : 0}%` }} />
-            <input
-              type="range"
-              min={0}
-              max={totalDur || 0}
-              step={1}
-              value={time}
-              aria-label="Seek"
-              onChange={(e) => seekTo(Number(e.target.value))}
-            />
-          </div>
-          <span>-{fmt(totalDur - time)}</span>
-        </div>
+        <SeekBar
+          time={time}
+          total={totalDur}
+          buffered={buffered}
+          chapters={chapters}
+          item={it}
+          sourceId={plan.current?.source.Id}
+          onSeek={seekTo}
+          onActivity={poke}
+        />
         <div className="controls">
           <button className="pbtn" onClick={() => chapterJump(-1)} aria-label="Previous chapter" title="Previous chapter">
             <IUndo />
