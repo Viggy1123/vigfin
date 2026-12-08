@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { setTheme, THEMES, useTheme } from '../lib/theme';
+import { THEMES, useTheme } from '../lib/theme';
 import { playIntro } from './Intro';
 
 export function ThemePicker() {
@@ -40,8 +40,7 @@ export function ThemePicker() {
               className={`theme__opt ${t.id === theme ? 'on' : ''}`}
               onClick={() => {
                 if (t.id !== theme) {
-                  playIntro(t.id);
-                  setTheme(t.id);
+                  playIntro(t.id); // switches the theme behind the intro
                 }
                 setOpen(false);
               }}
