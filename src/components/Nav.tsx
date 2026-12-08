@@ -91,7 +91,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
   }
 }
 
-const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "vig's server", disney: "Vig's" };
+const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "Vig's Server", disney: "Vig's" };
 const ds = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true } as const;
 const DsHome = () => (<svg {...ds}><path d="M12 3.2 2.8 11h2.7v9.3h5V14.5h3v5.8h5V11h2.7z" /></svg>);
 const DsPlus = () => (<svg {...ds}><path d="M10.8 4h2.4v6.8H20v2.4h-6.8V20h-2.4v-6.8H4v-2.4h6.8z" /></svg>);

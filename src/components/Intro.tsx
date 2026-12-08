@@ -117,7 +117,7 @@ export function Intro() {
           <div className="pvi__glow" />
           <div className="pvi__lockup">
             <div className="pvi__word">
-              <Letters text="vig's server" step={0.025} base={0.05} />
+              <Letters text="Vig's Server" step={0.025} base={0.05} />
             </div>
             <div className="pvi__line" />
           </div>

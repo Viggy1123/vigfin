@@ -1022,13 +1022,12 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 }
 @keyframes apiBloom { 0% { opacity: 0; transform: scale(0.6); } 45% { opacity: 1; } 100% { opacity: 0.5; transform: scale(1.1); } }
 .api__word {
-  z-index: 1; display: flex; align-items: center; gap: 0.2em; white-space: nowrap; will-change: transform;
+  z-index: 1; display: flex; align-items: center; gap: 0.2em; white-space: nowrap;
   font: 600 clamp(56px, 9vw, 136px) / 1 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', sans-serif;
-  letter-spacing: -0.04em; color: #f5f5f7; animation: apiSettle 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  letter-spacing: -0.04em; color: #f5f5f7;
 }
-@keyframes apiSettle { from { transform: scale(0.94); } to { transform: scale(1); } }
-.api__play { width: 0.78em; height: 0.78em; will-change: transform, opacity; animation: apiPlay 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both; }
-@keyframes apiPlay { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.api__play { flex: none; width: 0.78em; height: 0.78em; will-change: opacity; animation: apiPlay 1s ease 0.05s both; }
+@keyframes apiPlay { from { opacity: 0; } to { opacity: 1; } }
 .api__word .intro__ch { animation-name: apiIn; animation-duration: 0.9s; }
 @keyframes apiIn { from { opacity: 0; transform: translateY(0.12em); } to { opacity: 1; transform: none; } }
 
@@ -1390,3 +1389,64 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 @media (max-width: 520px) { .sp__head, .sp__row { grid-template-columns: 1fr 56px 96px; } }
 .pm__none { margin: 2px 14px 6px; color: var(--muted); font-size: 13.5px; }
 .lang__none { color: #ffffff80; font-size: 14px; padding: 4px 10px 4px 34px; }
+
+/* ---------- polish ---------- */
+/* Vig's nav: keep every link visible on mid-size screens */
+@media (min-width: 761px) and (max-width: 1560px) {
+  [data-theme='vig'] .nav__links a svg { display: none; }
+  [data-theme='vig'] .nav__links a { padding: 0 10px; }
+}
+@media (min-width: 761px) and (max-width: 1240px) { [data-theme='vig'] .nav__links { gap: 0; } [data-theme='vig'] .nav__links a { padding: 0 8px; font-size: 13.5px; } }
+/* Disney+ style detail page: full-bleed art, no poster, logo over the image */
+[data-theme='disney'] .detail__backdrop { height: min(82vh, 860px); }
+[data-theme='disney'] .detail__backdrop .img--in { opacity: 0.85; }
+[data-theme='disney'] .detail__backdrop::after { background: linear-gradient(90deg, #1a1d29f2 0%, #1a1d2999 36%, transparent 70%), linear-gradient(180deg, transparent 50%, var(--bg) 100%); }
+[data-theme='disney'] .detail__body { grid-template-columns: 1fr; padding-top: clamp(60px, 18vh, 200px); }
+[data-theme='disney'] .detail__poster { display: none; }
+[data-theme='disney'] .detail__info { max-width: 760px; }
+[data-theme='disney'] .detail__logo { max-height: 170px; }
+
+/* Phones: links get their own scrollable row under the header, with their names */
+@media (max-width: 760px) {
+  :root, [data-theme] { --nav-h: 92px; }
+  .nav, [data-theme] .nav { height: var(--nav-h); flex-wrap: wrap; align-content: flex-start; row-gap: 2px; padding-top: 4px; }
+  .nav__brand, .nav__right { height: 48px; }
+  .nav__links, [data-theme] .nav__links { order: 3; flex: 0 0 calc(100% + var(--pad) * 2); margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 4px; gap: 2px; position: static; transform: none; background: none; box-shadow: none; border: 0; }
+  .nav__links a span, [data-theme] .nav__links a span { display: inline; }
+  .nav__links a, [data-theme] .nav__links a { height: 36px; padding: 0 10px; font-size: 13.5px; }
+  .nav__links a svg { width: 15px; height: 15px; }
+  [data-theme='disney'] .nav__links a span::after { bottom: -4px; }
+  .nav__right { margin-left: auto; }
+}
+@media (max-width: 760px) {
+  .nav__brand span { display: inline; font-size: 16px; }
+  [data-theme='vig'] .nav__brand span { display: none; }
+  /* themed players on phones */
+  .player__mid { gap: 18px; }
+  .nfvol, .player--netflix [aria-label='Playback Speed'] { display: none; }
+  .player--netflix .pbtn { width: 38px; height: 38px; }
+  .player--netflix .pbtn svg { width: 24px; height: 24px; }
+  .player--netflix .pbtn--play svg { width: 28px; height: 28px; }
+  .nfp__controls { gap: 2px; }
+  .nfp__title { left: 0; transform: none; max-width: 100%; bottom: calc(100% + 34px); font-size: 15px; }
+  .app__row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .app__name { font-size: 22px; white-space: normal; }
+  .app__btns { gap: 8px; flex-wrap: wrap; }
+  .app__round { width: 36px !important; height: 36px !important; }
+  .app__vol .volume__bar { display: none; }
+  .app__mid .pbtn--play, .pvp__mid .pbtn--play, .dsp__mid .pbtn--play { width: 70px; height: 70px; }
+  .app__mid .pbtn--play svg, .pvp__mid .pbtn--play svg, .dsp__mid .pbtn--play svg { width: 48px; height: 48px; }
+  .player--prime .player__top { align-items: center; }
+  .pvp__title { position: static; transform: none; max-width: none; flex: 1; min-width: 0; text-align: left; }
+  .pvp__title b { font-size: 16px; }
+  .pvp__title span { font-size: 12.5px; }
+  .pvp__icons { gap: 0; }
+  .dsp__title b { font-size: 19px; }
+  .dsp__title span { font-size: 13px; }
+  .dsp__mid [aria-label='Previous chapter'], .dsp__mid [aria-label='Next chapter'] { display: none; }
+  .player--disney .pbtn svg { width: 24px; height: 24px; }
+  .ppanel, .player--netflix .ppanel, .player--apple .ppanel, .player--prime .ppanel, .player--disney .ppanel { left: 10px; right: 10px; max-width: none; width: auto; }
+  .lang { flex-wrap: wrap; }
+  .lang__col { min-width: 140px; flex: 1; }
+  .nfspeed { gap: 18px; }
+}
