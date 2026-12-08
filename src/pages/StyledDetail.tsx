@@ -231,7 +231,7 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
                     <div className="nf-more__img">
                       <Img src={art.src} />
                       {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" />}
-                      {s.RunTimeTicks && s.Type === 'Movie' ? <span className="nf-more__dur">{runtime(s.RunTimeTicks)}</span> : null}
+                      {!!s.RunTimeTicks && s.Type === 'Movie' ? <span className="nf-more__dur">{runtime(s.RunTimeTicks)}</span> : null}
                     </div>
                     <div className="nf-more__body">
                       <div className="nf-meta">
@@ -429,7 +429,7 @@ function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 <p>{new Date(item.PremiereDate).getFullYear()}</p>
               </div>
             )}
-            {item.RunTimeTicks && !isSeries && (
+            {!!item.RunTimeTicks && !isSeries && (
               <div>
                 <h4>Run Time</h4>
                 <p>{runtime(item.RunTimeTicks)}</p>
@@ -499,8 +499,8 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 <IStar /> {item.CommunityRating.toFixed(1)}
               </span>
             ) : null}
-            {!isSeries && item.RunTimeTicks && <span>{runtime(item.RunTimeTicks)}</span>}
-            {item.ProductionYear && <span>{item.ProductionYear}</span>}
+            {!isSeries && !!item.RunTimeTicks && <span>{runtime(item.RunTimeTicks)}</span>}
+            {!!item.ProductionYear && <span>{item.ProductionYear}</span>}
             {vb && <span className="pv-box">{vb === '4K' ? 'UHD' : vb}</span>}
             {!!subs.length && <span className="pv-box">CC</span>}
             {item.OfficialRating && <span className="pv-box">{item.OfficialRating}</span>}

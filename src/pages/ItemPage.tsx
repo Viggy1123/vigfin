@@ -40,7 +40,7 @@ function Actions({ item, playId, resumeTicks }: { item: Item; playId?: string; r
   const nav = useNavigate();
   const toggle = useUserDataToggle(item);
   const u = item.UserData ?? {};
-  const resume = resumeTicks && resumeTicks > 0;
+  const resume = !!resumeTicks && resumeTicks > 0;
   return (
     <div className="actions">
       {playId && (
@@ -269,7 +269,7 @@ export default function ItemPage() {
           {logo && item.Type !== 'Episode' ? <img className="detail__logo" src={logo} alt={item.Name} decoding="async" /> : <h1 className="detail__title">{item.Name}</h1>}
           <div className="meta">
             {yearRange(item) && <span>{yearRange(item)}</span>}
-            {item.RunTimeTicks && <span>{runtime(item.RunTimeTicks)}</span>}
+            {!!item.RunTimeTicks && <span>{runtime(item.RunTimeTicks)}</span>}
             {item.OfficialRating && <span className="meta__rating">{item.OfficialRating}</span>}
             {item.CommunityRating ? (
               <span className="meta__star">
@@ -277,7 +277,7 @@ export default function ItemPage() {
               </span>
             ) : null}
             {item.CriticRating ? <span>🍅 {item.CriticRating}%</span> : null}
-            {item.RunTimeTicks && item.Type !== 'Series' && <span>Ends at {endsAt(item.RunTimeTicks, item.UserData?.PlaybackPositionTicks)}</span>}
+            {!!item.RunTimeTicks && item.Type !== 'Series' && <span>Ends at {endsAt(item.RunTimeTicks, item.UserData?.PlaybackPositionTicks)}</span>}
             {item.MediaSources?.[0]?.Size ? <span>{fmtSize(item.MediaSources[0].Size)}</span> : null}
             {lang && <span>{lang.toUpperCase()}</span>}
           </div>

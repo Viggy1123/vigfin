@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SeekBar } from '../components/SeekBar';
+import { autoCap, LADDER, markSmooth, saveCap, shortLabel, stepBelow } from '../lib/autoQuality';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
@@ -19,15 +20,6 @@ type WebkitVideo = HTMLVideoElement & {
 
 type Menu = null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info';
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const QUALITIES: { label: string; bps?: number }[] = [
-  { label: 'Auto' },
-  { label: '40 Mbps', bps: 40_000_000 },
-  { label: '20 Mbps', bps: 20_000_000 },
-  { label: '10 Mbps', bps: 10_000_000 },
-  { label: '6 Mbps', bps: 6_000_000 },
-  { label: '3 Mbps', bps: 3_000_000 },
-  { label: '1.5 Mbps', bps: 1_500_000 },
-];
 const ASPECTS = { contain: 'Auto', cover: 'Cover', fill: 'Stretch' } as const;
 
 
@@ -58,6 +50,9 @@ export default function Player() {
   const [aspect, setAspect] = useState<keyof typeof ASPECTS>('contain');
   const [repeat, setRepeat] = useState(false);
   const [quality, setQuality] = useState<number | undefined>(() => Number(localStorage.getItem('vigfin.quality')) || undefined);
+  const [autoBps, setAutoBps] = useState(autoCap);
+  const [toast, setToast] = useState('');
+  const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, smoothSecs: 0, lastT: 0, smoothMarked: false });
   const [airplayAvail, setAirplayAvail] = useState(false);
   const [airplayOn, setAirplayOn] = useState(false);
   const [method, setMethod] = useState('');
@@ -72,8 +67,8 @@ export default function Player() {
   });
 
   // keep latest values for event handlers without re-binding
-  const live = useRef({ audioIdx, subIdx, quality });
-  live.current = { audioIdx, subIdx, quality };
+  const live = useRef({ audioIdx, subIdx, quality, autoBps });
+  live.current = { audioIdx, subIdx, quality, autoBps };
 
   const report = useCallback(
     (extra: Partial<{ IsPaused: boolean }> = {}) => {
@@ -116,6 +111,8 @@ export default function Player() {
         });
         if (prev && prev.playMethod === 'Transcode') stopEncoding(prev.playSessionId);
         plan.current = p;
+        abr.current.maxUsed = opts.maxBitrate ?? 120_000_000;
+        abr.current.loadedAt = performance.now();
         setMethod(p.playMethod);
         setStreams(p.source.MediaStreams ?? []);
         if (opts.audioIndex === undefined) setAudioIdx(p.source.DefaultAudioStreamIndex);
@@ -171,7 +168,7 @@ export default function Player() {
         startTicks: Math.round(v.currentTime * TICKS_PER_SEC),
         audioIndex: o.audioIndex ?? live.current.audioIdx,
         subtitleIndex: o.subtitleIndex ?? live.current.subIdx,
-        maxBitrate: 'maxBitrate' in o ? o.maxBitrate : live.current.quality,
+        maxBitrate: 'maxBitrate' in o ? o.maxBitrate : (live.current.quality ?? live.current.autoBps),
         autoplay: !v.paused,
       });
     },
@@ -185,7 +182,7 @@ export default function Player() {
       v.setAttribute('x-webkit-airplay', 'allow');
       v.volume = volume;
     }
-    load({ startTicks, maxBitrate: quality });
+    load({ startTicks, maxBitrate: quality ?? autoBps });
     return () => {
       const r = report();
       if (r) reportStopped(r);
@@ -366,7 +363,35 @@ export default function Player() {
     setQuality(bps);
     if (bps) localStorage.setItem('vigfin.quality', String(bps));
     else localStorage.removeItem('vigfin.quality');
-    reloadHere({ maxBitrate: bps });
+    reloadHere({ maxBitrate: bps ?? autoBps });
+  };
+
+  /** Bitrate that is really streaming: the file's own rate when direct playing, else the cap. */
+  const actualBps = () => {
+    const p = plan.current;
+    const cap = abr.current.maxUsed || 120_000_000;
+    const src = p?.source.Bitrate;
+    if (!p) return cap;
+    return p.playMethod === 'Transcode' ? Math.min(cap, src ?? cap) : (src ?? cap);
+  };
+  /** Auto: playback rebuffered, so drop to one step below what was streaming and reload in place. */
+  const stepDown = () => {
+    if (live.current.quality !== undefined || wireless.current) return;
+    const next = stepBelow(actualBps());
+    if (!next) return;
+    saveCap(next);
+    setAutoBps(next);
+    live.current.autoBps = next;
+    abr.current.stalls = [];
+    abr.current.smoothSecs = 0;
+    setToast(`Buffering, so quality was lowered to ${shortLabel(next)}`);
+    window.setTimeout(() => setToast(''), 4000);
+    reloadHere({ maxBitrate: next });
+  };
+  const ignoringStalls = () => {
+    const a = abr.current;
+    const now = performance.now();
+    return now - a.loadedAt < 6000 || now - a.seekAt < 4000 || video.current?.seeking;
   };
 
   const audios = streams.filter((s) => s.Type === 'Audio');
@@ -377,7 +402,7 @@ export default function Player() {
   const totalDur = dur || (it?.RunTimeTicks ?? 0) / TICKS_PER_SEC;
   const ends = totalDur ? new Date(Date.now() + ((totalDur - time) / speed) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   const title = it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)} · ${it.Name}` : `${it.Name}${it.ProductionYear ? ` (${it.ProductionYear})` : ''}`) : '';
-  const qualityLabel = QUALITIES.find((q) => q.bps === quality)?.label ?? 'Auto';
+  const qualityLabel = quality ? shortLabel(quality) : `Auto (${shortLabel(actualBps())})`;
   const volLevel = muted ? 0 : volume;
 
   const Opt = ({ on, onClick, children }: { on?: boolean; onClick: () => void; children: React.ReactNode }) => (
@@ -409,8 +434,40 @@ export default function Player() {
           const r = report({ IsPaused: true });
           if (r) reportProgress(r);
         }}
+        onSeeking={() => (abr.current.seekAt = performance.now())}
+        onWaiting={() => {
+          if (ignoringStalls() || quality !== undefined) return;
+          const a = abr.current;
+          a.stallAt = performance.now();
+          window.clearTimeout(a.timer);
+          // one long stall (2.5s) is enough to step down
+          a.timer = window.setTimeout(() => video.current && !video.current.paused && video.current.readyState < 3 && stepDown(), 2500);
+        }}
+        onPlaying={() => {
+          const a = abr.current;
+          window.clearTimeout(a.timer);
+          if (!a.stallAt) return;
+          const len = performance.now() - a.stallAt;
+          a.stallAt = 0;
+          if (len < 300) return;
+          a.smoothSecs = 0;
+          const now = performance.now();
+          a.stalls = [...a.stalls.filter((t) => now - t < 60_000), now];
+          // or two shorter stalls within a minute
+          if (a.stalls.length >= 2) stepDown();
+        }}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
+          {
+            const a = abr.current;
+            const d = v.currentTime - a.lastT;
+            a.lastT = v.currentTime;
+            if (d > 0 && d < 2) a.smoothSecs += d;
+            if (!a.smoothMarked && quality === undefined && a.smoothSecs > 600) {
+              a.smoothMarked = true;
+              markSmooth();
+            }
+          }
           setTime(v.currentTime);
           if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
         }}
@@ -457,6 +514,7 @@ export default function Player() {
         </button>
       )}
 
+      {toast && <div className="player__toast">{toast}</div>}
       <div className="player__bottom">
         <SeekBar
           time={time}
@@ -585,7 +643,7 @@ export default function Player() {
               </Opt>
             ))}
           {menu === 'quality' &&
-            QUALITIES.map((q) => (
+            [{ label: `Auto (now ${shortLabel(actualBps())})`, bps: undefined as number | undefined }, ...LADDER].map((q) => (
               <Opt key={q.label} on={quality === q.bps} onClick={() => chooseQuality(q.bps)}>
                 {q.label}
               </Opt>
