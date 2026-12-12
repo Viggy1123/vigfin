@@ -24,20 +24,22 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
   const data = item?.Trickplay ?? extra.data ?? undefined;
   const tp = useMemo(() => {
     const all = data;
-    if (!all || !item) return null;
-    const bySource = (sourceId && all[sourceId]) || Object.values(all)[0];
+    // Only ever use the thumbnails of the file that is actually playing. Items with two versions
+    // (two files) have separate trickplay per file, and the other file's timing won't match.
+    if (!all || !item || !sourceId) return null;
+    const bySource = all[sourceId];
     if (!bySource) return null;
     const infos = Object.values(bySource);
     if (!infos.length) return null;
     const info = infos.reduce((a, b) => (Math.abs(b.Width - 320) < Math.abs(a.Width - 320) ? b : a));
-    const src = sourceId && all[sourceId] ? sourceId : Object.keys(all)[0];
+    const src = sourceId;
     return { info, url: (n: number) => `${JF}/Videos/${item.Id}/Trickplay/${info.Width}/${n}.jpg?MediaSourceId=${src}&ApiKey=${session().token}` };
   }, [data, item, sourceId]);
   // check the first tile sheet once, so Playback Info can say exactly what's wrong
   useEffect(() => {
     if (!item) return;
     if (!tp) {
-      trickplayStatus.text = item.Trickplay || extra.isFetched ? 'None on the server for this file' : 'Checking…';
+      trickplayStatus.text = !sourceId ? 'Waiting for playback…' : item.Trickplay || extra.isFetched ? 'None on the server for the file that is playing' : 'Checking…';
       return;
     }
     const { info } = tp;
@@ -49,7 +51,7 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
           : `Image request failed: HTTP ${r.status}`;
       })
       .catch((e) => (trickplayStatus.text = `Image request failed: ${e}`));
-  }, [tp, item, extra.isFetched]);
+  }, [tp, item, extra.isFetched, sourceId]);
   return tp;
 }
 
@@ -69,7 +71,7 @@ function Thumb({ info, url, t }: { info: TrickplayInfo; url: (n: number) => stri
         alt=""
         draggable={false}
         onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
-        style={{ width: info.Width * info.TileWidth * k, transform: `translate(${-x * k}px, ${-y * k}px)` }}
+        style={{ width: 'auto', height: 'auto', transformOrigin: '0 0', transform: `scale(${k}) translate(${-x}px, ${-y}px)` }}
       />
     </div>
   );
