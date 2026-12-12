@@ -148,7 +148,9 @@ export default function Player() {
         if (opts.audioIndex === undefined) setAudioIdx(p.source.DefaultAudioStreamIndex);
         // first load: show what the server actually picked (the user's Jellyfin subtitle preference)
         if (opts.subtitleIndex === undefined) {
-          const d = p.source.DefaultSubtitleStreamIndex ?? -1;
+          const pref = localStorage.getItem('vigfin.subs');
+          const want = pref && pref !== 'off' && pref !== 'on' ? p.source.MediaStreams?.find((m) => m.Type === 'Subtitle' && m.Language === pref) : undefined;
+          const d = want && want.DeliveryMethod === 'External' ? want.Index : (p.source.DefaultSubtitleStreamIndex ?? -1);
           setSubIdx(d);
           live.current.subIdx = d;
         }
@@ -218,7 +220,9 @@ export default function Player() {
       v.setAttribute('x-webkit-airplay', 'allow');
       v.volume = volume;
     }
-    load({ startTicks, maxBitrate: quality ?? autoBps });
+    // remembered caption choice carries over to the next episode/movie ("off" stays off)
+    const subPref = localStorage.getItem('vigfin.subs');
+    load({ startTicks, maxBitrate: quality ?? autoBps, subtitleIndex: subPref === 'off' ? -1 : undefined });
     return () => {
       const r = report();
       if (r) reportStopped(r);
@@ -399,6 +403,7 @@ export default function Player() {
     const s = streams.find((x) => x.Index === idx);
     const wasServer = streams.find((x) => x.Index === subIdx)?.DeliveryMethod !== 'External' && subIdx !== -1;
     setSubIdx(idx);
+    localStorage.setItem('vigfin.subs', idx === -1 ? 'off' : (s?.Language ?? 'on'));
     // image subs (PGS etc) and AirPlay need the server; text subs switch instantly in the browser
     if ((s && s.DeliveryMethod !== 'External') || wasServer || wireless.current) reloadHere({ subtitleIndex: idx });
   };
