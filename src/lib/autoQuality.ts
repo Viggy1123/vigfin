@@ -1,57 +1,70 @@
 /**
- * Bitrate ladder and the "Auto" rule:
- * Auto plays at a remembered ceiling. When playback rebuffers, the ceiling drops to one step
- * below the bitrate that was actually streaming (so a direct-played 8 Mbps file steps to 6, not
- * 40 → 20). The ceiling is remembered per device, and after a long smooth session it is allowed
- * one step back up on the next video.
+ * Bitrate ladder and the "Auto" rule.
+ *
+ * Auto starts every video at Original (the file as-is: direct play or a cheap remux, no re-encode).
+ * When playback rebuffers it measures the real connection by downloading a few MB of the file
+ * through the same path, and only lowers the bitrate if the connection is actually too slow.
+ * If the connection is fine, the buffering came from the server (usually a re-encode the CPU can't
+ * keep up with), so Auto goes back to Original instead of forcing an even heavier re-encode.
+ *
+ * Resolution at a given bitrate is chosen by the Jellyfin server, not by this app, so the ladder
+ * only names bitrates. The menu shows the resolution that is really playing.
  */
+export const ORIGINAL = 120_000_000;
 export const LADDER: { label: string; bps: number }[] = [
-  { label: 'Maximum (120 Mbps)', bps: 120_000_000 },
-  { label: '4K · 60 Mbps', bps: 60_000_000 },
-  { label: '4K · 40 Mbps', bps: 40_000_000 },
-  { label: '1080p · 20 Mbps', bps: 20_000_000 },
-  { label: '1080p · 15 Mbps', bps: 15_000_000 },
-  { label: '1080p · 10 Mbps', bps: 10_000_000 },
-  { label: '1080p · 8 Mbps', bps: 8_000_000 },
-  { label: '720p · 6 Mbps', bps: 6_000_000 },
-  { label: '720p · 4 Mbps', bps: 4_000_000 },
-  { label: '720p · 3 Mbps', bps: 3_000_000 },
-  { label: '480p · 2 Mbps', bps: 2_000_000 },
-  { label: '480p · 1.5 Mbps', bps: 1_500_000 },
-  { label: '480p · 1 Mbps', bps: 1_000_000 },
-  { label: '360p · 720 kbps', bps: 720_000 },
-  { label: '360p · 500 kbps', bps: 500_000 },
-  { label: '240p · 420 kbps', bps: 420_000 },
-  { label: '240p · 250 kbps', bps: 250_000 },
+  { label: 'Original (no re-encode)', bps: ORIGINAL },
+  { label: '60 Mbps', bps: 60_000_000 },
+  { label: '40 Mbps', bps: 40_000_000 },
+  { label: '20 Mbps', bps: 20_000_000 },
+  { label: '15 Mbps', bps: 15_000_000 },
+  { label: '10 Mbps', bps: 10_000_000 },
+  { label: '8 Mbps', bps: 8_000_000 },
+  { label: '6 Mbps', bps: 6_000_000 },
+  { label: '4 Mbps', bps: 4_000_000 },
+  { label: '3 Mbps', bps: 3_000_000 },
+  { label: '2 Mbps', bps: 2_000_000 },
+  { label: '1.5 Mbps', bps: 1_500_000 },
+  { label: '1 Mbps', bps: 1_000_000 },
+  { label: '720 kbps', bps: 720_000 },
+  { label: '500 kbps', bps: 500_000 },
+  { label: '250 kbps', bps: 250_000 },
 ];
-export const shortLabel = (bps: number) => (bps >= 1_000_000 ? `${+(bps / 1_000_000).toFixed(1)} Mbps` : `${Math.round(bps / 1000)} kbps`);
+export const shortLabel = (bps: number) =>
+  bps >= ORIGINAL ? 'Original' : bps >= 1_000_000 ? `${+(bps / 1_000_000).toFixed(1)} Mbps` : `${Math.round(bps / 1000)} kbps`;
 
-const CAP_KEY = 'vigfin.autoCap';
-const SMOOTH_KEY = 'vigfin.autoSmooth';
+const NET_KEY = 'vigfin.autoNet';
+const NET_TTL = 30 * 60_000;
+/** Auto never drops below this on its own unless the measured connection is really slow. */
+const FLOOR = 4_000_000;
 
-/** Ceiling Auto should start the next video at. */
+interface NetMemo {
+  cap: number;
+  at: number;
+}
+/** Ceiling Auto should start the next video at: Original, unless a slow connection was measured in the last 30 minutes. */
 export function autoCap(): number {
-  const cap = Number(localStorage.getItem(CAP_KEY)) || LADDER[0].bps;
-  // last session ran long without buffering: allow one step back up
-  if (localStorage.getItem(SMOOTH_KEY) === '1') {
-    localStorage.removeItem(SMOOTH_KEY);
-    const i = LADDER.findIndex((l) => l.bps === cap);
-    if (i > 0) {
-      localStorage.setItem(CAP_KEY, String(LADDER[i - 1].bps));
-      return LADDER[i - 1].bps;
-    }
+  try {
+    const m = JSON.parse(localStorage.getItem(NET_KEY) ?? 'null') as NetMemo | null;
+    if (m && Date.now() - m.at < NET_TTL) return m.cap;
+  } catch {
+    /* ignore */
   }
-  return cap;
+  localStorage.removeItem('vigfin.autoCap'); // old sticky cap from earlier versions
+  return ORIGINAL;
 }
-
-/** One ladder step below the bitrate that was really streaming. Returns undefined at the floor. */
+/** Highest ladder step that fits comfortably (70%) in the measured connection. */
+export function capForNetwork(netBps: number): number {
+  const fit = LADDER.find((l) => l.bps <= netBps * 0.7)?.bps ?? LADDER[LADDER.length - 1].bps;
+  return netBps * 0.7 >= FLOOR ? Math.max(fit, FLOOR) : fit;
+}
+/** One ladder step below what was streaming (used when the connection could not be measured). */
 export function stepBelow(actualBps: number): number | undefined {
-  return LADDER.find((l) => l.bps < actualBps * 0.97)?.bps;
+  const next = LADDER.find((l) => l.bps < actualBps * 0.97)?.bps;
+  return next && Math.max(next, FLOOR) < actualBps * 0.97 ? Math.max(next, FLOOR) : undefined;
 }
-export function saveCap(bps: number) {
-  localStorage.setItem(CAP_KEY, String(bps));
-  localStorage.removeItem(SMOOTH_KEY);
+export function rememberCap(cap: number) {
+  if (cap >= ORIGINAL) localStorage.removeItem(NET_KEY);
+  else localStorage.setItem(NET_KEY, JSON.stringify({ cap, at: Date.now() } satisfies NetMemo));
 }
-export function markSmooth() {
-  localStorage.setItem(SMOOTH_KEY, '1');
-}
+/** Speed for display (never "Original"): 940 Mbps, 6.5 Mbps, 800 kbps. */
+export const speedLabel = (bps: number) => (bps >= 10_000_000 ? `${Math.round(bps / 1_000_000)} Mbps` : bps >= 1_000_000 ? `${+(bps / 1_000_000).toFixed(1)} Mbps` : `${Math.round(bps / 1000)} kbps`);

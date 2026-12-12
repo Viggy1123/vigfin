@@ -178,3 +178,46 @@ export const reportStopped = (r: Report) => {
 };
 export const stopEncoding = (playSessionId: string) =>
   jf('/Videos/ActiveEncodings', { method: 'DELETE', query: { deviceId: localStorage.getItem('vigfin.device') ?? '', playSessionId } }).catch(() => {});
+
+let lastNet: { bps: number; at: number } | null = null;
+/**
+ * Real download speed from the server to this browser, through the same path playback uses
+ * (LAN, Tailscale or Cloudflare): reads up to 8 MB of the original file for at most 4 seconds.
+ * Timing starts at the first byte, so server start-up delay is not counted as slowness.
+ */
+export async function measureNetwork(itemId: string, mediaSourceId: string): Promise<number | undefined> {
+  if (lastNet && performance.now() - lastNet.at < 120_000) return lastNet.bps;
+  const s = session();
+  const ctrl = new AbortController();
+  const stop = window.setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(`${JF}/Videos/${itemId}/stream?static=true&mediaSourceId=${mediaSourceId}&ApiKey=${s.token}`, {
+      headers: { Range: 'bytes=0-8388607' },
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    if (!res.ok || !res.body) return undefined;
+    const reader = res.body.getReader();
+    let bytes = 0;
+    let t0 = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const now = performance.now();
+      if (!t0) t0 = now;
+      else bytes += value.byteLength;
+      if (bytes >= 8_000_000 || now - t0 > 4000) break;
+    }
+    ctrl.abort();
+    // a near-instant download (LAN) is a lower bound: count it as at least 50 ms
+    const secs = Math.max((performance.now() - t0) / 1000, 0.05);
+    if (!t0 || bytes < 256_000) return undefined;
+    const bps = (bytes * 8) / secs;
+    lastNet = { bps, at: performance.now() };
+    return bps;
+  } catch {
+    return undefined;
+  } finally {
+    window.clearTimeout(stop);
+  }
+}

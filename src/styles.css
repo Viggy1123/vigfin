@@ -1469,3 +1469,4 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .player--disney .seek__bar:hover .seek__track, .player--disney .seek__bar--drag .seek__track { transform: scaleY(2); }
 .dsp__nextep { height: 46px; border-radius: 6px; box-shadow: 0 4px 16px #0006; }
 .player--disney .player__top .pbtn svg { width: 30px; height: 30px; }
+.pm__link { border: 0; background: none; color: var(--accent2); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }

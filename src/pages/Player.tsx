@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SeekBar, trickplayStatus } from '../components/SeekBar';
 import { setRemotePlayer, type RemoteCommand } from '../lib/remote';
-import { autoCap, LADDER, markSmooth, saveCap, shortLabel, stepBelow } from '../lib/autoQuality';
+import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, speedLabel, stepBelow } from '../lib/autoQuality';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
-import { getPlayback, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
+import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
@@ -62,7 +62,8 @@ export default function Player() {
   const [autoBps, setAutoBps] = useState(autoCap);
   const [toast, setToast] = useState('');
   const [started, setStarted] = useState(false);
-  const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, smoothSecs: 0, lastT: 0, smoothMarked: false });
+  const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, probing: false, serverToast: false });
+  const [netBps, setNetBps] = useState<number>();
   const [airplayAvail, setAirplayAvail] = useState(false);
   const [airplayOn, setAirplayOn] = useState(false);
   const [method, setMethod] = useState('');
@@ -411,19 +412,43 @@ export default function Player() {
     if (!p) return cap;
     return p.playMethod === 'Transcode' ? Math.min(cap, src ?? cap) : (src ?? cap);
   };
-  /** Auto: playback rebuffered, so drop to one step below what was streaming and reload in place. */
-  const stepDown = () => {
-    if (live.current.quality !== undefined || wireless.current) return;
-    const next = stepBelow(actualBps());
-    if (!next) return;
-    saveCap(next);
-    setAutoBps(next);
-    live.current.autoBps = next;
+  const applyAuto = (cap: number, msg: string) => {
+    rememberCap(cap);
+    setAutoBps(cap);
+    live.current.autoBps = cap;
     abr.current.stalls = [];
-    abr.current.smoothSecs = 0;
-    setToast(`Buffering, so quality was lowered to ${shortLabel(next)}`);
-    window.setTimeout(() => setToast(''), 4000);
-    reloadHere({ maxBitrate: next });
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 5000);
+    reloadHere({ maxBitrate: cap });
+  };
+  /**
+   * Auto: playback rebuffered. Measure the real connection first, then decide whether the
+   * connection or the server is the bottleneck.
+   */
+  const stepDown = async () => {
+    const a = abr.current;
+    const p = plan.current;
+    if (live.current.quality !== undefined || wireless.current || !p || a.probing) return;
+    a.probing = true;
+    const net = await measureNetwork(id, p.source.Id);
+    a.probing = false;
+    if (net) setNetBps(net);
+    const actual = actualBps();
+    const src = p.source.Bitrate ?? actual;
+    if (net && net > actual * 1.5) {
+      // The connection has room to spare, so the server is what is slow (usually re-encoding).
+      if (p.playMethod === 'Transcode' && a.maxUsed < ORIGINAL && net > src * 1.3) {
+        applyAuto(ORIGINAL, `Your connection is fine (${speedLabel(net)}). The server couldn't re-encode fast enough, so this switched to Original.`);
+      } else if (!a.serverToast) {
+        a.serverToast = true;
+        setToast(`Buffering is coming from the server, not your connection (${speedLabel(net)})`);
+        window.setTimeout(() => setToast(''), 5000);
+      }
+      return;
+    }
+    const next = net ? capForNetwork(net) : stepBelow(actual);
+    if (!next || next >= actual * 0.97) return;
+    applyAuto(next, net ? `Your connection measured ${speedLabel(net)}, so quality was set to ${shortLabel(next)}` : `Buffering, so quality was lowered to ${shortLabel(next)}`);
   };
   const ignoringStalls = () => {
     const a = abr.current;
@@ -527,8 +552,15 @@ export default function Player() {
   const totalDur = dur || (it?.RunTimeTicks ?? 0) / TICKS_PER_SEC;
   const ends = totalDur ? new Date(Date.now() + ((totalDur - time) / speed) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   const title = it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)} · ${it.Name}` : `${it.Name}${it.ProductionYear ? ` (${it.ProductionYear})` : ''}`) : '';
-  const qualityLabel = quality ? shortLabel(quality) : `Auto (${shortLabel(actualBps())})`;
+  const outRes = video.current?.videoHeight ? `${video.current.videoHeight >= 2000 ? '4K' : `${video.current.videoHeight}p`}` : '';
+  const autoNow = [outRes, method === 'Transcode' ? shortLabel(actualBps()) : 'Original'].filter(Boolean).join(' · ');
+  const qualityLabel = quality ? shortLabel(quality) : `Auto (${autoNow})`;
   const volLevel = muted ? 0 : volume;
+  const transcodeWhy = (() => {
+    const u = plan.current?.url;
+    const r = u ? new URL(u, location.origin).searchParams.get('TranscodeReasons') : null;
+    return r ? r.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/,/g, ', ') : '';
+  })();
   const runtimeLabel = totalDur ? `${Math.floor(totalDur / 3600) ? `${Math.floor(totalDur / 3600)}h ` : ''}${Math.round((totalDur % 3600) / 60)}m` : '';
 
   // ---------- shared pieces for the themed player layouts ----------
@@ -938,7 +970,6 @@ export default function Player() {
           const len = performance.now() - a.stallAt;
           a.stallAt = 0;
           if (len < 300) return;
-          a.smoothSecs = 0;
           const now = performance.now();
           a.stalls = [...a.stalls.filter((t) => now - t < 60_000), now];
           // or two shorter stalls within a minute
@@ -946,16 +977,6 @@ export default function Player() {
         }}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
-          {
-            const a = abr.current;
-            const d = v.currentTime - a.lastT;
-            a.lastT = v.currentTime;
-            if (d > 0 && d < 2) a.smoothSecs += d;
-            if (!a.smoothMarked && quality === undefined && a.smoothSecs > 600) {
-              a.smoothMarked = true;
-              markSmooth();
-            }
-          }
           setTime(v.currentTime);
           if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
         }}
@@ -1148,7 +1169,7 @@ export default function Player() {
               </Opt>
             ))}
           {menu === 'quality' &&
-            [{ label: `Auto (now ${shortLabel(actualBps())})`, bps: undefined as number | undefined }, ...LADDER].map((q) => (
+            [{ label: `Auto (now ${autoNow})`, bps: undefined as number | undefined }, ...LADDER].map((q) => (
               <Opt key={q.label} on={quality === q.bps} onClick={() => chooseQuality(q.bps)}>
                 {q.label}
               </Opt>
@@ -1172,6 +1193,8 @@ export default function Player() {
               {plan.current?.source.Bitrate ? <div><span>Bitrate</span><b>{(plan.current.source.Bitrate / 1e6).toFixed(1)} Mbps</b></div> : null}
               <div><span>Output</span><b>{video.current ? `${video.current.videoWidth}x${video.current.videoHeight}` : ''}</b></div>
               {airplayOn && <div><span>AirPlay</span><b>On</b></div>}
+              {method === 'Transcode' && transcodeWhy && <div><span>Why re-encoding</span><b title={transcodeWhy}>{transcodeWhy}</b></div>}
+              <div><span>Connection</span><b>{netBps ? speedLabel(netBps) : <button className="pm__link" onClick={() => plan.current && measureNetwork(id, plan.current.source.Id).then((b) => b && setNetBps(b))}>Measure</button>}</b></div>
               <div><span>Trickplay</span><b>{trickplayStatus.text}</b></div>
             </div>
           )}
