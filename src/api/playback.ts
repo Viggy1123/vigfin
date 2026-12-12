@@ -47,8 +47,8 @@ export function deviceProfile() {
       { Format: 'vtt', Method: 'External' },
       { Format: 'srt', Method: 'External' },
       { Format: 'subrip', Method: 'External' },
-      { Format: 'ass', Method: 'Encode' },
-      { Format: 'ssa', Method: 'Encode' },
+      // ASS/SSA are text: the server converts them to WebVTT above instead of burning them in,
+      // which would force a full re-encode. Only picture subtitles still need burning.
       { Format: 'pgssub', Method: 'Encode' },
       { Format: 'dvdsub', Method: 'Encode' },
     ],

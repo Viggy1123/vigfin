@@ -134,7 +134,7 @@ export default function Player() {
         const p = await getPlayback(id, {
           startTicks: opts.startTicks,
           audioIndex: opts.audioIndex,
-          subtitleIndex: opts.subtitleIndex === -1 ? undefined : opts.subtitleIndex,
+          subtitleIndex: opts.subtitleIndex, // -1 = off (undefined would let the server pick its default)
           maxBitrate: opts.maxBitrate,
           airplay,
           origin,
@@ -146,6 +146,12 @@ export default function Player() {
         setMethod(p.playMethod);
         setStreams(p.source.MediaStreams ?? []);
         if (opts.audioIndex === undefined) setAudioIdx(p.source.DefaultAudioStreamIndex);
+        // first load: show what the server actually picked (the user's Jellyfin subtitle preference)
+        if (opts.subtitleIndex === undefined) {
+          const d = p.source.DefaultSubtitleStreamIndex ?? -1;
+          setSubIdx(d);
+          live.current.subIdx = d;
+        }
         hls.current?.destroy();
         hls.current = null;
         v.querySelectorAll('track').forEach((t) => t.remove());
