@@ -4,6 +4,7 @@ import { HoverPreview } from './components/HoverPreview';
 import { hidePreview } from './lib/hoverPreview';
 import { ItemMenu } from './components/ItemMenu';
 import { Nav } from './components/Nav';
+import { TabBar } from './components/TabBar';
 import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
@@ -65,6 +66,7 @@ export function App() {
           </Routes>
         </Suspense>
       </main>
+      {!inPlayer && <TabBar />}
       <HoverPreview />
       <ItemMenu />
       <Intro />

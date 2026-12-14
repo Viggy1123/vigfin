@@ -1406,16 +1406,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 [data-theme='disney'] .detail__info { max-width: 760px; }
 [data-theme='disney'] .detail__logo { max-height: 170px; }
 
-/* Phones: links get their own scrollable row under the header, with their names */
+/* Phones: slim top bar (brand, theme, search, profile); the links move to the bottom tab bar */
 @media (max-width: 760px) {
-  :root, [data-theme] { --nav-h: 92px; }
-  .nav, [data-theme] .nav { height: var(--nav-h); flex-wrap: wrap; align-content: flex-start; row-gap: 2px; padding-top: 4px; }
-  .nav__brand, .nav__right { height: 48px; }
-  .nav__links, [data-theme] .nav__links { order: 3; flex: 0 0 calc(100% + var(--pad) * 2); margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 4px; gap: 2px; position: static; transform: none; background: none; box-shadow: none; border: 0; }
-  .nav__links a span, [data-theme] .nav__links a span { display: inline; }
-  .nav__links a, [data-theme] .nav__links a { height: 36px; padding: 0 10px; font-size: 13.5px; }
-  .nav__links a svg { width: 15px; height: 15px; }
-  [data-theme='disney'] .nav__links a span::after { bottom: -4px; }
+  :root, [data-theme] { --nav-h: calc(52px + env(safe-area-inset-top)); }
+  .nav, [data-theme] .nav { height: var(--nav-h); padding-top: env(safe-area-inset-top); }
+  .nav__links, [data-theme] .nav__links { display: none; }
   .nav__right { margin-left: auto; }
 }
 @media (max-width: 760px) {
@@ -1506,3 +1501,83 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 [data-theme='disney'] .skipbtn:hover { background: #f9f9f9; color: #0e0b14; }
 .player--apple .skipbtn--up { transform: translateY(-170px); }
 @media (max-width: 760px) { .skipbtn { height: 42px; font-size: 14px; padding: 0 16px; } }
+
+/* =====================================================================
+   PHONES & TOUCH: bottom tab bar, native-feeling touch, safe areas
+   ===================================================================== */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; justify-content: space-around;
+    height: calc(56px + env(safe-area-inset-bottom)); padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg) 96%, #000); border-top: 1px solid #ffffff14;
+  }
+  .tabbar__tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; transition: color 0.15s; }
+  .tabbar__tab svg { width: 23px; height: 23px; transition: transform 0.15s; }
+  .tabbar__tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tabbar__tab.active { color: var(--text); }
+  .tabbar__tab:active svg { transform: scale(0.88); }
+  .tabbar__tab.active svg { stroke-width: 2.4; }
+  [data-theme='vig'] .tabbar__tab.active { color: var(--accent2); }
+  [data-theme='netflix'] .tabbar { background: #121212; border-top: 0; }
+  [data-theme='apple'] .tabbar { background: #161618; }
+  [data-theme='apple'] .tabbar__tab.active { color: #0a84ff; }
+  [data-theme='prime'] .tabbar { background: #0f171e; }
+  [data-theme='prime'] .tabbar__tab.active { color: #fff; }
+  [data-theme='disney'] .tabbar { background: #0e0b14; border-top-color: #ffffff1f; }
+  .main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* the next episode / skip buttons must clear the tab bar only outside the player, nothing to do there */
+}
+
+/* Touch: no grey tap flash, no double-tap zoom, no long-press image callouts, pressed feedback */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
+@media (hover: none) {
+  .card, .card *, img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .card:active .card__art { transform: scale(0.96); transition-duration: 0.08s; }
+  .btn:active, .iconbtn:active { transform: scale(0.95); }
+  .row__track { scroll-snap-type: x proximity; overscroll-behavior-x: contain; scroll-padding-inline: var(--pad); -webkit-overflow-scrolling: touch; }
+  .row__track > * { scroll-snap-align: start; }
+  .card__more { opacity: 1; }
+}
+/* Dynamic viewport height so mobile browser bars don't cut the player or hero */
+.player { height: 100dvh; }
+
+/* Phone player: center transport for themes that keep it in the bottom bar, double-tap seek bubbles */
+.player__mid--touch { display: none; }
+@media (hover: none) {
+  .player__mid--touch { display: flex; gap: clamp(28px, 9vw, 64px); }
+  .player__mid--touch .pbtn { width: 58px; height: 58px; background: #00000059; }
+  .player__mid--touch .pbtn svg { width: 32px; height: 32px; }
+  .player__mid--touch .pbtn--play { width: 76px; height: 76px; }
+  .player__mid--touch .pbtn--play svg { width: 36px; height: 36px; }
+  .player--netflix .player__mid--touch .pbtn { background: none; }
+  .player--netflix .player__mid--touch .pbtn--play svg { width: 52px; height: 52px; }
+  /* the same buttons in the bottom bar are redundant on a phone */
+  .player--vig .controls > .pbtn--play, .player--vig .controls [aria-label^='Back 10'], .player--vig .controls [aria-label^='Forward 30'],
+  .player--vig .controls [aria-label='Previous chapter'], .player--vig .controls [aria-label='Next chapter'],
+  .nfp__controls > .pbtn--play, .nfp__controls [aria-label^='Back 10'], .nfp__controls [aria-label^='Forward 10'] { display: none; }
+  .nfp__title { position: static; transform: none; max-width: none; flex: 1; min-width: 0; font-size: 14px; }
+  .player .pbtn:hover { background: transparent; }
+}
+.tapseek { position: absolute; top: 0; bottom: 0; width: 38%; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 6px; color: #fff; font-size: 14px; font-weight: 700; pointer-events: none; animation: tapIn 0.7s ease both; }
+.tapseek span { font-size: 30px; letter-spacing: -0.1em; line-height: 1; }
+.tapseek--l { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; background: radial-gradient(ellipse at 20% 50%, #ffffff26, transparent 70%); }
+.tapseek--r { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; background: radial-gradient(ellipse at 80% 50%, #ffffff26, transparent 70%); }
+@keyframes tapIn { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+/* Phone sizing for rows and details */
+@media (max-width: 760px) {
+  :root, [data-theme] { --poster-w: 30vw; --land-w: 66vw; --gap: 10px; --pad: 14px; }
+  .row { margin-bottom: 22px; }
+  .row__head h2 { font-size: 17px; }
+  .card__title { font-size: 12.5px; margin-top: 6px; }
+  .card__sub { font-size: 11.5px; }
+  .card__more { width: 26px; height: 26px; }
+  .detail__poster { width: 38vw; max-width: 180px; }
+  .detail__logo { max-height: 90px; max-width: 72%; }
+  .detail__title { font-size: 26px; }
+  .actions .btn--play, .actions .btn--grad { flex: 1; }
+  .mb-slide__title { font-size: 28px; }
+}
+@media (max-width: 760px) { .mb-maturity { display: none; } [data-theme='netflix'] .mb-slide__content .btn { flex: 1; } }
+@media (hover: none) { .player .volume__bar, .nfvol__pop { display: none; } }

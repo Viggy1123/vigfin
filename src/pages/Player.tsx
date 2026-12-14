@@ -374,7 +374,14 @@ export default function Player() {
     const root = document.querySelector('[data-player-root]') as HTMLElement;
     const v = video.current;
     if (document.fullscreenElement) document.exitFullscreen();
-    else if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
+    else if (root.requestFullscreen)
+      root
+        .requestFullscreen()
+        .then(() => {
+          // phones: turn sideways like a real video app (no-op where the browser doesn't allow it)
+          if (matchMedia('(pointer: coarse)').matches) (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});
+        })
+        .catch(() => {});
     else v?.webkitEnterFullscreen?.(); // iPhone
   }, []);
 
@@ -957,6 +964,42 @@ export default function Player() {
     </div>
   );
 
+  // ---------- touch: tap shows/hides the controls, double-tap the sides to jump 10 s ----------
+  const lastTouch = useRef(0);
+  const tapState = useRef({ at: 0, side: '' as '' | 'l' | 'r', timer: 0 });
+  const [ripple, setRipple] = useState<{ side: 'l' | 'r'; secs: number; key: number } | null>(null);
+  const rippleTimer = useRef(0);
+  const onTouchTap = (e: React.PointerEvent<HTMLVideoElement>) => {
+    const now = performance.now();
+    lastTouch.current = now;
+    const r = e.currentTarget.getBoundingClientRect();
+    const f = (e.clientX - r.left) / r.width;
+    const side: '' | 'l' | 'r' = f < 0.36 ? 'l' : f > 0.64 ? 'r' : '';
+    const t = tapState.current;
+    window.clearTimeout(t.timer);
+    if (side && t.side === side && now - t.at < 320) {
+      // double (or triple...) tap on a side: jump and stack the amount
+      seek(side === 'l' ? -10 : 10);
+      setRipple((p) => ({ side, secs: p && p.side === side ? p.secs + 10 : 10, key: now }));
+      window.clearTimeout(rippleTimer.current);
+      rippleTimer.current = window.setTimeout(() => setRipple(null), 700);
+      t.at = now;
+      return;
+    }
+    t.at = now;
+    t.side = side;
+    const toggleUi = () => {
+      if (menu) return setMenu(null);
+      if (ui && !paused) {
+        window.clearTimeout(hideTimer.current);
+        setUi(false);
+      } else poke();
+    };
+    // wait a moment on the sides in case a second tap follows; the center reacts at once
+    if (side) t.timer = window.setTimeout(toggleUi, 260);
+    else toggleUi();
+  };
+
   const Opt = ({ on, onClick, children }: { on?: boolean; onClick: () => void; children: React.ReactNode }) => (
     <button className={`pm__opt ${on ? 'on' : ''}`} onClick={onClick}>
       {children}
@@ -964,7 +1007,7 @@ export default function Player() {
   );
 
   return (
-    <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={poke}>
+    <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={(e) => e.target !== video.current && poke()}>
       <video
         ref={video}
         className="player__video"
@@ -972,8 +1015,15 @@ export default function Player() {
         playsInline
         preload="auto"
         crossOrigin="anonymous"
-        onClick={() => (menu ? setMenu(null) : toggle())}
-        onDoubleClick={fullscreen}
+        onPointerUp={(e) => e.pointerType === 'touch' && onTouchTap(e)}
+        // stop the browser's follow-up click, which would land on the controls that this tap just revealed
+        onTouchEnd={(e) => e.cancelable && e.preventDefault()}
+        onClick={() => {
+          if (lastTouch.current && performance.now() - lastTouch.current < 800) return; // handled by onTouchTap
+          if (menu) setMenu(null);
+          else toggle();
+        }}
+        onDoubleClick={() => !(lastTouch.current && performance.now() - lastTouch.current < 800) && fullscreen()}
         onPlay={() => {
           setPaused(false);
           poke();
@@ -1137,6 +1187,19 @@ export default function Player() {
         </button>
       )}
 
+      {(skin === 'vig' || skin === 'netflix') && (
+        <div className="player__mid player__mid--touch">
+          {back10()}
+          {playBtn()}
+          {fwd10()}
+        </div>
+      )}
+      {ripple && (
+        <div key={ripple.key} className={`tapseek tapseek--${ripple.side}`} aria-hidden>
+          <span>{ripple.side === 'l' ? '‹‹' : '››'}</span>
+          {ripple.secs} seconds
+        </div>
+      )}
       {toast && <div className="player__toast">{toast}</div>}
       {seg && SKIP_LABEL[seg.type] && (
         <button
