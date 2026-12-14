@@ -8,6 +8,8 @@ export interface Holiday {
   icon: string;
   /** TMDB keyword names, matched exactly (any of them counts) */
   keywords: string[];
+  /** TMDB tags any movie with one holiday scene, so a movie only counts if its title or summary says so */
+  match: RegExp;
   /** in season from [month, day] to [month, day], inclusive; may wrap past New Year */
   from: [number, number];
   to: [number, number];
@@ -27,14 +29,14 @@ function easter(y: number): [number, number] {
 }
 
 export const HOLIDAYS: Holiday[] = [
-  { key: 'christmas', day: () => [12, 25], title: 'Christmas movies', icon: '🎄', keywords: ['christmas', 'christmas party', 'santa claus'], from: [11, 15], to: [12, 31], bg: ['#14532d', '#991b1b'] },
-  { key: 'new-year', day: () => [12, 31], title: "New Year's movies", icon: '🎆', keywords: ["new year's eve", 'new year'], from: [12, 26], to: [1, 3], bg: ['#1e1b4b', '#a16207'] },
-  { key: 'valentines', day: () => [2, 14], title: "Valentine's Day movies", icon: '💘', keywords: ["valentine's day"], from: [2, 1], to: [2, 15], bg: ['#831843', '#e11d48'] },
-  { key: 'easter', day: easter, title: 'Easter movies', icon: '🐣', keywords: ['easter', 'easter bunny'], from: [3, 20], to: [4, 25], bg: ['#166534', '#a78bfa'] },
-  { key: 'july-4', day: () => [7, 4], title: 'Fourth of July movies', icon: '🎇', keywords: ['independence day (usa)', 'fourth of july', '4th of july'], from: [6, 25], to: [7, 5], bg: ['#1e3a8a', '#b91c1c'] },
-  { key: 'summer', day: () => [8, 1], title: 'Summer vacation movies', icon: '🏖️', keywords: ['summer vacation', 'summer camp', 'summer'], from: [6, 1], to: [8, 20], bg: ['#0369a1', '#f59e0b'] },
-  { key: 'halloween', day: () => [10, 31], title: 'Halloween movies', icon: '🎃', keywords: ['halloween', 'trick or treating'], from: [9, 25], to: [10, 31], bg: ['#1c1917', '#ea580c'] },
-  { key: 'thanksgiving', day: (y) => [11, 22 + ((11 - new Date(y, 10, 1).getDay()) % 7)], title: 'Thanksgiving movies', icon: '🦃', keywords: ['thanksgiving'], from: [11, 1], to: [11, 30], bg: ['#78350f', '#ca8a04'] },
+  { key: 'christmas', match: /christmas|x-?mas|\bsanta\b(?! (monica|fe|barbara|cruz|clarita|rosa|ana|maria|teresa)\b)|grinch|scrooge|north pole|yuletide|nativity|\belf\b|\belves\b|reindeer/i, day: () => [12, 25], title: 'Christmas movies', icon: '🎄', keywords: ['christmas', 'christmas party', 'santa claus'], from: [11, 15], to: [12, 31], bg: ['#14532d', '#991b1b'] },
+  { key: 'new-year', match: /new year/i, day: () => [12, 31], title: "New Year's movies", icon: '🎆', keywords: ["new year's eve", 'new year'], from: [12, 26], to: [1, 3], bg: ['#1e1b4b', '#a16207'] },
+  { key: 'valentines', match: /valentine/i, day: () => [2, 14], title: "Valentine's Day movies", icon: '💘', keywords: ["valentine's day"], from: [2, 1], to: [2, 15], bg: ['#831843', '#e11d48'] },
+  { key: 'easter', match: /\beaster\b/i, day: easter, title: 'Easter movies', icon: '🐣', keywords: ['easter', 'easter bunny'], from: [3, 20], to: [4, 25], bg: ['#166534', '#a78bfa'] },
+  { key: 'july-4', match: /fourth of july|4th of july|july 4|independence day/i, day: () => [7, 4], title: 'Fourth of July movies', icon: '🎇', keywords: ['independence day (usa)', 'fourth of july', '4th of july'], from: [6, 25], to: [7, 5], bg: ['#1e3a8a', '#b91c1c'] },
+  { key: 'summer', match: /summer/i, day: () => [8, 1], title: 'Summer vacation movies', icon: '🏖️', keywords: ['summer vacation', 'summer camp', 'summer'], from: [6, 1], to: [8, 20], bg: ['#0369a1', '#f59e0b'] },
+  { key: 'halloween', match: /halloween|trick.or.treat|all hallows|samhain/i, day: () => [10, 31], title: 'Halloween movies', icon: '🎃', keywords: ['halloween', 'trick or treating'], from: [9, 25], to: [10, 31], bg: ['#1c1917', '#ea580c'] },
+  { key: 'thanksgiving', match: /thanksgiving/i, day: (y) => [11, 22 + ((11 - new Date(y, 10, 1).getDay()) % 7)], title: 'Thanksgiving movies', icon: '🦃', keywords: ['thanksgiving'], from: [11, 1], to: [11, 30], bg: ['#78350f', '#ca8a04'] },
 ];
 
 const md = (m: number, d: number) => m * 100 + d;
@@ -107,7 +109,7 @@ export function useHoliday(h: Holiday | undefined, enabled = true) {
   const all: SeerrResult[] = [];
   for (const p of q.data?.pages ?? [])
     for (const r of p.results) {
-      if (seen.has(r.id)) continue;
+      if (seen.has(r.id) || !h!.match.test(`${r.title ?? ''} ${r.overview ?? ''}`)) continue;
       seen.add(r.id);
       const jf = lib.data?.get(r.id);
       all.push({ ...r, mediaType: 'movie', ...(jf ? { mediaInfo: { ...(r.mediaInfo ?? { id: 0, tmdbId: r.id }), status: MediaStatus.AVAILABLE, jellyfinMediaId: jf } } : {}) });
