@@ -5,6 +5,7 @@ import { hidePreview } from './lib/hoverPreview';
 import { ItemMenu } from './components/ItemMenu';
 import { Nav } from './components/Nav';
 import { TabBar } from './components/TabBar';
+import { useSwipeBack } from './lib/swipeBack';
 import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
@@ -40,6 +41,7 @@ export function App() {
   const { session } = useAuth();
   const loc = useLocation();
   useRemoteControl(!!session);
+  useSwipeBack();
   if (!session) return <Login />;
   const inPlayer = loc.pathname.startsWith('/play/');
   return (
