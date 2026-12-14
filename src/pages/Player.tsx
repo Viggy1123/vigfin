@@ -277,6 +277,23 @@ export default function Player() {
     return () => window.clearInterval(t);
   }, [report, ready]);
 
+  // Keep the spot in the address (?t=) so a browser reload resumes right here instead of restarting.
+  useEffect(() => {
+    const save = () => {
+      const r = report();
+      if (!r || !ready || !r.PositionTicks) return;
+      const u = new URL(location.href);
+      u.searchParams.set('t', String(r.PositionTicks));
+      history.replaceState(history.state, '', u);
+    };
+    const t = window.setInterval(save, 3000);
+    addEventListener('pagehide', save);
+    return () => {
+      window.clearInterval(t);
+      removeEventListener('pagehide', save);
+    };
+  }, [report, ready]);
+
   // text subtitles are switched client side
   useEffect(() => {
     const v = video.current;
