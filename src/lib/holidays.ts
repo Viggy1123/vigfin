@@ -83,7 +83,7 @@ function useKeywordIds(h: Holiday | undefined, enabled = true) {
 
 const PER_LOAD = 5; // TMDB pages (20 movies each) fetched per load
 
-/** Movies for a holiday, most popular first, split into ones on the server and ones to request. */
+/** Movies for a holiday, best known first (most TMDB votes; today's 'popularity' is just what's trending), split into ones on the server and ones to request. */
 export function useHoliday(h: Holiday | undefined, enabled = true) {
   const kw = useKeywordIds(h, enabled);
   // what's on the server comes from Jellyfin itself (by TMDB id), so new movies count right away
@@ -97,7 +97,7 @@ export function useHoliday(h: Holiday | undefined, enabled = true) {
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const pages = await Promise.all(
-        Array.from({ length: PER_LOAD }, (_, i) => seerr.discoverFiltered('movies', { keywords: ids.join('|'), sortBy: 'popularity.desc' }, pageParam + i).catch(() => null)),
+        Array.from({ length: PER_LOAD }, (_, i) => seerr.discoverFiltered('movies', { keywords: ids.join('|'), sortBy: 'vote_count.desc', voteCountGte: 150 }, pageParam + i).catch(() => null)),
       );
       const ok = pages.filter((p) => !!p);
       const last = ok[ok.length - 1];
