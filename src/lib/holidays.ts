@@ -10,19 +10,30 @@ export interface Holiday {
   /** in season from [month, day] to [month, day], inclusive; may wrap past New Year */
   from: [number, number];
   to: [number, number];
+  /** the holiday's date in a given year (month is 1-based) */
+  day: (year: number) => [number, number];
   /** colors for the tile */
   bg: [string, string];
 }
 
+/** Easter Sunday (Gregorian, anonymous algorithm). */
+function easter(y: number): [number, number] {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  return [month, ((h + l - 7 * m + 114) % 31) + 1];
+}
+
 export const HOLIDAYS: Holiday[] = [
-  { key: 'christmas', title: 'Christmas movies', icon: '🎄', keywords: ['christmas', 'christmas party', 'santa claus'], from: [11, 15], to: [12, 31], bg: ['#14532d', '#991b1b'] },
-  { key: 'new-year', title: "New Year's movies", icon: '🎆', keywords: ["new year's eve", 'new year'], from: [12, 26], to: [1, 3], bg: ['#1e1b4b', '#a16207'] },
-  { key: 'valentines', title: "Valentine's Day movies", icon: '💘', keywords: ["valentine's day"], from: [2, 1], to: [2, 15], bg: ['#831843', '#e11d48'] },
-  { key: 'easter', title: 'Easter movies', icon: '🐣', keywords: ['easter', 'easter bunny'], from: [3, 20], to: [4, 25], bg: ['#166534', '#a78bfa'] },
-  { key: 'july-4', title: 'Fourth of July movies', icon: '🎇', keywords: ['independence day (usa)', 'fourth of july', '4th of july'], from: [6, 25], to: [7, 5], bg: ['#1e3a8a', '#b91c1c'] },
-  { key: 'summer', title: 'Summer vacation movies', icon: '🏖️', keywords: ['summer vacation', 'summer camp', 'summer'], from: [6, 1], to: [8, 20], bg: ['#0369a1', '#f59e0b'] },
-  { key: 'halloween', title: 'Halloween movies', icon: '🎃', keywords: ['halloween', 'trick or treating'], from: [9, 25], to: [10, 31], bg: ['#1c1917', '#ea580c'] },
-  { key: 'thanksgiving', title: 'Thanksgiving movies', icon: '🦃', keywords: ['thanksgiving'], from: [11, 1], to: [11, 30], bg: ['#78350f', '#ca8a04'] },
+  { key: 'christmas', day: () => [12, 25], title: 'Christmas movies', icon: '🎄', keywords: ['christmas', 'christmas party', 'santa claus'], from: [11, 15], to: [12, 31], bg: ['#14532d', '#991b1b'] },
+  { key: 'new-year', day: () => [12, 31], title: "New Year's movies", icon: '🎆', keywords: ["new year's eve", 'new year'], from: [12, 26], to: [1, 3], bg: ['#1e1b4b', '#a16207'] },
+  { key: 'valentines', day: () => [2, 14], title: "Valentine's Day movies", icon: '💘', keywords: ["valentine's day"], from: [2, 1], to: [2, 15], bg: ['#831843', '#e11d48'] },
+  { key: 'easter', day: easter, title: 'Easter movies', icon: '🐣', keywords: ['easter', 'easter bunny'], from: [3, 20], to: [4, 25], bg: ['#166534', '#a78bfa'] },
+  { key: 'july-4', day: () => [7, 4], title: 'Fourth of July movies', icon: '🎇', keywords: ['independence day (usa)', 'fourth of july', '4th of july'], from: [6, 25], to: [7, 5], bg: ['#1e3a8a', '#b91c1c'] },
+  { key: 'summer', day: () => [8, 1], title: 'Summer vacation movies', icon: '🏖️', keywords: ['summer vacation', 'summer camp', 'summer'], from: [6, 1], to: [8, 20], bg: ['#0369a1', '#f59e0b'] },
+  { key: 'halloween', day: () => [10, 31], title: 'Halloween movies', icon: '🎃', keywords: ['halloween', 'trick or treating'], from: [9, 25], to: [10, 31], bg: ['#1c1917', '#ea580c'] },
+  { key: 'thanksgiving', day: (y) => [11, 22 + ((11 - new Date(y, 10, 1).getDay()) % 7)], title: 'Thanksgiving movies', icon: '🦃', keywords: ['thanksgiving'], from: [11, 1], to: [11, 30], bg: ['#78350f', '#ca8a04'] },
 ];
 
 const md = (m: number, d: number) => m * 100 + d;
@@ -33,6 +44,20 @@ export function inSeason(h: Holiday, now = new Date()) {
   return a <= b ? t >= a && t <= b : t >= a || t <= b;
 }
 export const holidaysNow = () => HOLIDAYS.filter((h) => inSeason(h));
+
+/** The holiday coming up soonest, counting today (Christmas until Dec 25, then New Year's, then Valentine's...). */
+export function nextHoliday(now = new Date()): Holiday {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let best = HOLIDAYS[0];
+  let bestT = Infinity;
+  for (const h of HOLIDAYS)
+    for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
+      const [m, d] = h.day(y);
+      const t = new Date(y, m - 1, d).getTime();
+      if (t >= today && t < bestT) (best = h), (bestT = t);
+    }
+  return best;
+}
 
 /** TMDB keyword ids for a holiday, looked up by name through Seerr (cached for a week). */
 function useKeywordIds(h: Holiday | undefined, enabled = true) {

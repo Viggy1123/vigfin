@@ -6,7 +6,7 @@ import { MediaBar } from '../components/MediaBar';
 import { RequestCard } from '../components/RequestCard';
 import { Row } from '../components/Row';
 import { useSeerrUser } from '../lib/useSeerr';
-import { holidaysNow, useHoliday, type Holiday as HolidayT } from '../lib/holidays';
+import { nextHoliday, useHoliday, type Holiday as HolidayT } from '../lib/holidays';
 import { useTheme } from '../lib/theme';
 
 const SERVER = "Vig's Server";
@@ -55,16 +55,10 @@ function SeerrRow({ title, k, fn, landscape, href }: { title: string; k: string;
     </Row>
   );
 }
-/** In season (e.g. December), a Christmas row: what's on the server first, then what can be requested. */
+/** A row for the holiday coming up next: what's on the server first, then what can be requested. */
 function HolidayRows() {
-  const now = holidaysNow();
-  return (
-    <>
-      {now.map((h) => (
-        <HolidayRow key={h.key} h={h} />
-      ))}
-    </>
-  );
+  const h = nextHoliday();
+  return <HolidayRow key={h.key} h={h} />;
 }
 function HolidayRow({ h }: { h: HolidayT }) {
   const me = useSeerrUser();

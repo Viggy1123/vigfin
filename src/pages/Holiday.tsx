@@ -1,7 +1,7 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { SeerrCard } from '../components/Cards';
 import { Spinner } from '../components/Status';
-import { HOLIDAYS, inSeason, useHoliday } from '../lib/holidays';
+import { HOLIDAYS, nextHoliday, useHoliday } from '../lib/holidays';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
 
 /** Themed collection (Christmas, Halloween...): what's on the server, then what can be requested. */
@@ -45,16 +45,18 @@ export function Holiday() {
   );
 }
 
-/** Big tiles for every themed collection; the ones in season come first. */
-export function HolidayTiles() {
-  const list = [...HOLIDAYS].sort((a, b) => Number(inSeason(b)) - Number(inSeason(a)));
+/** Big tiles for every themed collection, in calendar order starting from the next holiday. */
+export function HolidayTiles({ wrap = false }: { wrap?: boolean }) {
+  const next = nextHoliday();
+  const i = HOLIDAYS.indexOf(next);
+  const list = [...HOLIDAYS.slice(i), ...HOLIDAYS.slice(0, i)];
   return (
-    <div className="holtiles">
+    <div className={`holtiles${wrap ? ' holtiles--wrap' : ''}`}>
       {list.map((h) => (
         <Link key={h.key} to={`/holiday/${h.key}`} className="holtile" style={{ background: `linear-gradient(135deg, ${h.bg[0]}, ${h.bg[1]})` }}>
           <span className="holtile__icon">{h.icon}</span>
           <span className="holtile__t">{h.title.replace(/ movies$/, '')}</span>
-          {inSeason(h) && <span className="holtile__now">In season</span>}
+          {h === next && <span className="holtile__now">Up next</span>}
         </Link>
       ))}
     </div>
@@ -67,7 +69,7 @@ export function Holidays() {
       <div className="page__head">
         <h1>Holiday collections</h1>
       </div>
-      <HolidayTiles />
+      <HolidayTiles wrap />
     </div>
   );
 }
