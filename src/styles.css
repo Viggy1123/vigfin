@@ -1545,7 +1545,7 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 
 /* Phone player: center transport for themes that keep it in the bottom bar, double-tap seek bubbles */
 .player__mid--touch { display: none; }
-@media (hover: none) {
+@media (hover: none), (max-width: 760px) {
   .player__mid--touch { display: flex; gap: clamp(28px, 9vw, 64px); }
   .player__mid--touch .pbtn { width: 58px; height: 58px; background: #00000059; }
   .player__mid--touch .pbtn svg { width: 32px; height: 32px; }
@@ -1581,3 +1581,14 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 }
 @media (max-width: 760px) { .mb-maturity { display: none; } [data-theme='netflix'] .mb-slide__content .btn { flex: 1; } }
 @media (hover: none) { .player .volume__bar, .nfvol__pop { display: none; } }
+/* Portrait phones: one clean row of controls that always fits */
+@media (max-width: 760px) {
+  .seek__chapter { display: none; }
+  .seek { gap: 10px; font-size: 12.5px; }
+  .player--vig .controls [aria-label='Favorite'], .player--vig .controls [aria-label='Watchlist'],
+  .player--vig .controls [aria-label='Picture in picture'], .player--vig .controls__ends, .player--vig .controls__rating { display: none; }
+  .player--vig .controls { justify-content: flex-end; gap: 4px; }
+  .player--vig .controls .volume { margin-right: auto; }
+  .player__top { padding-left: 10px; padding-right: 10px; }
+  .player__title { font-size: 15px; }
+}
