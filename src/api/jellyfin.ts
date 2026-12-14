@@ -117,6 +117,7 @@ export interface MediaStream {
   Title?: string;
   IsDefault?: boolean;
   IsExternal?: boolean;
+  IsForced?: boolean;
   DeliveryMethod?: string;
   DeliveryUrl?: string;
   Height?: number;

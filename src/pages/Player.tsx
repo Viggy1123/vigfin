@@ -27,6 +27,11 @@ type Menu =
   // themed panels
   | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
 const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
+/** Track name; forced subtitles only carry foreign-language lines, so say so. */
+const trackLabel = (s: MediaStream) => {
+  const name = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
+  return s.Type === 'Subtitle' && s.IsForced ? `${name.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : name;
+};
 const SUB_SIZES = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 type SubSize = keyof typeof SUB_SIZES;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -182,7 +187,7 @@ export default function Player() {
             if (s.Type === 'Subtitle' && s.DeliveryMethod === 'External' && s.DeliveryUrl) {
               const t = document.createElement('track');
               t.kind = 'subtitles';
-              t.label = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
+              t.label = trackLabel(s);
               t.srclang = s.Language ?? 'und';
               t.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`;
               t.dataset.index = String(s.Index);
@@ -470,6 +475,8 @@ export default function Player() {
 
   const audios = streams.filter((s) => s.Type === 'Audio');
   const subs = streams.filter((s) => s.Type === 'Subtitle');
+  // a forced track only shows during foreign-language parts, so the CC button doesn't light up for it
+  const subsShown = subIdx !== -1 && !subs.find((x) => x.Index === subIdx)?.IsForced;
   const vstream = streams.find((s) => s.Type === 'Video');
   const nextEp = next.data?.Items[0];
   const isEp = it?.Type === 'Episode';
@@ -633,7 +640,7 @@ export default function Player() {
         const on = kind === 'subs' ? subIdx === s.Index : audioIdx === s.Index;
         return (
           <button key={s.Index} className={`lang__opt ${on ? 'on' : ''}`} onClick={() => (kind === 'subs' ? chooseSub(s.Index) : chooseAudio(s.Index))}>
-            {s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`}
+            {trackLabel(s)}
           </button>
         );
       })}
@@ -757,7 +764,7 @@ export default function Player() {
             </div>
             <div className="app__btns">
               {btn('Playback Speed', <ISpeed />, () => flip('ap-speed'), `app__round ${menu === 'ap-speed' ? 'pbtn--on' : ''}`)}
-              {btn('Subtitles', <ICC />, () => flip('subs'), `app__round ${subIdx !== -1 ? 'pbtn--on' : ''}`)}
+              {btn('Subtitles', <ICC />, () => flip('subs'), `app__round ${subsShown ? 'pbtn--on' : ''}`)}
               {audios.length > 1 && btn('Audio', <IAudio />, () => flip('audio'), 'app__round')}
               {canPip && btn('Picture in Picture', <IPip />, pip, 'app__round')}
               {settingsBtn('app__round')}
@@ -1060,7 +1067,7 @@ export default function Player() {
           <button className="pbtn" onClick={toggleFav} aria-label="Favorite" title="Favorite">
             <IHeart on={it?.UserData?.IsFavorite} />
           </button>
-          <button className={`pbtn ${subIdx !== -1 ? 'pbtn--on' : ''}`} onClick={() => setMenu(menu === 'subs' ? null : 'subs')} aria-label="Subtitles" title="Subtitles">
+          <button className={`pbtn ${subsShown ? 'pbtn--on' : ''}`} onClick={() => setMenu(menu === 'subs' ? null : 'subs')} aria-label="Subtitles" title="Subtitles">
             <ICC />
           </button>
           {audios.length > 1 && (
@@ -1195,7 +1202,7 @@ export default function Player() {
               </Opt>
               {subs.map((s) => (
                 <Opt key={s.Index} on={subIdx === s.Index} onClick={() => chooseSub(s.Index)}>
-                  {s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`}
+                  {trackLabel(s)}
                 </Opt>
               ))}
             </>
@@ -1205,7 +1212,7 @@ export default function Player() {
               <h3>Audio</h3>
               {audios.map((s) => (
                 <Opt key={s.Index} on={audioIdx === s.Index} onClick={() => chooseAudio(s.Index)}>
-                  {s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`}
+                  {trackLabel(s)}
                 </Opt>
               ))}
             </>
