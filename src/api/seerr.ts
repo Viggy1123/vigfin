@@ -107,7 +107,8 @@ export const seerr = {
   /** Discover with TMDB filters (genre, streaming service, sort), e.g. { genre: 28 } or { watchProviders: 8, watchRegion: 'US' } */
   discoverFiltered: (type: 'movies' | 'tv', filters: Record<string, string | number>, page = 1) =>
     call<Paged<SeerrResult>>(`/discover/${type}`, { query: { ...filters, page } }),
-  search: (query: string, page = 1) => call<Paged<SeerrResult>>('/search', { query: { query, page } }),
+  // Seerr wants spaces as %20: URLSearchParams turns them into '+', which Seerr passes to TMDB literally (no results)
+  search: (query: string, page = 1) => call<Paged<SeerrResult>>(`/search?query=${encodeURIComponent(query)}&page=${page}`),
   movie: (id: number | string) => call<SeerrDetails>(`/movie/${id}`),
   tvShow: (id: number | string) => call<SeerrDetails>(`/tv/${id}`),
   requests: (userId?: number, take = 40) =>

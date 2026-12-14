@@ -303,6 +303,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 14px; }
 .tab { flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; font-weight: 600; }
 .tab--on { background: var(--text); color: #000; }
+.search__none { color: var(--muted); margin: -10px 0 26px; }
 .discover__tabs .tab { display: inline-flex; align-items: center; }
 .episodes { display: grid; gap: 10px; }
 .episode { display: grid; grid-template-columns: clamp(140px, 22vw, 280px) 1fr; gap: 18px; padding: 10px; border-radius: var(--radius); content-visibility: auto; contain-intrinsic-size: auto 170px; }
