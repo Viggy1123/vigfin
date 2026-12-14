@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { seerr, MediaStatus, type SeerrResult } from '../api/seerr';
+import { api } from '../api/jellyfin';
 
 export interface Holiday {
   key: string;
@@ -83,11 +84,14 @@ const PER_LOAD = 5; // TMDB pages (20 movies each) fetched per load
 /** Movies for a holiday, most popular first, split into ones on the server and ones to request. */
 export function useHoliday(h: Holiday | undefined, enabled = true) {
   const kw = useKeywordIds(h, enabled);
+  // what's on the server comes from Jellyfin itself (by TMDB id), so new movies count right away
+  // instead of waiting for Seerr's library sync
+  const lib = useQuery({ queryKey: ['jf', 'movieTmdbIndex'], queryFn: api.movieTmdbIndex, enabled, staleTime: 60_000 });
   const ids = kw.data ?? [];
   const q = useInfiniteQuery({
     queryKey: ['seerr', 'holiday', h?.key, ids.join('|')],
     enabled: enabled && ids.length > 0,
-    staleTime: 6 * 3600_000,
+    staleTime: 30 * 60_000,
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const pages = await Promise.all(
@@ -102,7 +106,12 @@ export function useHoliday(h: Holiday | undefined, enabled = true) {
   const seen = new Set<number>();
   const all: SeerrResult[] = [];
   for (const p of q.data?.pages ?? [])
-    for (const r of p.results) if (!seen.has(r.id)) (seen.add(r.id), all.push({ ...r, mediaType: 'movie' }));
+    for (const r of p.results) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      const jf = lib.data?.get(r.id);
+      all.push({ ...r, mediaType: 'movie', ...(jf ? { mediaInfo: { ...(r.mediaInfo ?? { id: 0, tmdbId: r.id }), status: MediaStatus.AVAILABLE, jellyfinMediaId: jf } } : {}) });
+    }
   const onServer = (r: SeerrResult) => r.mediaInfo?.status === MediaStatus.AVAILABLE || r.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE;
   return {
     loading: kw.isLoading || q.isLoading,

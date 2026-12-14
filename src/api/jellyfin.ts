@@ -250,6 +250,18 @@ export const api = {
     jf<Item>(`/Items/${id}`, { query: { userId: uid() } }),
   items: (query: Query, signal?: AbortSignal) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), fields: FIELDS, imageTypeLimit: 1, enableTotalRecordCount: true, ...query }, signal }),
+  /** Every movie's TMDB id -> Jellyfin id (light: no images, no user data). */
+  movieTmdbIndex: async () => {
+    const r = await jf<ItemsResult>('/Items', {
+      query: { userId: uid(), includeItemTypes: 'Movie', recursive: true, fields: 'ProviderIds', enableImages: false, enableUserData: false, enableTotalRecordCount: false },
+    });
+    const map = new Map<number, string>();
+    for (const it of r.Items) {
+      const t = Number(it.ProviderIds?.Tmdb);
+      if (t) map.set(t, it.Id);
+    }
+    return map;
+  },
   featured: (limit = 10) =>
     jf<ItemsResult>('/Items', {
       query: { userId: uid(), includeItemTypes: 'Movie,Series', recursive: true, sortBy: 'Random', limit, imageTypes: 'Backdrop,Logo', fields: `${FIELDS},Overview,Genres,OfficialRating,RunTimeTicks`, imageTypeLimit: 1 },
