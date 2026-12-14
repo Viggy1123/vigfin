@@ -251,6 +251,19 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .collink { display: inline-block; margin: 4px 0 10px; padding: 7px 14px; border-radius: 999px; background: #ffffff12; font-size: 14px; }
 .collink b { font-weight: 700; }
 .collection__parts { padding-top: 0; }
+.hol__h { font-size: 20px; margin: 8px 0 14px; display: flex; align-items: baseline; gap: 8px; }
+.hol__h small { color: var(--muted); font-size: 14px; font-weight: 600; }
+.hol__h ~ .cgrid { margin-bottom: 30px; }
+.hol__more { display: block; margin: 0 auto 30px; }
+.holtiles { display: flex; gap: var(--gap); overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad) 4px; scroll-padding-inline: var(--pad); scroll-snap-type: x proximity; }
+.holtiles::-webkit-scrollbar { display: none; }
+.page > .holtiles { flex-wrap: wrap; padding: 0; overflow: visible; }
+.holtile { position: relative; flex: 0 0 auto; width: 190px; height: 104px; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; scroll-snap-align: start; transition: transform 0.15s; }
+.holtile:hover, .holtile:focus-visible { transform: scale(1.03); }
+.holtile__icon { position: absolute; top: 10px; right: 12px; font-size: 30px; }
+.holtile__t { font-weight: 750; font-size: 16px; line-height: 1.15; max-width: 80%; }
+.holtile__now { position: absolute; top: 12px; left: 12px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; background: #fff; color: #000; padding: 2px 8px; border-radius: 999px; }
+@media (max-width: 560px) { .holtile { width: 150px; height: 88px; } .holtile__t { font-size: 14px; } }
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr)); gap: 22px var(--gap); }
 .cgrid .card { width: auto; }
 @media (max-width: 560px) { .cgrid { grid-template-columns: repeat(3, 1fr); } }

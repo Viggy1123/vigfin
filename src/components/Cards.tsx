@@ -108,12 +108,14 @@ export const LandscapeCard = memo(function LandscapeCard({ it, context }: { it: 
   );
 });
 
-export const SeerrCard = memo(function SeerrCard({ r, landscape = false }: { r: SeerrResult; landscape?: boolean }) {
+export const SeerrCard = memo(function SeerrCard({ r, landscape = false, toServer = false }: { r: SeerrResult; landscape?: boolean; toServer?: boolean }) {
   const status = r.mediaInfo?.status;
   const available = status === MediaStatus.AVAILABLE || status === MediaStatus.PARTIALLY_AVAILABLE;
   const requested = status === MediaStatus.PENDING || status === MediaStatus.PROCESSING;
+  // toServer: titles already on the server open their Jellyfin page directly
+  const jf = toServer && available ? r.mediaInfo?.jellyfinMediaId : null;
   return (
-    <Link to={`/discover/${r.mediaType}/${r.id}`} className={`card ${landscape ? 'card--land' : 'card--poster'}`}>
+    <Link to={jf ? `/item/${jf}` : `/discover/${r.mediaType}/${r.id}`} className={`card ${landscape ? 'card--land' : 'card--poster'}`}>
       <div className="card__art">
         <Img src={landscape ? tmdbImg(r.backdropPath, 'w780') : tmdbImg(r.posterPath, 'w342')} alt="" />
         {landscape && <span className="card__titleart">{titleOf(r)}</span>}

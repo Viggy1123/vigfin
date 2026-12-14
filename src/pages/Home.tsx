@@ -6,6 +6,7 @@ import { MediaBar } from '../components/MediaBar';
 import { RequestCard } from '../components/RequestCard';
 import { Row } from '../components/Row';
 import { useSeerrUser } from '../lib/useSeerr';
+import { holidaysNow, useHoliday, type Holiday as HolidayT } from '../lib/holidays';
 import { useTheme } from '../lib/theme';
 
 const SERVER = "Vig's Server";
@@ -54,6 +55,29 @@ function SeerrRow({ title, k, fn, landscape, href }: { title: string; k: string;
     </Row>
   );
 }
+/** In season (e.g. December), a Christmas row: what's on the server first, then what can be requested. */
+function HolidayRows() {
+  const now = holidaysNow();
+  return (
+    <>
+      {now.map((h) => (
+        <HolidayRow key={h.key} h={h} />
+      ))}
+    </>
+  );
+}
+function HolidayRow({ h }: { h: HolidayT }) {
+  const me = useSeerrUser();
+  const d = useHoliday(h, !!me.data);
+  if (!me.data || d.noKeywords || (!d.loading && !d.have.length && !d.missing.length)) return null;
+  return (
+    <Row title={`${h.icon} ${h.title}`} loading={d.loading} href={`/holiday/${h.key}`}>
+      {[...d.have, ...d.missing].slice(0, 30).map((r) => (
+        <SeerrCard key={r.id} r={r} toServer />
+      ))}
+    </Row>
+  );
+}
 function RequestsRow({ title }: { title: string }) {
   const me = useSeerrUser();
   const q = useQuery({ queryKey: ['seerr', 'requests', me.data?.id], queryFn: () => seerr.requests(me.data!.id, 20), enabled: !!me.data });
@@ -81,6 +105,7 @@ function VigHome() {
       <MediaBar />
       <ItemsRow title="Continue Watching" items={resume.data?.Items} resume />
       <ItemsRow title="Next Up" items={nextUp.data?.Items} />
+      <HolidayRows />
       {all.map((l) => (
         <LatestRow key={l.Id} lib={l} title={`Recently Added ${l.Name}`} />
       ))}
@@ -105,6 +130,7 @@ function NetflixHome() {
       <MediaBar />
       <ItemsRow title={`Continue Watching for ${session().userName}`} items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
       <TopRow title={`Top 10 Movies on ${SERVER} Today`} type="Movie" />
+      <HolidayRows />
       {movies && <LatestRow lib={movies} title={`New on ${SERVER}`} />}
       <ItemsRow title="My List" items={list.data?.Items} href="/watchlist" />
       {shows && <LatestRow lib={shows} title="TV Shows" />}
@@ -126,6 +152,7 @@ function AppleHome() {
       <MediaBar />
       <ItemsRow title="Up Next" items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
       {movies && <LatestRow lib={movies} title="New Movies" kind="poster" />}
+      <HolidayRows />
       {shows && <LatestRow lib={shows} title="New Episodes & Shows" kind="poster" />}
       <TopRow title="Top Movies" type="Movie" />
       <ItemsRow title="Watchlist" items={list.data?.Items} kind="poster" href="/watchlist" />
@@ -147,6 +174,7 @@ function PrimeHome() {
       <MediaBar />
       <ItemsRow title="Continue watching" items={merge(resume.data?.Items, nextUp.data?.Items)} resume />
       <TopRow title={`Top 10 on ${SERVER}`} type="Movie" />
+      <HolidayRows />
       {movies && <LatestRow lib={movies} title="Recently added movies" />}
       {shows && <LatestRow lib={shows} title="Recently added TV" />}
       <ItemsRow title="My Stuff" items={list.data?.Items} href="/watchlist" />

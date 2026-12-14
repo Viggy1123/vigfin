@@ -118,6 +118,7 @@ export const seerr = {
   discoverFiltered: (type: 'movies' | 'tv', filters: Record<string, string | number>, page = 1) =>
     call<Paged<SeerrResult>>(`/discover/${type}`, { query: { ...filters, page } }),
   // Seerr wants spaces as %20: URLSearchParams turns them into '+', which Seerr passes to TMDB literally (no results)
+  searchKeyword: (query: string) => call<Paged<{ id: number; name: string }>>(`/search/keyword?query=${encodeURIComponent(query)}&page=1`),
   search: (query: string, page = 1) => call<Paged<SeerrResult>>(`/search?query=${encodeURIComponent(query)}&page=${page}`),
   movie: (id: number | string) => call<SeerrDetails>(`/movie/${id}`),
   collection: (id: number | string) => call<SeerrCollection>(`/collection/${id}`),

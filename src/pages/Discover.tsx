@@ -5,6 +5,7 @@ import { type SeerrResult } from '../api/seerr';
 import { FEEDS, MOVIE_ROWS, TV_ROWS } from '../lib/seerrFeeds';
 import { SeerrCard } from '../components/Cards';
 import { Row } from '../components/Row';
+import { HolidayTiles } from './Holiday';
 import { ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
 
@@ -52,7 +53,15 @@ export default function Discover() {
       {!me.data ? (
         <SeerrConnect />
       ) : (
-        (tv ? TV_ROWS : MOVIE_ROWS).map((k, i) => <SRow key={k} k={k} eager={i < 3} />)
+        <>
+          {!tv && (
+            <section className="row">
+              <header className="row__head"><h2>Holiday collections</h2></header>
+              <HolidayTiles />
+            </section>
+          )}
+          {(tv ? TV_ROWS : MOVIE_ROWS).map((k, i) => <SRow key={k} k={k} eager={i < 3} />)}
+        </>
       )}
     </div>
   );
