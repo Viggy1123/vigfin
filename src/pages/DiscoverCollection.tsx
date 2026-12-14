@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { seerr, tmdbImg, MediaStatus, type SeerrResult } from '../api/seerr';
+import { seerr, tmdbImg, titleOf, MediaStatus, type SeerrResult } from '../api/seerr';
+import { api } from '../api/jellyfin';
 import { SeerrCard } from '../components/Cards';
 import { Img } from '../components/Img';
 import { ErrorState, Spinner } from '../components/Status';
@@ -17,6 +18,8 @@ export default function DiscoverCollection() {
   const me = useSeerrUser();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['seerr', 'collection', Number(id)], queryFn: () => seerr.collection(id), enabled: !!me.data, staleTime: 10 * 60_000 });
+  // on-server status straight from Jellyfin (by TMDB id), so it doesn't wait for Seerr's sync
+  const lib = useQuery({ queryKey: ['jf', 'movieTmdbIndex'], queryFn: api.movieTmdbIndex, staleTime: 60_000 });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ ok: number; failed: number } | null>(null);
 
@@ -24,7 +27,13 @@ export default function DiscoverCollection() {
   if (!me.data) return <div className="page"><SeerrConnect /></div>;
   if (q.error || !q.data) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   const c = q.data;
-  const parts = [...c.parts].sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'));
+  const parts = [...c.parts]
+    .sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
+    .map((p) => {
+      const jfId = lib.data?.get(p.id);
+      return jfId ? { ...p, mediaInfo: { ...(p.mediaInfo ?? { id: 0, tmdbId: p.id }), status: MediaStatus.AVAILABLE, jellyfinMediaId: jfId } } : p;
+    });
+  const unreleased = parts.filter((p) => !released(p) && !HANDLED.includes(p.mediaInfo?.status ?? 0));
   const missing = parts.filter((p) => !HANDLED.includes(p.mediaInfo?.status ?? 0) && released(p));
   const have = parts.filter((p) => p.mediaInfo?.status === MediaStatus.AVAILABLE || p.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE).length;
 
@@ -72,6 +81,11 @@ export default function DiscoverCollection() {
               </button>
             )}
           </div>
+          {unreleased.length > 0 && (
+            <p className="search__none coll__soon">
+              {unreleased.map((p) => titleOf(p)).join(', ')} {unreleased.length > 1 ? "aren't" : "isn't"} out yet, so {unreleased.length > 1 ? 'they' : 'it'} can't be requested.
+            </p>
+          )}
           {done?.failed ? <p className="error">{done.failed} request{done.failed > 1 ? 's' : ''} failed. You may not have permission, or it already exists.</p> : null}
           {c.overview && <p className="overview">{c.overview}</p>}
         </div>
@@ -79,7 +93,7 @@ export default function DiscoverCollection() {
       <div className="page collection__parts">
         <div className="cgrid">
           {parts.map((p) => (
-            <SeerrCard key={p.id} r={{ ...p, mediaType: 'movie' }} />
+            <SeerrCard key={p.id} r={{ ...p, mediaType: 'movie' }} toServer />
           ))}
         </div>
       </div>

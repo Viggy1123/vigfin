@@ -266,6 +266,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .genretile .holtile__t, .genretile__n { position: relative; z-index: 1; }
 .genretile__n { position: absolute; top: 10px; right: 12px; font-size: 12px; font-weight: 700; background: #0008; padding: 2px 8px; border-radius: 999px; }
 .search__none.genre__missing { margin-top: 14px; }
+.search__none.coll__soon { margin: 0 0 12px; font-size: 14px; }
 @media (max-width: 560px) { .holtiles--wrap .holtile { width: calc(50% - var(--gap) / 2); } }
 .holtile { position: relative; flex: 0 0 auto; width: 190px; height: 104px; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; transition: transform 0.15s; }
 .holtile:hover, .holtile:focus-visible { transform: scale(1.03); }
