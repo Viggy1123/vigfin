@@ -361,6 +361,13 @@ export default function Player() {
     else v?.webkitEnterFullscreen?.(); // iPhone
   }, []);
 
+  const [isFull, setIsFull] = useState(() => !!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+
   const pip = () => {
     const v = video.current;
     if (!v) return;
@@ -626,7 +633,7 @@ export default function Player() {
     ? btn('AirPlay', <IAirPlay />, () => video.current?.webkitShowPlaybackTargetPicker?.(), airplayOn ? 'pbtn--on' : '')
     : null;
   const settingsBtn = (extra = '') => btn('Settings', <IGear />, () => setMenu(menu ? null : 'settings'), `${extra} ${menu === 'settings' ? 'pbtn--on' : ''}`);
-  const fullBtn = (extra = '') => btn('Fullscreen', <IFull />, fullscreen, extra);
+  const fullBtn = (extra = '') => btn(isFull ? 'Exit fullscreen' : 'Fullscreen', <IFull on={isFull} />, fullscreen, extra);
   const LangCol = ({ title, kind }: { title: string; kind: 'audio' | 'subs' }) => (
     <div className="lang__col">
       <h3>{title}</h3>
@@ -1093,7 +1100,7 @@ export default function Player() {
             </button>
           )}
           <button className="pbtn" onClick={fullscreen} aria-label="Fullscreen" title="Fullscreen">
-            <IFull />
+            <IFull on={isFull} />
           </button>
         </div>
       </div>

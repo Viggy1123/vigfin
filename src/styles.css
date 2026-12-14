@@ -1477,3 +1477,16 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .volume__bar:hover .volume__thumb, .volume__bar--drag .volume__thumb { transform: scale(1.2); }
 .volume__num { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%) scale(0.833); min-width: 30px; padding: 2px 6px; border-radius: 6px; background: #000000d0; color: #fff; font-size: 12.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .nfvol__pop .volume__num { bottom: auto; top: calc(100% + 6px); transform: translateX(-50%) rotate(90deg) translateX(50%); }
+/* fullscreen icon: corners flip inward when fullscreen, and nudge on hover */
+.ifull { overflow: visible; }
+.ifull__c { transform-box: fill-box; transform-origin: center; transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.5, 1); }
+.ifull--on .ifull__c { transform: rotate(180deg); }
+.pbtn:hover .ifull:not(.ifull--on) .ifull__tl { transform: translate(-1.5px, -1.5px); }
+.pbtn:hover .ifull:not(.ifull--on) .ifull__tr { transform: translate(1.5px, -1.5px); }
+.pbtn:hover .ifull:not(.ifull--on) .ifull__bl { transform: translate(-1.5px, 1.5px); }
+.pbtn:hover .ifull:not(.ifull--on) .ifull__br { transform: translate(1.5px, 1.5px); }
+.pbtn:hover .ifull--on .ifull__tl { transform: rotate(180deg) translate(-1.5px, -1.5px); }
+.pbtn:hover .ifull--on .ifull__tr { transform: rotate(180deg) translate(1.5px, -1.5px); }
+.pbtn:hover .ifull--on .ifull__bl { transform: rotate(180deg) translate(-1.5px, 1.5px); }
+.pbtn:hover .ifull--on .ifull__br { transform: rotate(180deg) translate(1.5px, 1.5px); }
+@media (prefers-reduced-motion: reduce) { .ifull__c { transition: none; } }

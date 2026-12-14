@@ -10,7 +10,15 @@ export const IChevL = () => (<svg {...p} fill="none" stroke="currentColor" strok
 export const IChevR = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>);
 export const IBack = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m6-7-7 7 7 7" /></svg>);
 export const IStar = () => (<svg {...p} width={13} height={13} fill="#facc15"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" /></svg>);
-export const IFull = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>);
+/** Fullscreen corners. When `on` (already fullscreen) each corner flips 180° to point inward: the exit icon. */
+export const IFull = ({ on }: { on?: boolean }) => (
+  <svg {...p} className={`ifull ${on ? 'ifull--on' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path className="ifull__c ifull__tl" d="M4 9V4h5" />
+    <path className="ifull__c ifull__tr" d="M20 9V4h-5" />
+    <path className="ifull__c ifull__bl" d="M4 15v5h5" />
+    <path className="ifull__c ifull__br" d="M20 15v5h-5" />
+  </svg>
+);
 export const ICC = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6" strokeLinecap="round" /></svg>);
 export const IAudio = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></svg>);
 export const IDownload = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg>);
