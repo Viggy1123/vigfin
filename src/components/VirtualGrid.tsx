@@ -41,7 +41,7 @@ export function VirtualGrid<T>({
 
   // phones get three columns, like the real apps' library grids
   const minW = width && width < 560 ? Math.min(minColWidth, (width - gap * 2) / 3) : minColWidth;
-  const cols = Math.max(2, Math.floor((width + gap) / (minW + gap)));
+  const cols = width && width < 560 ? 3 : Math.max(2, Math.floor((width + gap) / (minW + gap)));
   const colW = width ? (width - gap * (cols - 1)) / cols : minW;
   const rowH = colW * aspect + textHeight + gap;
   const rows = Math.ceil(total / cols);

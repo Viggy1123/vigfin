@@ -1593,3 +1593,9 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
   .player__title { font-size: 15px; }
 }
 .mediabar { touch-action: pan-y; }
+/* small posters on phones: smaller badges and menu dot */
+@media (max-width: 560px) {
+  .vgrid .badge, .vgrid .badges-br > *, .grid .badge { font-size: 10.5px; padding: 2px 6px; }
+  .vgrid .card__more { width: 24px; height: 24px; }
+}
+@media (max-width: 560px) { .vgrid .badges-br { right: 5px; bottom: 5px; gap: 3px; } }
