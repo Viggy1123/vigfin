@@ -141,6 +141,11 @@ export interface Person {
   Type?: string;
   PrimaryImageTag?: string;
 }
+export interface Segment {
+  type: string; // Intro, Outro, Recap, Preview, Commercial
+  start: number; // seconds
+  end: number;
+}
 export interface Item {
   Id: string;
   Name: string;
@@ -267,6 +272,24 @@ export const api = {
   rowItems: (query: Query) => jf<ItemsResult>('/Items', { query: { userId: uid(), recursive: true, fields: ROW_FIELDS, imageTypeLimit: 1, limit: 24, ...query } }),
   quickConnectAuthorize: (code: string) => jf<boolean>('/QuickConnect/Authorize', { method: 'POST', query: { code, userId: uid() } }),
   /** Trickplay sheet info, asked for explicitly (some servers leave it off the full item). */
+  /** Skippable parts (intro, recap, credits...): Jellyfin media segments, filled by the Intro Skipper plugin. */
+  segments: async (id: string): Promise<Segment[]> => {
+    try {
+      const r = await jf<{ Items: { Type: string; StartTicks: number; EndTicks: number }[] }>(`/MediaSegments/${id}`);
+      if (r.Items?.length) return r.Items.map((x) => ({ type: x.Type, start: x.StartTicks / TICKS_PER_SEC, end: x.EndTicks / TICKS_PER_SEC }));
+    } catch {
+      /* older server: try the plugin's own endpoint */
+    }
+    try {
+      const r = await jf<Record<string, { Start: number; End: number; Valid?: boolean }>>(`/Episode/${id}/IntroSkipperSegments`);
+      const map: Record<string, string> = { Introduction: 'Intro', Credits: 'Outro', Recap: 'Recap', Preview: 'Preview' };
+      return Object.entries(r ?? {})
+        .filter(([k, v]) => map[k] && v && v.Valid !== false && v.End > v.Start)
+        .map(([k, v]) => ({ type: map[k], start: v.Start, end: v.End }));
+    } catch {
+      return [];
+    }
+  },
   trickplay: (id: string) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), ids: id, fields: 'Trickplay,MediaSources' } }).then((r) => r.Items[0]?.Trickplay ?? null),
   me: () => jf<{ Id: string; Name: string; Policy?: { IsAdministrator?: boolean; EnableContentDeletion?: boolean } }>('/Users/Me'),

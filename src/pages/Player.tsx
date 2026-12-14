@@ -515,7 +515,11 @@ export default function Player() {
   const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? (nextEp && nextEp.Id !== id ? nextEp : undefined);
   const similar = useQuery({ queryKey: ['similar', it?.SeriesId ?? id], queryFn: () => api.similar(it?.SeriesId ?? id), enabled: menu === 'ap-rec' && !!it });
   const goTo = (target: string) => nav(`/play/${target}`, { replace: true });
-  const showNext = upNext && dur > 0 && time > dur - 45;
+  const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
+  const seg = segs.data?.find((x) => time >= x.start && time < x.end - 0.5);
+  const SKIP_LABEL: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap', Preview: 'Skip Preview', Commercial: 'Skip Ad', Outro: 'Skip Credits' };
+  const skipToNext = seg?.type === 'Outro' && !!upNext;
+  const showNext = upNext && dur > 0 && time > dur - 45 && !skipToNext;
 
   // Remote control from the Jellyfin dashboard / other Jellyfin apps
   const remote = useRef<(c: RemoteCommand) => void>(() => {});
@@ -1134,6 +1138,15 @@ export default function Player() {
       )}
 
       {toast && <div className="player__toast">{toast}</div>}
+      {seg && SKIP_LABEL[seg.type] && (
+        <button
+          className={`skipbtn ${ui || paused || menu ? 'skipbtn--up' : ''}`}
+          onClick={() => (skipToNext ? goTo(upNext!.Id) : seekTo(seg.end))}
+        >
+          {skipToNext ? 'Next Episode' : SKIP_LABEL[seg.type]}
+          <INextEp />
+        </button>
+      )}
       {panels}
       {menu && !PANELS.has(menu) && (
         <div className="pmenu" onMouseMove={(e) => e.stopPropagation()}>
