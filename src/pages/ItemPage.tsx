@@ -242,6 +242,11 @@ export default function ItemPage() {
   const next = nextUp.data?.Items[0];
   const playId = isSeries ? next?.Id : item.Id;
   const resumeTicks = isSeries ? next?.UserData?.PlaybackPositionTicks : item.UserData?.PlaybackPositionTicks;
+  // Episodes: use the show's poster in the poster frame (an episode's own image is a wide still that
+  // gets cropped oddly). Without a show poster, show the still uncropped at 16:9.
+  const isEpisode = item.Type === 'Episode';
+  const epPoster = isEpisode && item.SeriesId && item.SeriesPrimaryImageTag ? imageUrl(item.SeriesId, 'Primary', { tag: item.SeriesPrimaryImageTag, width: 500 }) : undefined;
+  const epStill = isEpisode && !epPoster;
   const backdrop = backdropImage(item, 1600);
   const logo = logoImage(item, 700);
   const logoFailed = failedLogo === id;
@@ -255,8 +260,8 @@ export default function ItemPage() {
         {backdrop && <Img src={backdrop} eager />}
       </div>
       <div className="detail__body">
-        <div className="detail__poster">
-          <Img src={posterImage(item, 500)} eager />
+        <div className={`detail__poster ${epStill ? 'detail__poster--still' : ''}`}>
+          <Img src={epPoster ?? posterImage(item, 500)} eager />
           {item.CommunityRating ? (
             <span className="badge badge--br">
               <IStar /> {item.CommunityRating.toFixed(1)}

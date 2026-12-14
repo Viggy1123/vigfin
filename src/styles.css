@@ -1490,3 +1490,4 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .pbtn:hover .ifull--on .ifull__bl { transform: rotate(180deg) translate(-1.5px, 1.5px); }
 .pbtn:hover .ifull--on .ifull__br { transform: rotate(180deg) translate(1.5px, 1.5px); }
 @media (prefers-reduced-motion: reduce) { .ifull__c { transition: none; } }
+.detail__poster--still { aspect-ratio: 16 / 9; }
