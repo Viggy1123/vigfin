@@ -247,6 +247,13 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .badge--pending { background: #f59e0b; color: #111; }
 .pill { position: absolute; top: 8px; left: 8px; padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; background: #2563eb; color: #fff; }
 .pill--tv { background: #7c3aed; }
+.pill--collection { background: #0d9488; }
+.collink { display: inline-block; margin: 4px 0 10px; padding: 7px 14px; border-radius: 999px; background: #ffffff12; font-size: 14px; }
+.collink b { font-weight: 700; }
+.collection__parts { padding-top: 0; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr)); gap: 22px var(--gap); }
+.cgrid .card { width: auto; }
+@media (max-width: 560px) { .cgrid { grid-template-columns: repeat(3, 1fr); } }
 .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #00000080; }
 .progress > div { height: 100%; background: var(--accent2); transform-origin: left; }
 

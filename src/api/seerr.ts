@@ -89,6 +89,16 @@ export interface SeerrDetails extends SeerrResult {
   credits?: { cast: { id: number; name: string; character: string; profilePath?: string }[] };
   relatedVideos?: { key: string; site: string; type: string; name: string }[];
   externalIds?: { imdbId?: string };
+  /** the TMDB collection (franchise) a movie belongs to */
+  collection?: { id: number; name: string; posterPath?: string | null; backdropPath?: string | null } | null;
+}
+export interface SeerrCollection {
+  id: number;
+  name: string;
+  overview?: string;
+  posterPath?: string | null;
+  backdropPath?: string | null;
+  parts: SeerrResult[];
 }
 
 export const tmdbImg = (path: string | null | undefined, size: 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original' = 'w342') =>
@@ -110,6 +120,7 @@ export const seerr = {
   // Seerr wants spaces as %20: URLSearchParams turns them into '+', which Seerr passes to TMDB literally (no results)
   search: (query: string, page = 1) => call<Paged<SeerrResult>>(`/search?query=${encodeURIComponent(query)}&page=${page}`),
   movie: (id: number | string) => call<SeerrDetails>(`/movie/${id}`),
+  collection: (id: number | string) => call<SeerrCollection>(`/collection/${id}`),
   tvShow: (id: number | string) => call<SeerrDetails>(`/tv/${id}`),
   requests: (userId?: number, take = 40) =>
     call<{ results: SeerrRequest[] }>('/request', { query: { take, skip: 0, sort: 'added', filter: 'all', requestedBy: userId } }),

@@ -25,6 +25,7 @@ const Watchlist = lazy(() => import('./pages/Watchlist'));
 const Requests = lazy(() => import('./pages/Requests'));
 const Discover = lazy(() => import('./pages/Discover'));
 const DiscoverDetail = lazy(() => import('./pages/DiscoverDetail'));
+const DiscoverCollection = lazy(() => import('./pages/DiscoverCollection'));
 const Search = lazy(() => import('./pages/Search'));
 const Player = lazy(() => import('./pages/Player'));
 
@@ -60,6 +61,7 @@ export function App() {
             <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/requests" element={<Requests />} />
             <Route path="/discover/:type" element={<Discover />} />
+            <Route path="/discover/collection/:id" element={<DiscoverCollection />} />
             <Route path="/discover/:type/:id" element={<DiscoverDetail />} />
             <Route path="/explore/:key" element={<Explore />} />
             <Route path="/search" element={<Search />} />

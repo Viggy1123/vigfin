@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { seerr, statusLabel, tmdbImg, titleOf, yearOf, MediaStatus } from '../api/seerr';
 import { IPlay, IStar } from '../components/Icons';
@@ -93,6 +93,11 @@ export default function DiscoverDetail() {
             )}
           </div>
           {req.isError && <p className="error">Request failed. You may not have permission, or it already exists.</p>}
+          {d.collection && (
+            <Link className="collink" to={`/discover/collection/${d.collection.id}`}>
+              Part of the <b>{d.collection.name}</b> ›
+            </Link>
+          )}
           {d.tagline && <p className="tagline">{d.tagline}</p>}
           {tv && seasonList.length > 0 && (
             <div className="sp__summary">

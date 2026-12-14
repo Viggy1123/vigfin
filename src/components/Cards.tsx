@@ -131,6 +131,19 @@ export const SeerrCard = memo(function SeerrCard({ r, landscape = false }: { r: 
   );
 });
 
+/** A TMDB collection (franchise), e.g. "Home Alone Collection", opening its request page. */
+export const SeerrCollectionCard = memo(function SeerrCollectionCard({ c }: { c: { id: number; name: string; posterPath?: string | null } }) {
+  return (
+    <Link to={`/discover/collection/${c.id}`} className="card card--poster">
+      <div className="card__art">
+        <Img src={tmdbImg(c.posterPath, 'w342')} alt="" />
+        <span className="pill pill--collection">COLLECTION</span>
+      </div>
+      <div className="card__title">{c.name}</div>
+    </Link>
+  );
+});
+
 /** Ranked row item: big number beside a poster (Top 10 rows). */
 export const RankCard = memo(function RankCard({ it, rank }: { it: Item; rank: number }) {
   return (
