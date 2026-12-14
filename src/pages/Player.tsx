@@ -10,6 +10,7 @@ import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
+import { VolumeBar } from '../components/VolumeBar';
 import { appConfig } from '../lib/config';
 import { useTheme } from '../lib/theme';
 
@@ -589,22 +590,13 @@ export default function Player() {
     />
   );
   const volBar = (
-    <div className="volume__bar">
-      <div className="volume__fill" style={{ transform: `scaleX(${volLevel})` }} />
-      <span className="volume__thumb" style={{ left: `${volLevel * 100}%` }} />
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={volLevel}
-        aria-label="Volume"
-        onChange={(e) => {
-          setVolume(Number(e.target.value));
-          setMuted(false);
-        }}
-      />
-    </div>
+    <VolumeBar
+      level={volLevel}
+      onChange={(v) => {
+        setVolume(v);
+        setMuted(false);
+      }}
+    />
   );
   const muteBtn = (
     <button className="pbtn" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
@@ -1080,22 +1072,7 @@ export default function Player() {
             <button className="pbtn" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'}>
               <IVol level={volLevel} />
             </button>
-            <div className="volume__bar">
-              <div className="volume__fill" style={{ transform: `scaleX(${volLevel})` }} />
-              <span className="volume__thumb" style={{ left: `${volLevel * 100}%` }} />
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={volLevel}
-                aria-label="Volume"
-                onChange={(e) => {
-                  setVolume(Number(e.target.value));
-                  setMuted(false);
-                }}
-              />
-            </div>
+            {volBar}
           </div>
           <button className="pbtn" onClick={toggleWatch} aria-label="Watchlist" title="Watchlist">
             <IBookmark on={!!it?.UserData?.Likes} />

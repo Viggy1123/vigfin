@@ -1470,3 +1470,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .dsp__nextep { height: 46px; border-radius: 6px; box-shadow: 0 4px 16px #0006; }
 .player--disney .player__top .pbtn svg { width: 30px; height: 30px; }
 .pm__link { border: 0; background: none; color: var(--accent2); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+/* volume: pointer-driven, level shown above the knob */
+.volume__bar { cursor: pointer; touch-action: none; outline: none; }
+.volume__bar:focus-visible .volume__thumb { box-shadow: 0 0 0 3px #ffffff66; }
+.volume__thumb { transition: transform 0.12s; }
+.volume__bar:hover .volume__thumb, .volume__bar--drag .volume__thumb { transform: scale(1.2); }
+.volume__num { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%) scale(0.833); min-width: 30px; padding: 2px 6px; border-radius: 6px; background: #000000d0; color: #fff; font-size: 12.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.nfvol__pop .volume__num { bottom: auto; top: calc(100% + 6px); transform: translateX(-50%) rotate(90deg) translateX(50%); }
