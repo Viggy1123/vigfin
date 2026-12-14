@@ -16,6 +16,7 @@ export function MediaBar() {
   const q = useQuery({ queryKey: ['featured'], queryFn: () => api.featured(10), staleTime: 15 * 60_000 });
   const items = (q.data?.Items ?? []).filter((it) => it.BackdropImageTags?.length);
   const [idx, setIdx] = useState(0);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const [prev, setPrev] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -158,7 +159,26 @@ export function MediaBar() {
   };
 
   return (
-    <div className="mediabar" ref={root} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div
+      className="mediabar"
+      ref={root}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      // swipe left/right on touch screens to change slides
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        swipe.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const s = swipe.current;
+        swipe.current = null;
+        if (!s || items.length < 2) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - s.x;
+        const dy = t.clientY - s.y;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) go(idx + (dx < 0 ? 1 : -1));
+      }}
+    >
       {prev !== null && items[prev] && slide(items[prev], 'out')}
       {slide(items[idx], 'in')}
       {items.length > 1 && (

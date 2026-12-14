@@ -1592,3 +1592,4 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
   .player__top { padding-left: 10px; padding-right: 10px; }
   .player__title { font-size: 15px; }
 }
+.mediabar { touch-action: pan-y; }
