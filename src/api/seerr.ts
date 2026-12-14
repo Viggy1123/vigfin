@@ -103,6 +103,10 @@ export const seerr = {
   upcomingMovies: (page = 1) => call<Paged<SeerrResult>>('/discover/movies/upcoming', { query: { page } }),
   tv: (page = 1) => call<Paged<SeerrResult>>('/discover/tv', { query: { page } }),
   upcomingTv: (page = 1) => call<Paged<SeerrResult>>('/discover/tv/upcoming', { query: { page } }),
+  genre: (type: 'movies' | 'tv', id: number, page = 1) => call<Paged<SeerrResult>>(`/discover/${type}/genre/${id}`, { query: { page } }),
+  /** Discover with TMDB filters (genre, streaming service, sort), e.g. { genre: 28 } or { watchProviders: 8, watchRegion: 'US' } */
+  discoverFiltered: (type: 'movies' | 'tv', filters: Record<string, string | number>, page = 1) =>
+    call<Paged<SeerrResult>>(`/discover/${type}`, { query: { ...filters, page } }),
   search: (query: string, page = 1) => call<Paged<SeerrResult>>('/search', { query: { query, page } }),
   movie: (id: number | string) => call<SeerrDetails>(`/movie/${id}`),
   tvShow: (id: number | string) => call<SeerrDetails>(`/tv/${id}`),

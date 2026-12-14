@@ -303,6 +303,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 14px; }
 .tab { flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; font-weight: 600; }
 .tab--on { background: var(--text); color: #000; }
+.discover__tabs .tab { display: inline-flex; align-items: center; }
 .episodes { display: grid; gap: 10px; }
 .episode { display: grid; grid-template-columns: clamp(140px, 22vw, 280px) 1fr; gap: 18px; padding: 10px; border-radius: var(--radius); content-visibility: auto; contain-intrinsic-size: auto 170px; }
 .episode:hover, .episode:focus-visible { background: var(--bg2); }
@@ -1567,7 +1568,7 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 @keyframes tapIn { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 /* Phone sizing for rows and details */
 @media (max-width: 760px) {
-  :root, [data-theme] { --poster-w: 30vw; --land-w: 66vw; --gap: 10px; --pad: 14px; }
+  :root, [data-theme] { --poster-w: 28vw; --land-w: 66vw; --gap: 10px; --pad: 14px; }
   .row { margin-bottom: 22px; }
   .row__head h2 { font-size: 17px; }
   .card__title { font-size: 12.5px; margin-top: 6px; }

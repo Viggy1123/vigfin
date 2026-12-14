@@ -1,23 +1,12 @@
 import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { seerr, type Paged, type SeerrResult } from '../api/seerr';
+import { type SeerrResult } from '../api/seerr';
+import { FEEDS } from '../lib/seerrFeeds';
 import { SeerrCard } from '../components/Cards';
 import { ErrorState, Spinner } from '../components/Status';
 import { VirtualGrid } from '../components/VirtualGrid';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
-
-type Feed = { title: string; fn: (page: number) => Promise<Paged<SeerrResult>>; only?: 'movie' | 'tv' };
-/** Every Seerr discover row that can be expanded into an endless grid. */
-export const FEEDS: Record<string, Feed> = {
-  'trending-movie': { title: 'Trending movies this week', fn: seerr.trending, only: 'movie' },
-  'trending-tv': { title: 'Trending shows this week', fn: seerr.trending, only: 'tv' },
-  trending: { title: 'Trending', fn: seerr.trending },
-  movies: { title: 'Popular movies', fn: seerr.movies },
-  tv: { title: 'Popular shows', fn: seerr.tv },
-  'upcoming-movies': { title: 'Upcoming movies', fn: seerr.upcomingMovies },
-  'upcoming-tv': { title: 'Upcoming shows', fn: seerr.upcomingTv },
-};
 
 export default function Explore() {
   const { key = '' } = useParams();

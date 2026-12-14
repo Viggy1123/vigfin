@@ -1,20 +1,36 @@
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { seerr, type Paged, type SeerrResult } from '../api/seerr';
+import { type SeerrResult } from '../api/seerr';
+import { FEEDS, MOVIE_ROWS, TV_ROWS } from '../lib/seerrFeeds';
 import { SeerrCard } from '../components/Cards';
 import { Row } from '../components/Row';
 import { ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
 
-function SRow({ title, k, fn, filter }: { title: string; k: string; fn: () => Promise<Paged<SeerrResult>>; filter?: 'movie' | 'tv' }) {
-  const q = useQuery({ queryKey: ['seerr', 'discover', k], queryFn: fn, staleTime: 30 * 60_000 });
-  const list = (q.data?.results ?? []).filter((r) => r.mediaType !== 'person' && (!filter || r.mediaType === filter));
+/** One discover row. Rows further down only fetch once they get near the screen. */
+function SRow({ k, eager }: { k: string; eager: boolean }) {
+  const feed = FEEDS[k];
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(eager);
+  useEffect(() => {
+    if (near || !ref.current) return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '600px 0px' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [near]);
+  const q = useQuery({ queryKey: ['seerr', 'discover', k], queryFn: () => feed.fn(1), staleTime: 30 * 60_000, enabled: near });
+  const list = (q.data?.results ?? []).filter((r: SeerrResult) => r.mediaType !== 'person' && (!feed.only || r.mediaType === feed.only));
+  // a service or genre with nothing in it is left out rather than shown empty
+  if (q.isSuccess && !list.length) return null;
   return (
-    <Row title={title} loading={q.isLoading} href={`/explore/${k}`}>
-      {list.map((r) => (
-        <SeerrCard key={r.id} r={r} />
-      ))}
-    </Row>
+    <div ref={ref}>
+      <Row title={feed.title} loading={!q.isSuccess && !q.isError} href={`/explore/${k}`}>
+        {list.map((r) => (
+          <SeerrCard key={r.mediaType + r.id} r={r} />
+        ))}
+      </Row>
+    </div>
   );
 }
 
@@ -29,20 +45,14 @@ export default function Discover() {
       <div className="page__head">
         <h1>{tv ? 'TV Shows' : 'Movies'}</h1>
       </div>
+      <div className="tabs discover__tabs">
+        <Link to="/discover/movie" replace className={`tab${tv ? '' : ' tab--on'}`}>Movies</Link>
+        <Link to="/discover/tv" replace className={`tab${tv ? ' tab--on' : ''}`}>TV Shows</Link>
+      </div>
       {!me.data ? (
         <SeerrConnect />
-      ) : tv ? (
-        <>
-          <SRow title="Trending shows this week" k="trending-tv" fn={() => seerr.trending()} filter="tv" />
-          <SRow title="Popular shows" k="tv" fn={() => seerr.tv()} />
-          <SRow title="Upcoming shows" k="upcoming-tv" fn={() => seerr.upcomingTv()} />
-        </>
       ) : (
-        <>
-          <SRow title="Trending movies this week" k="trending-movie" fn={() => seerr.trending()} filter="movie" />
-          <SRow title="Popular movies" k="movies" fn={() => seerr.movies()} />
-          <SRow title="Upcoming movies" k="upcoming-movies" fn={() => seerr.upcomingMovies()} />
-        </>
+        (tv ? TV_ROWS : MOVIE_ROWS).map((k, i) => <SRow key={k} k={k} eager={i < 3} />)
       )}
     </div>
   );
