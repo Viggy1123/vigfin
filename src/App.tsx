@@ -25,6 +25,7 @@ const Watchlist = lazy(() => import('./pages/Watchlist'));
 const Requests = lazy(() => import('./pages/Requests'));
 const Discover = lazy(() => import('./pages/Discover'));
 const DiscoverDetail = lazy(() => import('./pages/DiscoverDetail'));
+const Genre = lazy(() => import('./pages/Genres'));
 const Holiday = lazy(() => import('./pages/Holiday'));
 const Holidays = lazy(() => import('./pages/Holiday').then((m) => ({ default: m.Holidays })));
 const DiscoverCollection = lazy(() => import('./pages/DiscoverCollection'));
@@ -63,6 +64,7 @@ export function App() {
             <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/requests" element={<Requests />} />
             <Route path="/discover/:type" element={<Discover />} />
+            <Route path="/genre/:name" element={<Genre />} />
             <Route path="/holiday/:key" element={<Holiday />} />
             <Route path="/holidays" element={<Holidays />} />
             <Route path="/discover/collection/:id" element={<DiscoverCollection />} />
