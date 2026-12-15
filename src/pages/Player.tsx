@@ -830,11 +830,11 @@ export default function Player() {
             </div>
           )}
           {menu === 'ap-rec' && (
-            <div className="aptray">{similar.data ? <Tray items={similar.data.Items.slice(0, 12)} play={false} /> : <Spinner />}</div>
+            <div className="aptray">{similar.data ? Tray({ items: similar.data.Items.slice(0, 12), play: false }) : <Spinner />}</div>
           )}
           {menu === 'ap-next' && (
             <div className="aptray">
-              <Tray items={eps.slice(epIdx + 1)} play />
+              {Tray({ items: eps.slice(epIdx + 1), play: true })}
             </div>
           )}
         </div>
@@ -930,15 +930,15 @@ export default function Player() {
     <div className={`ppanel ppanel--${menu}`} onMouseMove={(e) => e.stopPropagation()}>
       {(menu === 'nf-lang' || menu === 'ds-lang') && (
         <div className="lang">
-          {audios.length > 0 && <LangCol title="Audio" kind="audio" />}
-          <LangCol title="Subtitles" kind="subs" />
+          {audios.length > 0 && LangCol({ title: 'Audio', kind: 'audio' })}
+          {LangCol({ title: 'Subtitles', kind: 'subs' })}
         </div>
       )}
       {menu === 'pv-lang' && (
         <div className="lang">
-          <LangCol title="Subtitles" kind="subs" />
-          {audios.length > 0 && <LangCol title="Audio Options" kind="audio" />}
-          <SubStyleCol />
+          {LangCol({ title: 'Subtitles', kind: 'subs' })}
+          {audios.length > 0 && LangCol({ title: 'Audio Options', kind: 'audio' })}
+          {SubStyleCol()}
         </div>
       )}
       {menu === 'nf-speed' && (
@@ -960,7 +960,7 @@ export default function Player() {
             {x === 1 ? 'Normal' : `${x}x`}
           </button>
         ))}
-      {menu === 'episodes' && <EpisodeList />}
+      {menu === 'episodes' && EpisodeList()}
     </div>
   );
 
@@ -1000,11 +1000,7 @@ export default function Player() {
     else toggleUi();
   };
 
-  const Opt = ({ on, onClick, children }: { on?: boolean; onClick: () => void; children: React.ReactNode }) => (
-    <button className={`pm__opt ${on ? 'on' : ''}`} onClick={onClick}>
-      {children}
-    </button>
-  );
+
 
   return (
     <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={(e) => e.target !== video.current && poke()}>
@@ -1253,30 +1249,30 @@ export default function Player() {
           )}
           {menu === 'aspect' &&
             (Object.keys(ASPECTS) as (keyof typeof ASPECTS)[]).map((a) => (
-              <Opt key={a} on={aspect === a} onClick={() => (setAspect(a), setMenu(null))}>
+              <button className={`pm__opt ${(aspect === a) ? 'on' : ''}`} key={a} onClick={() => (setAspect(a), setMenu(null))}>
                 {ASPECTS[a]}
-              </Opt>
+              </button>
             ))}
           {menu === 'speed' &&
             SPEEDS.map((s) => (
-              <Opt key={s} on={speed === s} onClick={() => (setSpeed(s), setMenu(null))}>
+              <button className={`pm__opt ${(speed === s) ? 'on' : ''}`} key={s} onClick={() => (setSpeed(s), setMenu(null))}>
                 {s}x
-              </Opt>
+              </button>
             ))}
           {menu === 'quality' &&
             [{ label: `Auto (now ${autoNow})`, bps: undefined as number | undefined }, ...LADDER].map((q) => (
-              <Opt key={q.label} on={quality === q.bps} onClick={() => chooseQuality(q.bps)}>
+              <button className={`pm__opt ${(quality === q.bps) ? 'on' : ''}`} key={q.label} onClick={() => chooseQuality(q.bps)}>
                 {q.label}
-              </Opt>
+              </button>
             ))}
           {menu === 'repeat' && (
             <>
-              <Opt on={!repeat} onClick={() => (setRepeat(false), setMenu(null))}>
+              <button className={`pm__opt ${(!repeat) ? 'on' : ''}`} onClick={() => (setRepeat(false), setMenu(null))}>
                 None
-              </Opt>
-              <Opt on={repeat} onClick={() => (setRepeat(true), setMenu(null))}>
+              </button>
+              <button className={`pm__opt ${(repeat) ? 'on' : ''}`} onClick={() => (setRepeat(true), setMenu(null))}>
                 Repeat one
-              </Opt>
+              </button>
             </>
           )}
           {menu === 'info' && (
@@ -1297,13 +1293,13 @@ export default function Player() {
             <>
               <h3>Subtitles</h3>
               {!subs.length && <p className="pm__none">This file has no subtitles.</p>}
-              <Opt on={subIdx === -1} onClick={() => chooseSub(-1)}>
+              <button className={`pm__opt ${(subIdx === -1) ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
                 Off
-              </Opt>
+              </button>
               {subs.map((s) => (
-                <Opt key={s.Index} on={subIdx === s.Index} onClick={() => chooseSub(s.Index)}>
+                <button className={`pm__opt ${(subIdx === s.Index) ? 'on' : ''}`} key={s.Index} onClick={() => chooseSub(s.Index)}>
                   {trackLabel(s)}
-                </Opt>
+                </button>
               ))}
             </>
           )}
@@ -1311,9 +1307,9 @@ export default function Player() {
             <>
               <h3>Audio</h3>
               {audios.map((s) => (
-                <Opt key={s.Index} on={audioIdx === s.Index} onClick={() => chooseAudio(s.Index)}>
+                <button className={`pm__opt ${(audioIdx === s.Index) ? 'on' : ''}`} key={s.Index} onClick={() => chooseAudio(s.Index)}>
                   {trackLabel(s)}
-                </Opt>
+                </button>
               ))}
             </>
           )}
