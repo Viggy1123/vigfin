@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
+import { live } from '../api/livetv';
 import { useTheme, type ThemeId } from '../lib/theme';
 import { IBookmark, IDownload, IHeart, ISearch } from './Icons';
 import { ThemePicker } from './ThemePicker';
@@ -11,6 +12,12 @@ const LibIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
     <rect x="3" y="5" width="18" height="13" rx="2" />
     <path d="M8 21h8" strokeLinecap="round" />
+  </svg>
+);
+const LiveIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="m8 3 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const CollIcon = () => (
@@ -33,7 +40,8 @@ interface L {
   end?: boolean;
 }
 
-function links(theme: ThemeId, movies?: string, shows?: string): L[] {
+function links(theme: ThemeId, movies?: string, shows?: string, hasLive?: boolean): L[] {
+  const tv: L[] = hasLive ? [{ to: '/guide', label: 'Live TV' }] : [];
   const lib = (id: string | undefined, label: string): L[] => (id ? [{ to: `/library/${id}`, label }] : []);
   switch (theme) {
     case 'netflix':
@@ -41,6 +49,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
         { to: '/', label: 'Home', end: true },
         ...lib(shows, 'TV Shows'),
         ...lib(movies, 'Movies'),
+        ...tv,
         { to: '/discover/movie', label: 'New & Popular' },
         { to: '/watchlist', label: 'My List' },
         { to: '/requests', label: 'Requests' },
@@ -52,6 +61,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
         { to: '/', label: 'Home', end: true },
         ...lib(shows, 'TV Shows'),
         ...lib(movies, 'Movies'),
+        ...tv,
         { to: '/discover/movie', label: 'Discover' },
         { to: '/requests', label: 'Requests' },
         { to: '/watchlist', label: 'Up Next' },
@@ -62,6 +72,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
         { to: '/', label: 'Home', end: true },
         ...lib(movies, 'Movies'),
         ...lib(shows, 'TV Shows'),
+        ...tv,
         { to: '/discover/movie', label: 'Discover' },
         { to: '/requests', label: 'Requests' },
         { to: '/collections', label: 'Collections' },
@@ -74,6 +85,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
         { to: '/watchlist', label: 'Watchlist', icon: <DsPlus /> },
         ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <DsFilm /> })),
         ...lib(shows, 'Series').map((l) => ({ ...l, icon: <DsTv /> })),
+        ...tv.map((l) => ({ ...l, icon: <DsTv /> })),
         { to: '/discover/movie', label: 'Discover', icon: <DsStar /> },
         { to: '/requests', label: 'Requests', icon: <IDownload /> },
       ];
@@ -81,6 +93,7 @@ function links(theme: ThemeId, movies?: string, shows?: string): L[] {
       return [
         ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <LibIcon /> })),
         ...lib(shows, 'TV Shows').map((l) => ({ ...l, icon: <LibIcon /> })),
+        ...tv.map((l) => ({ ...l, icon: <LiveIcon /> })),
         { to: '/collections', label: 'Collections', icon: <CollIcon /> },
         { to: '/discover/movie', label: 'Discover Movies', icon: <DiscIcon /> },
         { to: '/discover/tv', label: 'Discover TV', icon: <DiscIcon /> },
@@ -99,6 +112,12 @@ const DsStar = () => (<svg {...ds}><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.
 const DsFilm = () => (<svg {...ds}><path d="M4 4h16v16H4zm2 2v2h2V6zm10 0v2h2V6zM6 10v4h2v-4zm10 0v4h2v-4zM6 16v2h2v-2zm10 0v2h2v-2zm-6-10v12h4V6z" /></svg>);
 const DsTv = () => (<svg {...ds}><path d="M3 6h18v12H3zm2 2v8h14V8zm3 11.5h8V21H8z" /></svg>);
 
+/** Live TV shows up in the menus only once Jellyfin has channels. */
+export function useHasLive() {
+  const q = useQuery({ queryKey: ['live', 'channels'], queryFn: live.channels, staleTime: 10 * 60_000, retry: false });
+  return !!q.data?.length;
+}
+
 export const Nav = memo(function Nav() {
   const nav = useNavigate();
   const theme = useTheme();
@@ -106,6 +125,7 @@ export const Nav = memo(function Nav() {
   const views = useQuery({ queryKey: ['views'], queryFn: api.views, staleTime: 10 * 60_000 });
   const movies = views.data?.Items.find((v) => v.CollectionType === 'movies')?.Id;
   const shows = views.data?.Items.find((v) => v.CollectionType === 'tvshows')?.Id;
+  const hasLive = useHasLive();
 
   // Toggle a class only when crossing the threshold (no React re-render per scroll event).
   useEffect(() => {
@@ -135,7 +155,7 @@ export const Nav = memo(function Nav() {
         {theme === 'disney' && <i className="nav__plus">+</i>}
       </Link>
       <nav className="nav__links">
-        {links(theme, movies, shows).map((l) => (
+        {links(theme, movies, shows, hasLive).map((l) => (
           <NavLink key={l.to + l.label} to={l.to} end={l.end}>
             {l.icon} <span>{l.label}</span>
           </NavLink>
