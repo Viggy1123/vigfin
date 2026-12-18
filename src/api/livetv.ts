@@ -1,4 +1,4 @@
-import { jf, session, JF, type MediaSource } from './jellyfin';
+import { authHeader, jf, session, JF, type MediaSource } from './jellyfin';
 import { deviceProfile } from './playback';
 
 // Live TV (Jellyfin tuners, e.g. ErsatzTV channels): channel list, guide programs, and a live stream.
@@ -128,10 +128,17 @@ export async function openChannel(channelId: string): Promise<LivePlan> {
   return { url: `${JF}${src.TranscodingUrl}`, playSessionId: info.PlaySessionId, liveStreamId: src.LiveStreamId, source: src };
 }
 
-export function closeChannel(p: LivePlan) {
+export function closeChannel(p: LivePlan, channelId?: string) {
   const s = session();
-  const auth = { Authorization: `MediaBrowser Token="${s.token}"` };
+  // full client header (Client/Device/DeviceId/Token): a bare Token header can be refused, which left channels encoding
+  const headers = { Authorization: authHeader(s.token), 'Content-Type': 'application/json' };
   const did = localStorage.getItem('vigfin.device') ?? '';
-  fetch(`${JF}/Videos/ActiveEncodings?deviceId=${encodeURIComponent(did)}&playSessionId=${p.playSessionId}`, { method: 'DELETE', keepalive: true, headers: auth }).catch(() => {});
-  if (p.liveStreamId) fetch(`${JF}/LiveStreams/Close?liveStreamId=${encodeURIComponent(p.liveStreamId)}`, { method: 'POST', keepalive: true, headers: auth }).catch(() => {});
+  const send = (path: string, method: string, body?: unknown) =>
+    fetch(`${JF}${path}`, { method, keepalive: true, headers, body: body ? JSON.stringify(body) : undefined }).catch(() => {});
+  send(`/Videos/ActiveEncodings?deviceId=${encodeURIComponent(did)}&playSessionId=${encodeURIComponent(p.playSessionId)}`, 'DELETE');
+  if (p.liveStreamId) {
+    send(`/LiveStreams/Close?liveStreamId=${encodeURIComponent(p.liveStreamId)}`, 'POST');
+    // Jellyfin also closes the tuner stream when it hears playback stopped. Channels are not library items, so this marks nothing watched.
+    if (channelId) send('/Sessions/Playing/Stopped', 'POST', { ItemId: channelId, PlaySessionId: p.playSessionId, LiveStreamId: p.liveStreamId, MediaSourceId: p.source.Id });
+  }
 }
