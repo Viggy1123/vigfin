@@ -1,0 +1,118 @@
+import { jf, session, JF, type MediaSource } from './jellyfin';
+import { deviceProfile } from './playback';
+
+// Live TV (Jellyfin tuners, e.g. ErsatzTV channels): channel list, guide programs, and a live stream.
+
+export interface Channel {
+  Id: string;
+  Name: string;
+  Number?: string;
+  ChannelNumber?: string;
+  ImageTags?: Record<string, string>;
+  UserData?: { IsFavorite?: boolean };
+  CurrentProgram?: Program;
+}
+
+export interface Program {
+  Id: string;
+  ChannelId: string;
+  Name: string;
+  EpisodeTitle?: string;
+  Overview?: string;
+  StartDate: string;
+  EndDate: string;
+  IsMovie?: boolean;
+  IsSeries?: boolean;
+  IsNews?: boolean;
+  IsSports?: boolean;
+  IsKids?: boolean;
+  ProductionYear?: number;
+  OfficialRating?: string;
+  IndexNumber?: number;
+  ParentIndexNumber?: number;
+  Genres?: string[];
+  ImageTags?: Record<string, string>;
+  ChannelPrimaryImageTag?: string;
+}
+
+const uid = () => session().userId;
+
+export const live = {
+  channels: () =>
+    jf<{ Items: Channel[] }>('/LiveTv/Channels', {
+      query: { userId: uid(), enableImages: true, enableImageTypes: 'Primary', addCurrentProgram: true, enableUserData: true, fields: 'ChannelInfo' },
+    }).then((r) => r.Items.sort((a, b) => num(a) - num(b) || a.Name.localeCompare(b.Name))),
+  programs: (channelIds: string[], from: Date, to: Date) =>
+    jf<{ Items: Program[] }>('/LiveTv/Programs', {
+      method: 'POST',
+      body: {
+        UserId: uid(),
+        ChannelIds: channelIds,
+        MinEndDate: from.toISOString(),
+        MaxStartDate: to.toISOString(),
+        SortBy: ['StartDate'],
+        EnableImages: true,
+        EnableImageTypes: ['Primary'],
+        ImageTypeLimit: 1,
+        Fields: ['Overview', 'Genres'],
+        EnableTotalRecordCount: false,
+      },
+    }).then((r) => r.Items),
+  favorite: (channelId: string, on: boolean) =>
+    jf(`/UserFavoriteItems/${channelId}`, { method: on ? 'POST' : 'DELETE', query: { userId: uid() } }),
+};
+
+export const num = (c: Channel) => parseFloat(c.ChannelNumber ?? c.Number ?? '') || 9999;
+export const chNum = (c: Channel) => c.ChannelNumber ?? c.Number ?? '';
+
+export function channelLogo(c: Channel, h = 80) {
+  return c.ImageTags?.Primary ? `${JF}/Items/${c.Id}/Images/Primary?tag=${c.ImageTags.Primary}&fillHeight=${h}&quality=90` : undefined;
+}
+export function programImage(p: Program, w = 400) {
+  return p.ImageTags?.Primary ? `${JF}/Items/${p.Id}/Images/Primary?tag=${p.ImageTags.Primary}&fillWidth=${w}&quality=85` : undefined;
+}
+export function programSub(p: Program) {
+  if (p.IsMovie) return [p.ProductionYear, p.OfficialRating].filter(Boolean).join(' · ');
+  const se = p.ParentIndexNumber && p.IndexNumber ? `S${p.ParentIndexNumber} E${p.IndexNumber}` : '';
+  return [se, p.EpisodeTitle].filter(Boolean).join(' · ');
+}
+
+export interface LivePlan {
+  url: string;
+  playSessionId: string;
+  liveStreamId?: string;
+  source: MediaSource & { LiveStreamId?: string };
+}
+
+/**
+ * Open a channel. Live streams always go through Jellyfin's HLS remux (video and audio are copied, so it
+ * costs almost no CPU) because a raw tuner stream can't be played by browsers directly.
+ */
+export async function openChannel(channelId: string): Promise<LivePlan> {
+  const info = await jf<{ MediaSources: LivePlan['source'][]; PlaySessionId: string }>(`/Items/${channelId}/PlaybackInfo`, {
+    method: 'POST',
+    query: { userId: uid() },
+    body: {
+      UserId: uid(),
+      DeviceProfile: deviceProfile(),
+      MaxStreamingBitrate: 120_000_000,
+      EnableDirectPlay: false,
+      EnableDirectStream: false,
+      EnableTranscoding: true,
+      AllowVideoStreamCopy: true,
+      AllowAudioStreamCopy: true,
+      AutoOpenLiveStream: true,
+    },
+  });
+  const src = info.MediaSources[0];
+  if (!src?.TranscodingUrl) throw new Error('This channel is not available right now');
+  return { url: `${JF}${src.TranscodingUrl}`, playSessionId: info.PlaySessionId, liveStreamId: src.LiveStreamId, source: src };
+}
+
+export function closeChannel(p: LivePlan) {
+  const s = session();
+  const auth = { Authorization: `MediaBrowser Token="${s.token}"` };
+  const did = localStorage.getItem('vigfin.device') ?? '';
+  fetch(`${JF}/Videos/ActiveEncodings?deviceId=${encodeURIComponent(did)}&playSessionId=${p.playSessionId}`, { method: 'DELETE', keepalive: true, headers: auth }).catch(() => {});
+  if (p.liveStreamId) fetch(`${JF}/LiveStreams/Close?liveStreamId=${encodeURIComponent(p.liveStreamId)}`, { method: 'POST', keepalive: true, headers: auth }).catch(() => {});
+}

@@ -163,6 +163,7 @@ interface Report {
   AudioStreamIndex?: number;
   SubtitleStreamIndex?: number;
   CanSeek?: boolean;
+  LiveStreamId?: string;
 }
 export const reportStart = (r: Report) => jf('/Sessions/Playing', { method: 'POST', body: { ...r, CanSeek: true } }).catch(() => {});
 export const reportProgress = (r: Report) => jf('/Sessions/Playing/Progress', { method: 'POST', body: r }).catch(() => {});

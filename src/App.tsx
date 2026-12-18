@@ -31,6 +31,8 @@ const Holidays = lazy(() => import('./pages/Holiday').then((m) => ({ default: m.
 const DiscoverCollection = lazy(() => import('./pages/DiscoverCollection'));
 const Search = lazy(() => import('./pages/Search'));
 const Player = lazy(() => import('./pages/Player'));
+const Guide = lazy(() => import('./pages/Guide'));
+const LiveTv = lazy(() => import('./pages/LiveTv'));
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -47,7 +49,7 @@ export function App() {
   useRemoteControl(!!session);
   useSwipeBack();
   if (!session) return <Login />;
-  const inPlayer = loc.pathname.startsWith('/play/');
+  const inPlayer = loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/live/');
   return (
     <>
       <ScrollTop />
@@ -72,6 +74,8 @@ export function App() {
             <Route path="/explore/:key" element={<Explore />} />
             <Route path="/search" element={<Search />} />
             <Route path="/play/:id" element={<Player />} />
+            <Route path="/guide" element={<Guide />} />
+            <Route path="/live/:id" element={<LiveTv />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
