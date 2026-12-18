@@ -129,8 +129,9 @@ export default function LiveTv() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       poke();
-      if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'ChannelUp') (e.preventDefault(), zap(1));
-      else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'ChannelDown') (e.preventDefault(), zap(-1));
+      // arrows follow the guide list (down = next channel); remote Channel +/- keep TV numbering
+      if (e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'ChannelUp') (e.preventDefault(), zap(1));
+      else if (e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'ChannelDown') (e.preventDefault(), zap(-1));
       else if (e.key === ' ' || e.key === 'k') (e.preventDefault(), toggle());
       else if (e.key === 'f') full();
       else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'g') nav('/guide');
@@ -211,10 +212,10 @@ export default function LiveTv() {
             )}
           </div>
           <div className="lplayer__btns">
-            <button className="iconbtn iconbtn--lg" onClick={() => zap(-1)} aria-label="Previous channel">
+            <button className="iconbtn iconbtn--lg" onClick={() => zap(1)} aria-label="Next channel">
               <IChevDown />
             </button>
-            <button className="iconbtn iconbtn--lg" onClick={() => zap(1)} aria-label="Next channel">
+            <button className="iconbtn iconbtn--lg" onClick={() => zap(-1)} aria-label="Previous channel">
               <IChevUp />
             </button>
             <button className="iconbtn iconbtn--lg" onClick={toggle} aria-label={paused ? 'Play' : 'Pause'}>
