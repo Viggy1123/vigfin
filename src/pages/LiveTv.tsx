@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type LivePlan, type Program } from '../api/livetv';
-import { IBack, IChevL, IChevR, IFull, IPause, IPlay } from '../components/Icons';
+import { IBack, IChevDown, IChevUp, IFull, IPause, IPlay } from '../components/Icons';
 import { Spinner } from '../components/Status';
 
 // Full-screen live channel player: channel up/down (buttons, arrow keys, swipe), now/next info, back to the guide.
@@ -19,6 +19,7 @@ export default function LiveTv() {
   const plan = useRef<LivePlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [slow, setSlow] = useState(0); // seconds spent starting the channel, shown after a few seconds
   const [paused, setPaused] = useState(false);
   const [ui, setUi] = useState(true);
   const [flash, setFlash] = useState('');
@@ -47,6 +48,13 @@ export default function LiveTv() {
     window.clearTimeout(hideT.current);
     hideT.current = window.setTimeout(() => !video.current?.paused && setUi(false), 3500);
   }, []);
+
+  useEffect(() => {
+    if (!loading) return setSlow(0);
+    const t0 = Date.now();
+    const t = window.setInterval(() => setSlow(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, [loading, id]);
 
   // open the channel's stream (and close it when leaving or switching channels)
   useEffect(() => {
@@ -161,6 +169,9 @@ export default function LiveTv() {
         onDoubleClick={full}
       />
       {loading && !error && <Spinner full />}
+      {loading && !error && slow >= 6 && (
+        <p className="lplayer__starting">{slow < 40 ? `Tuning in… ${slow}s` : 'Still starting. The server may be busy, try another channel or come back.'}</p>
+      )}
       {error && (
         <div className="lplayer__msg">
           <p>{error}</p>
@@ -200,11 +211,11 @@ export default function LiveTv() {
             )}
           </div>
           <div className="lplayer__btns">
-            <button className="iconbtn iconbtn--lg lplayer__chbtn" onClick={() => zap(-1)} aria-label="Previous channel">
-              <span style={{ transform: 'rotate(-90deg)', display: 'flex' }}><IChevL /></span>
+            <button className="iconbtn iconbtn--lg" onClick={() => zap(-1)} aria-label="Previous channel">
+              <IChevDown />
             </button>
-            <button className="iconbtn iconbtn--lg lplayer__chbtn" onClick={() => zap(1)} aria-label="Next channel">
-              <span style={{ transform: 'rotate(-90deg)', display: 'flex' }}><IChevR /></span>
+            <button className="iconbtn iconbtn--lg" onClick={() => zap(1)} aria-label="Next channel">
+              <IChevUp />
             </button>
             <button className="iconbtn iconbtn--lg" onClick={toggle} aria-label={paused ? 'Play' : 'Pause'}>
               {paused ? <IPlay /> : <IPause />}

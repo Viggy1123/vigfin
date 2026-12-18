@@ -8,6 +8,8 @@ export const IBookmark = ({ on }: { on?: boolean }) => (<svg {...p} fill={on ? '
 export const ISearch = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>);
 export const IChevL = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>);
 export const IChevR = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>);
+export const IChevUp = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 15.5 7-7 7 7" /></svg>);
+export const IChevDown = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8.5 7 7 7-7" /></svg>);
 export const IBack = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m6-7-7 7 7 7" /></svg>);
 export const IStar = () => (<svg {...p} width={13} height={13} fill="#facc15"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" /></svg>);
 /** Fullscreen corners. When `on` (already fullscreen) each corner flips 180° to point inward: the exit icon. */
