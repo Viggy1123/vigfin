@@ -93,13 +93,27 @@ export interface LivePlan {
  * Open a channel. Live streams always go through Jellyfin's HLS remux (video and audio are copied, so it
  * costs almost no CPU) because a raw tuner stream can't be played by browsers directly.
  */
+// Jellyfin only considers MPEG-TS transcoding profiles for live TV (UseMostCompatibleTranscodingProfile),
+// so without one it falls back to a raw .ts stream the browser can't play. Offer an HLS + TS profile first.
+function liveProfile() {
+  const prof = deviceProfile();
+  return {
+    ...prof,
+    DirectPlayProfiles: [],
+    TranscodingProfiles: [
+      { Container: 'ts', Type: 'Video', Protocol: 'hls', Context: 'Streaming', VideoCodec: 'h264', AudioCodec: 'aac', MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: true },
+      ...prof.TranscodingProfiles,
+    ],
+  };
+}
+
 export async function openChannel(channelId: string): Promise<LivePlan> {
   const info = await jf<{ MediaSources: LivePlan['source'][]; PlaySessionId: string }>(`/Items/${channelId}/PlaybackInfo`, {
     method: 'POST',
     query: { userId: uid() },
     body: {
       UserId: uid(),
-      DeviceProfile: deviceProfile(),
+      DeviceProfile: liveProfile(),
       MaxStreamingBitrate: 120_000_000,
       EnableDirectPlay: false,
       EnableDirectStream: false,
