@@ -65,7 +65,12 @@ export const live = {
 export const num = (c: Channel) => parseFloat(c.ChannelNumber ?? c.Number ?? '') || 9999;
 export const chNum = (c: Channel) => c.ChannelNumber ?? c.Number ?? '';
 
+// Vigfin ships its own matching logo set; use it by channel name so the guide stays
+// consistent even when Jellyfin still has an older cached channel image.
+const OWN_LOGOS = new Set(['sitcoms', 'cartoons', 'tv-drama', 'crime-tv', 'reality-tv', 'sci-fi-tv', 'comedy', 'action', 'horror', 'sci-fi', 'thriller', 'drama', 'family', 'romance', 'crime', 'adventure', 'documentaries', 'christmas']);
 export function channelLogo(c: Channel, h = 80) {
+  const slug = (c.Name ?? '').trim().toLowerCase().replace(/\s+/g, '-');
+  if (OWN_LOGOS.has(slug)) return `/channel-logos/${slug}.png`;
   return c.ImageTags?.Primary ? `${JF}/Items/${c.Id}/Images/Primary?tag=${c.ImageTags.Primary}&fillHeight=${h}&quality=90` : undefined;
 }
 export function programImage(p: Program, w = 400) {
