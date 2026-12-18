@@ -71,7 +71,7 @@ export default function LiveTv() {
         plan.current = p;
         if (!v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
-          const h = new HlsCtor({ liveSyncDurationCount: 3, maxBufferLength: 30, backBufferLength: 30, enableWorker: true });
+          const h = new HlsCtor({ liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 6, maxBufferLength: 30, backBufferLength: 30, enableWorker: true, startFragPrefetch: true });
           let retries = 0;
           h.on(HlsCtor.Events.ERROR, (_e, data) => {
             if (!data.fatal) return;

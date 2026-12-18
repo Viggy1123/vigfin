@@ -101,7 +101,7 @@ function liveProfile() {
     ...prof,
     DirectPlayProfiles: [],
     TranscodingProfiles: [
-      { Container: 'ts', Type: 'Video', Protocol: 'hls', Context: 'Streaming', VideoCodec: 'h264', AudioCodec: 'aac', MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: true },
+      { Container: 'ts', Type: 'Video', Protocol: 'hls', Context: 'Streaming', VideoCodec: 'h264', AudioCodec: 'aac', MaxAudioChannels: '2', MinSegments: 1, SegmentLength: 2, BreakOnNonKeyFrames: true },
       ...prof.TranscodingProfiles,
     ],
   };
