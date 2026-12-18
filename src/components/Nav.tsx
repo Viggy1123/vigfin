@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
 import { live } from '../api/livetv';
@@ -90,18 +90,57 @@ function links(theme: ThemeId, movies?: string, shows?: string, hasLive?: boolea
         { to: '/requests', label: 'Requests', icon: <IDownload /> },
       ];
     default:
+      // Favorites sits on the right as a heart; Collections and Watchlist live under More (see VIG_MORE)
       return [
         ...lib(movies, 'Movies').map((l) => ({ ...l, icon: <LibIcon /> })),
         ...lib(shows, 'TV Shows').map((l) => ({ ...l, icon: <LibIcon /> })),
         ...tv.map((l) => ({ ...l, icon: <LiveIcon /> })),
-        { to: '/collections', label: 'Collections', icon: <CollIcon /> },
         { to: '/discover/movie', label: 'Discover Movies', icon: <DiscIcon /> },
         { to: '/discover/tv', label: 'Discover TV', icon: <DiscIcon /> },
-        { to: '/favorites', label: 'Favorites', icon: <IHeart /> },
-        { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
         { to: '/requests', label: 'Requests', icon: <IDownload /> },
       ];
   }
+}
+
+const VIG_MORE: L[] = [
+  { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
+  { to: '/collections', label: 'Collections', icon: <CollIcon /> },
+];
+
+function MoreMenu({ items }: { items: L[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const active = items.some((i) => pathname.startsWith(i.to));
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  return (
+    <div className="nav__more" ref={ref}>
+      <button className={`nav__morebtn ${active ? 'active' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        <span>More</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="m6 9 6 6 6-6z" /></svg>
+      </button>
+      {open && (
+        <div className="menu nav__moremenu" role="menu">
+          {items.map((i) => (
+            <NavLink key={i.to} to={i.to} role="menuitem" className="menu__item nav__moreitem">
+              {i.icon} {i.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "Vig's Server", disney: "Vig's" };
@@ -148,7 +187,7 @@ export const Nav = memo(function Nav() {
   }, []);
 
   return (
-    <header className="nav" ref={header}>
+    <header className={`nav ${theme === 'vig' ? 'nav--more' : ''}`} ref={header}>
       <Link to="/" className="nav__brand">
         {theme === 'vig' && <img src="/icon.svg" alt="" width={26} height={26} />}
         <span>{BRAND[theme]}</span>
@@ -161,8 +200,14 @@ export const Nav = memo(function Nav() {
           </NavLink>
         ))}
       </nav>
+      {theme === 'vig' && <MoreMenu items={VIG_MORE} />}
       <div className="nav__right">
         <ThemePicker />
+        {theme === 'vig' && (
+          <NavLink to="/favorites" className="iconbtn nav__fav" aria-label="Favorites" title="Favorites">
+            <IHeart />
+          </NavLink>
+        )}
         {theme !== 'apple' && (
           <button className="iconbtn" onClick={() => nav('/search')} aria-label="Search">
             <ISearch />

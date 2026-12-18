@@ -1749,3 +1749,17 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
   .lplayer__bottom { flex-direction: column; align-items: stretch; gap: 14px; }
   .lplayer__btns { justify-content: space-between; }
 }
+
+/* ---------- Nav: More menu + Favorites heart (Vig's theme) ---------- */
+.nav--more .nav__links { flex: 0 1 auto; }
+.nav__more { position: relative; flex-shrink: 0; margin-right: auto; }
+.nav__morebtn { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 550; cursor: pointer; }
+.nav__morebtn:hover, .nav__morebtn[aria-expanded='true'] { color: var(--text); background: #ffffff0d; }
+.nav__morebtn.active { color: var(--text); background: #1e293b; box-shadow: inset 0 0 0 1px #3b82f655; }
+.nav__moremenu { left: 0; right: auto; top: 46px; z-index: 60; }
+.nav__moreitem { display: flex !important; align-items: center; gap: 10px; color: var(--text); font-size: 14px; font-weight: 550; }
+.nav__moreitem svg { width: 18px; height: 18px; color: var(--muted); }
+.nav__moreitem.active { background: var(--bg3); }
+.nav__fav { display: grid; place-items: center; color: var(--muted); }
+.nav__fav.active, .nav__fav:hover { color: #f43f5e; }
+@media (max-width: 760px) { .nav__morebtn { padding: 0 8px; } }
