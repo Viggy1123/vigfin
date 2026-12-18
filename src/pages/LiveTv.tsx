@@ -71,7 +71,18 @@ export default function LiveTv() {
         plan.current = p;
         if (!v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
-          const h = new HlsCtor({ liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 6, maxBufferLength: 30, backBufferLength: 30, enableWorker: true, startFragPrefetch: true });
+          const h = new HlsCtor({
+            // Sit ~8s (4 x 2s segments) behind live so there is always video in hand. ErsatzTV works ahead
+            // faster than real time when a channel starts, so this costs little extra tune-in time.
+            liveSyncDurationCount: 4,
+            // never jump forward to "catch up" after a hiccup; that would throw the cushion away
+            liveMaxLatencyDurationCount: Infinity,
+            maxLiveSyncPlaybackRate: 1,
+            maxBufferLength: 60,
+            backBufferLength: 30,
+            enableWorker: true,
+            startFragPrefetch: true,
+          });
           let retries = 0;
           h.on(HlsCtor.Events.ERROR, (_e, data) => {
             if (!data.fatal) return;
