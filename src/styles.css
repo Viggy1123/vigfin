@@ -1738,7 +1738,7 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 .lplayer__next { color: #aaa; font-size: 13px; margin: 2px 0 0; }
 .lplayer__btns { display: flex; align-items: center; gap: 8px; }
 .lplayer__btns .iconbtn { background: #ffffff18; }
-.lplayer__chbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.lplayer__starting { position: absolute; left: 0; right: 0; top: calc(50% + 46px); text-align: center; color: #c8c8d0; font-size: 14px; font-weight: 600; pointer-events: none; }
 .lplayer__chbtn small { font-size: 10px; color: #bbb; font-weight: 700; letter-spacing: 0.05em; }
 .lplayer__msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #ddd; pointer-events: none; }
 .lplayer__flash { position: absolute; top: 18%; right: var(--pad); font: 800 44px/1 'Inter Variable', sans-serif; color: #fff; text-shadow: 0 2px 12px #000; pointer-events: none; }
