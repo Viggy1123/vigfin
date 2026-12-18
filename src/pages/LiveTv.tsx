@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type LivePlan, type Program } from '../api/livetv';
-import { reportStart, reportStopped } from '../api/playback';
 import { IBack, IChevL, IChevR, IFull, IPause, IPlay } from '../components/Icons';
 import { Spinner } from '../components/Status';
 
@@ -79,8 +78,8 @@ export default function LiveTv() {
         } else {
           v.src = p.url;
         }
+        // Live TV is never reported as playback, so nothing watched here is marked played or shows up in Continue Watching.
         v.play().catch(() => setPaused(true));
-        reportStart({ ItemId: id, MediaSourceId: p.source.Id, PlaySessionId: p.playSessionId, PositionTicks: 0, PlayMethod: 'Transcode', LiveStreamId: p.liveStreamId });
       } catch (e) {
         if (!dead) setError(e instanceof Error ? e.message : 'Could not tune to this channel');
       }
@@ -93,10 +92,7 @@ export default function LiveTv() {
       hls.current = null;
       v.removeAttribute('src');
       v.load();
-      if (p) {
-        reportStopped({ ItemId: id, MediaSourceId: p.source.Id, PlaySessionId: p.playSessionId, PositionTicks: 0, LiveStreamId: p.liveStreamId });
-        closeChannel(p);
-      }
+      if (p) closeChannel(p);
     };
   }, [id, poke]);
 

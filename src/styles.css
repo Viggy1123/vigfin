@@ -1677,7 +1677,7 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 .guide__star.is-on { color: #facc15; }
 .guide__chbtn { flex: 1; min-width: 0; height: calc(var(--g-row) - 12px); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; border: 0; border-radius: 8px; background: none; cursor: pointer; }
 .guide__chbtn:hover { background: #ffffff0d; }
-.guide__logo { max-width: 92px; max-height: 34px; object-fit: contain; }
+.guide__logo { max-width: 120px; max-height: 46px; object-fit: contain; }
 .guide__chname { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .guide__num { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 15px; }
 .guide__track { position: relative; flex: 1; }
@@ -1712,7 +1712,7 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
   .guide__ch { padding: 0 6px 0 0; gap: 0; }
   .guide__star { width: 24px; font-size: 14px; }
   .guide__chbtn { flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; }
-  .guide__logo { max-width: 56px; max-height: 22px; }
+  .guide__logo { max-width: 80px; max-height: 34px; }
   .guide__chname { font-size: 11.5px; max-width: 100%; }
   .guide__num { font-size: 12px; }
   .guide__txt { padding: 0 8px; }

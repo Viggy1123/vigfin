@@ -82,7 +82,7 @@ server {
 
   # ---- Vig's Server app pages (lowercase routes; Jellyfin's own API paths are capitalized) ----
   location = / { try_files /index.html =404; }
-  location ~ ^/(library|item|play|search|discover|explore|collections?|favorites|watchlist|requests)(/|$) {
+  location ~ ^/(library|item|play|search|discover|explore|collections?|favorites|watchlist|requests|genre|holidays?|guide|live)(/|$) {
     try_files /index.html =404;
   }
 
