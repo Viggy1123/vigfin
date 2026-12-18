@@ -125,7 +125,15 @@ export default function LiveTv() {
         if (!dead) setError(e instanceof Error ? e.message : 'Could not tune to this channel');
       }
     })();
+    // closing or reloading the tab skips React cleanup, which left channels encoding on the server
+    const onHide = () => {
+      const p = plan.current;
+      plan.current = null;
+      if (p) closeChannel(p);
+    };
+    window.addEventListener('pagehide', onHide);
     return () => {
+      window.removeEventListener('pagehide', onHide);
       dead = true;
       const p = plan.current;
       plan.current = null;
