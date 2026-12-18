@@ -19,7 +19,12 @@ export default function LiveTv() {
   const plan = useRef<LivePlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [slow, setSlow] = useState(0); // seconds spent starting the channel, shown after a few seconds
+  // tune-in progress: each step (opening the channel, playlist ready, video buffered) raises the floor;
+  // between steps the bar keeps creeping toward the next step so it never looks frozen
+  const [tuning, setTuning] = useState(true);
+  const [prog, setProg] = useState(0);
+  const step = useRef({ floor: 0, ceil: 0.3, t0: Date.now() });
+  const [slow, setSlow] = useState(false);
   const [paused, setPaused] = useState(false);
   const [ui, setUi] = useState(true);
   const [flash, setFlash] = useState('');
@@ -50,11 +55,18 @@ export default function LiveTv() {
   }, []);
 
   useEffect(() => {
-    if (!loading) return setSlow(0);
+    if (!tuning) return;
     const t0 = Date.now();
-    const t = window.setInterval(() => setSlow(Math.round((Date.now() - t0) / 1000)), 1000);
+    const t = window.setInterval(() => {
+      const { floor, ceil, t0: s0 } = step.current;
+      setProg(floor + (ceil - floor) * (1 - Math.exp(-(Date.now() - s0) / 3000)));
+      setSlow(Date.now() - t0 > 40_000);
+    }, 100);
     return () => window.clearInterval(t);
-  }, [loading, id]);
+  }, [tuning]);
+  const reach = (floor: number, ceil: number) => {
+    if (floor > step.current.floor) step.current = { floor, ceil, t0: Date.now() };
+  };
 
   // open the channel's stream (and close it when leaving or switching channels)
   useEffect(() => {
@@ -63,12 +75,17 @@ export default function LiveTv() {
     let dead = false;
     setLoading(true);
     setError('');
+    setTuning(true);
+    setProg(0);
+    setSlow(false);
+    step.current = { floor: 0, ceil: 0.3, t0: Date.now() };
     poke();
     (async () => {
       try {
         const p = await openChannel(id);
         if (dead) return closeChannel(p);
         plan.current = p;
+        reach(0.3, 0.6);
         if (!v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
           const h = new HlsCtor({
@@ -82,6 +99,11 @@ export default function LiveTv() {
             backBufferLength: 30,
             enableWorker: true,
             startFragPrefetch: true,
+          });
+          h.on(HlsCtor.Events.MANIFEST_PARSED, () => reach(0.6, 0.75));
+          h.on(HlsCtor.Events.FRAG_BUFFERED, () => {
+            const b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0;
+            reach(0.75 + 0.2 * Math.min(1, b / 8), 0.98);
           });
           let retries = 0;
           h.on(HlsCtor.Events.ERROR, (_e, data) => {
@@ -174,15 +196,18 @@ export default function LiveTv() {
         ref={video}
         playsInline
         autoPlay
-        onPlaying={() => (setLoading(false), setPaused(false))}
+        onPlaying={() => (setLoading(false), setPaused(false), setTuning(false))}
         onWaiting={() => setLoading(true)}
         onPause={() => setPaused(true)}
         onPlay={() => setPaused(false)}
         onDoubleClick={full}
       />
-      {loading && !error && <Spinner full />}
-      {loading && !error && slow >= 6 && (
-        <p className="lplayer__starting">{slow < 40 ? `Tuning in… ${slow}s` : 'Still starting. The server may be busy, try another channel or come back.'}</p>
+      {loading && !error && !tuning && <Spinner full />}
+      {tuning && !error && (
+        <div className="lplayer__tune" role="progressbar" aria-label="Tuning in" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(prog * 100)}>
+          <span>{slow ? 'Still starting. The server may be busy, try another channel or come back.' : 'Tuning in'}</span>
+          <div className="lplayer__tunebar"><i style={{ transform: `scaleX(${prog})` }} /></div>
+        </div>
       )}
       {error && (
         <div className="lplayer__msg">
