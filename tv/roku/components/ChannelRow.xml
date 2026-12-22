@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ChannelRow" extends="Group">
+  <script type="text/brightscript" uri="ChannelRow.brs" />
+  <interface>
+    <field id="itemContent" type="node" onChange="onContent" />
+    <field id="width" type="float" />
+    <field id="height" type="float" />
+  </interface>
+  <children>
+    <Rectangle width="1740" height="100" color="#1B1B22" />
+    <Label id="number" translation="[24,0]" width="70" height="100" vertAlign="center" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+    <Poster id="logo" translation="[100,14]" width="180" height="72" loadDisplayMode="scaleToFit" />
+    <Label id="now" translation="[310,14]" width="800" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+    <Label id="when" translation="[310,54]" width="800" font="font:SmallestSystemFont" color="#A9A9B6" />
+    <Label id="next" translation="[1140,0]" width="580" height="100" vertAlign="center" font="font:SmallestSystemFont" color="#A9A9B6" />
+  </children>
+</component>

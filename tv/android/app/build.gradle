@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+
+android {
+  namespace 'com.vigfin.tv'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'com.vigfin.tv'
+    minSdk 22 // Fire OS 5
+    targetSdk 34
+    versionCode 1
+    versionName '1.0.0'
+  }
+  buildTypes {
+    // Sideloaded only, so it is signed with the debug key of whichever machine built it.
+    release { signingConfig signingConfigs.debug; minifyEnabled false }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}

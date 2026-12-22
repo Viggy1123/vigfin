@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Row of text buttons. "current" stays highlighted while focus is elsewhere. -->
+<component name="ButtonRow" extends="Group">
+  <script type="text/brightscript" uri="ButtonRow.brs" />
+  <interface>
+    <field id="buttons" type="stringarray" onChange="draw" />
+    <field id="current" type="integer" value="-1" onChange="paint" />
+    <field id="index" type="integer" value="0" onChange="paint" />
+    <field id="selected" type="integer" alwaysNotify="true" />
+  </interface>
+  <children>
+    <Group id="box" />
+  </children>
+</component>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PlayerScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="PlayerScreen.brs" />
+  <script type="text/brightscript" uri="live.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="#000000" />
+    <Video id="video" width="1920" height="1080" />
+    <Group id="info" visible="false">
+      <Rectangle translation="[0,820]" width="1920" height="260" color="#000000CC" />
+      <Poster id="logo" translation="[90,870]" width="220" height="130" loadDisplayMode="scaleToFit" />
+      <Label id="line1" translation="[350,860]" width="1400" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+      <Label id="line2" translation="[350,900]" width="1400" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+      <Label id="line3" translation="[350,975]" width="1400" font="font:SmallSystemFont" color="#A9A9B6" />
+    </Group>
+    <ButtonRow id="skip" translation="[1540,880]" visible="false" />
+    <Label id="note" translation="[210,480]" width="1500" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="#F4F4F6" />
+    <Timer id="tick" duration="10" repeat="true" />
+    <Timer id="hide" duration="5" />
+    <Timer id="settle" duration="0.6" />
+  </children>
+</component>
