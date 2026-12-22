@@ -374,7 +374,28 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 .player { position: fixed; inset: 0; background: #000; z-index: 100; cursor: none; user-select: none; }
 .player--ui { cursor: default; }
 .player__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-.player__video::cue { background: #000000a0; font-size: clamp(16px, 2.6vw, 34px); }
+/* only seen in iPhone full screen and Picture in Picture; everywhere else Captions.tsx draws them */
+.player__video::cue { background: #0009; color: #fff; }
+/* Captions: --cap-h is the height of a 16:9 picture centered in the player, so size and position follow the picture */
+.caps { position: absolute; inset: 0; container-type: size; pointer-events: none; --cap-size: 0.041; }
+.player--subs-small .caps { --cap-size: 0.031; }
+.player--subs-large .caps { --cap-size: 0.056; }
+.caps__at {
+  --cap-h: min(100cqh, 56.25cqw);
+  position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.2em;
+  font: 600 max(15px, calc(var(--cap-h) * var(--cap-size))) / 1.25 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', system-ui, sans-serif;
+}
+.caps__at--top { top: calc((100cqh - var(--cap-h)) / 2 + var(--cap-h) * 0.08); }
+.caps__at--bottom { --cap-min: 0px; bottom: max((100cqh - var(--cap-h)) / 2 + var(--cap-h) * 0.092, var(--cap-min)); }
+.player--ui .caps__at--bottom { --cap-min: 150px; }
+/* these players shade the lower picture; keep the captions above the shading (panels are z-index 4) */
+.player--apple .caps, .player--prime .caps, .player--disney .caps { z-index: 1; }
+/* sideways phone: these players have big buttons mid-screen, so sit just above the seek bar instead */
+@media (max-height: 500px) {
+  .player--apple.player--ui .caps__at--bottom { --cap-min: 122px; }
+  .player--prime.player--ui .caps__at--bottom, .player--disney.player--ui .caps__at--bottom { --cap-min: 90px; }
+}
+.caps__cue { max-width: 80%; padding: 0.17em 0.42em; border-radius: 0.24em; background: #0000008c; letter-spacing: -0.012em; color: #fff; text-align: center; white-space: pre-line; }
 .player__top, .player__bottom { position: absolute; left: 0; right: 0; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
 .player--ui .player__top, .player--ui .player__bottom { opacity: 1; pointer-events: auto; }
 .player__top {
@@ -1145,8 +1166,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
    ===================================================================== */
 .player__mid { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: clamp(24px, 5vw, 64px); transform: translate(-50%, -50%); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
 .player--ui .player__mid { opacity: 1; pointer-events: auto; }
-.player--subs-small .player__video::cue { font-size: clamp(13px, 1.9vw, 24px); }
-.player--subs-large .player__video::cue { font-size: clamp(20px, 3.6vw, 48px); }
 .seek__tot { display: none; }
 .ppanel { position: absolute; z-index: 4; max-height: 62vh; overflow-y: auto; color: #fff; animation: umIn 0.16s ease both; }
 .ppanel h3 { margin: 0 0 10px; font-size: 20px; font-weight: 700; }

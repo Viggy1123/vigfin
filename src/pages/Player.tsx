@@ -8,6 +8,7 @@ import type Hls from 'hls.js';
 import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
+import { Captions } from '../components/Captions';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
@@ -293,15 +294,6 @@ export default function Player() {
       removeEventListener('pagehide', save);
     };
   }, [report, ready]);
-
-  // text subtitles are switched client side
-  useEffect(() => {
-    const v = video.current;
-    if (!v) return;
-    for (const t of Array.from(v.textTracks)) t.mode = 'disabled';
-    const el = Array.from(v.querySelectorAll('track')).find((t) => t.dataset.index === String(subIdx));
-    if (el) el.track.mode = 'showing';
-  }, [subIdx, ready]);
 
   useEffect(() => {
     const v = video.current;
@@ -1073,6 +1065,7 @@ export default function Player() {
         onError={() => !hls.current && setError('This file could not be played here.')}
       />
       {!started && !error && <PlayerLoader item={it} />}
+      <Captions video={video} index={subIdx} rev={ready} />
       {started && !ready && !error && <Spinner full />}
       {airplayOn && (
         <div className="player__airplay">

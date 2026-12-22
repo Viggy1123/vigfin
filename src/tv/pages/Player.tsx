@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
+import { Captions } from '../../components/Captions';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
 import { setRemotePlayer } from '../../lib/remote';
@@ -188,13 +189,6 @@ export default function Player() {
       });
     };
   }, [load, report, qc]);
-
-  // text subtitles switch in the TV itself
-  useEffect(() => {
-    const v = video.current;
-    if (!v) return;
-    v.querySelectorAll('track').forEach((t) => (t.track.mode = t.dataset.index === String(sub) ? 'showing' : 'disabled'));
-  }, [sub, streams]);
 
   const poke = useCallback(() => {
     setUi(true);
@@ -492,6 +486,10 @@ export default function Player() {
             </button>
           </div>
         </div>
+      </div>
+      {/* after the controls, so their shading doesn't dim the captions */}
+      <div className={show ? 'caps--up' : ''}>
+        <Captions video={video} index={sub} rev={streams} />
       </div>
       {skipping && !menu && scrub === null && (
         <div data-row className={`skiprow ${show ? 'skiprow--up' : ''}`}>

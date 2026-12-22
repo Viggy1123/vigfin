@@ -6,6 +6,17 @@ sub init()
     m.video.observeField("state", "onState")
     m.video.observeField("position", "onPosition")
     m.video.notificationInterval = 1
+    ' closest Roku has to the web player's captions (no rounded corners); a style the user set in Roku's settings wins
+    m.video.captionStyle = {
+        "Text/Font": "Sans Serif Proportional",
+        "Text/Effect": "None",
+        "Text/Size": "Medium",
+        "Text/Color": "White",
+        "Text/Opacity": "100%",
+        "Background/Color": "Black",
+        "Background/Opacity": "50%",
+        "Window/Opacity": "Off"
+    }
     m.skip.observeField("selected", "onSkip")
     m.tick.observeField("fire", "report")
     m.hide.observeField("fire", "hideInfo")
