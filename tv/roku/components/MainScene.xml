@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <script type="text/brightscript" uri="MainScene.brs" />
+  <script type="text/brightscript" uri="api.brs" />
+  <interface>
+    <field id="exitApp" type="boolean" />
+  </interface>
+  <children>
+    <Rectangle width="1920" height="1080" color="#0D0D10" />
+    <Group id="stack" />
+    <Group id="tasks" />
+  </children>
+</component>

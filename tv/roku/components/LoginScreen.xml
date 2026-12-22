@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LoginScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="LoginScreen.brs" />
+  <children>
+    <Poster uri="pkg:/images/icon_fhd.png" width="400" height="300" translation="[760,90]" />
+    <Label id="help" width="1300" translation="[310,420]" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="#A9A9B6" text="On your phone or computer, open Vigfin, then your profile picture, then Quick Connect, and type this code:" />
+    <Label id="code" width="1920" translation="[0,570]" horizAlign="center" color="#F4F4F6" />
+    <Label id="err" width="1500" translation="[210,720]" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="#FCA5A5" />
+    <ButtonRow id="buttons" translation="[600,840]" />
+    <Timer id="poll" duration="3" repeat="true" />
+  </children>
+</component>

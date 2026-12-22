@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, JF, session, type Item, type TrickplayInfo } from '../api/jellyfin';
 
-const fmt = (s: number) => {
+export const fmt = (s: number) => {
   s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -14,7 +14,7 @@ const fmt = (s: number) => {
 export const trickplayStatus = { text: 'Checking…' };
 
 /** Picks the trickplay sheet closest to 320px wide for the playing media source. */
-function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
+export function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
   const extra = useQuery({
     queryKey: ['trickplay', item?.Id],
     queryFn: () => api.trickplay(item!.Id),
@@ -55,14 +55,13 @@ function useTrickplay(item: Item | undefined, sourceId: string | undefined) {
   return tp;
 }
 
-function Thumb({ info, url, t }: { info: TrickplayInfo; url: (n: number) => string; t: number }) {
+export function Thumb({ info, url, t, w = 240 }: { info: TrickplayInfo; url: (n: number) => string; t: number; w?: number }) {
   const per = info.TileWidth * info.TileHeight;
   const n = Math.min(info.ThumbnailCount - 1, Math.max(0, Math.floor((t * 1000) / info.Interval)));
   const sheet = Math.floor(n / per);
   const i = n % per;
   const x = (i % info.TileWidth) * info.Width;
   const y = Math.floor(i / info.TileWidth) * info.Height;
-  const w = 240;
   const k = w / info.Width;
   return (
     <div className="seekprev__img" style={{ width: w, height: info.Height * k }}>

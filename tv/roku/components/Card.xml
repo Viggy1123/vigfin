@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One picture in a row or grid. -->
+<component name="Card" extends="Group">
+  <script type="text/brightscript" uri="Card.brs" />
+  <interface>
+    <field id="itemContent" type="node" onChange="onContent" />
+    <field id="width" type="float" onChange="onSize" />
+    <field id="height" type="float" onChange="onSize" />
+    <field id="focusPercent" type="float" onChange="onFocus" />
+  </interface>
+  <children>
+    <Rectangle id="back" color="#1B1B22" />
+    <Label id="name" horizAlign="center" vertAlign="center" wrap="true" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+    <Poster id="pic" loadDisplayMode="scaleToZoom" />
+    <Rectangle id="track" color="#FFFFFF66" height="6" visible="false" />
+    <Rectangle id="bar" color="#8B5CF6" height="6" visible="false" />
+    <Rectangle id="tickBack" color="#000000CC" width="40" height="40" visible="false" />
+    <Label id="tick" text="✓" width="40" height="40" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" visible="false" />
+    <Label id="title" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+    <Label id="sub" font="font:SmallestSystemFont" color="#A9A9B6" />
+  </children>
+</component>

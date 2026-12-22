@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="GuideScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="GuideScreen.brs" />
+  <script type="text/brightscript" uri="live.brs" />
+  <children>
+    <Label translation="[90,60]" text="Live TV" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <MarkupList id="list" translation="[90,170]" itemComponentName="ChannelRow" itemSize="[1740,100]" itemSpacing="[0,10]" numRows="8" vertFocusAnimationStyle="floatingFocus" />
+    <Label id="note" translation="[0,560]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="#A9A9B6" text="Loading" />
+  </children>
+</component>

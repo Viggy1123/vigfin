@@ -1,0 +1,14 @@
+{
+  "id": "com.vigfin.tv",
+  "version": "1.0.0",
+  "vendor": "Vigfin",
+  "type": "web",
+  "main": "index.html",
+  "title": "Vigfin",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0d0d10",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

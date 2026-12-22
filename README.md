@@ -14,6 +14,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
 - Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
 - Arrow-key / remote navigation for TV browsers
+- TV apps for Roku, Samsung, LG, Android TV, Google TV, Fire TV and (experimental) Vizio: see [docs/tv.md](docs/tv.md)
 
 ## Why it is smooth
 

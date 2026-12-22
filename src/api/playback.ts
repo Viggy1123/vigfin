@@ -1,4 +1,4 @@
-import { JF, jf, session, type MediaSource } from './jellyfin';
+import { JF, jf, partingRequest, session, type MediaSource } from './jellyfin';
 
 // Build a device profile from what this browser can actually decode, so Jellyfin direct plays
 // whenever possible (zero server CPU, instant seeking) and only transcodes when it must.
@@ -169,12 +169,11 @@ export const reportProgress = (r: Report) => jf('/Sessions/Playing/Progress', { 
 export const reportStopped = (r: Report) => {
   // keepalive so the final position is saved even when the tab closes
   const s = session();
-  return fetch(`${JF}/Sessions/Playing/Stopped`, {
+  return partingRequest(`${JF}/Sessions/Playing/Stopped`, {
     method: 'POST',
-    keepalive: true,
     headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Token="${s.token}"` },
     body: JSON.stringify(r),
-  }).catch(() => {});
+  });
 };
 export const stopEncoding = (playSessionId: string) =>
   jf('/Videos/ActiveEncodings', { method: 'DELETE', query: { deviceId: localStorage.getItem('vigfin.device') ?? '', playSessionId } }).catch(() => {});

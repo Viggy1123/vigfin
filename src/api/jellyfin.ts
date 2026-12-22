@@ -37,6 +37,10 @@ export function deviceId(): string {
 
 function deviceName() {
   const ua = navigator.userAgent;
+  if ('VigfinAndroid' in window) return /AFT/.test(ua) ? 'Vigfin Fire TV' : 'Vigfin Android TV';
+  if (/Tizen/i.test(ua)) return 'Vigfin Samsung TV';
+  if (/Web0S|webOS/i.test(ua)) return 'Vigfin LG TV';
+  if (/VIZIO|SmartCast/i.test(ua)) return 'Vigfin Vizio TV';
   if (/iPhone|iPad/.test(ua)) return 'Vigfin iOS';
   if (/Android/.test(ua)) return 'Vigfin Android';
   if (/Mac/.test(ua)) return 'Vigfin Mac';
@@ -97,6 +101,16 @@ export async function jf<T = unknown>(path: string, opts: { method?: string; que
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/**
+ * Request sent while leaving a page. `keepalive` lets it finish after the tab closes, but older TV engines
+ * (Chromium 68 on 2020 LG sets) reject it outright, so fall back to a normal request.
+ */
+export function partingRequest(url: string, init: RequestInit) {
+  return fetch(url, { ...init, keepalive: true })
+    .catch(() => fetch(url, init))
+    .catch(() => undefined);
 }
 
 // ---------- Types (only the fields we use) ----------
