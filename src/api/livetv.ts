@@ -1,4 +1,4 @@
-import { authHeader, jf, session, JF, type MediaSource } from './jellyfin';
+import { authHeader, jf, session, partingRequest, JF, type MediaSource } from './jellyfin';
 import { deviceProfile } from './playback';
 
 // Live TV (Jellyfin tuners, e.g. ErsatzTV channels): channel list, guide programs, and a live stream.
@@ -134,7 +134,7 @@ export function closeChannel(p: LivePlan, channelId?: string) {
   const headers = { Authorization: authHeader(s.token), 'Content-Type': 'application/json' };
   const did = localStorage.getItem('vigfin.device') ?? '';
   const send = (path: string, method: string, body?: unknown) =>
-    fetch(`${JF}${path}`, { method, keepalive: true, headers, body: body ? JSON.stringify(body) : undefined }).catch(() => {});
+    partingRequest(`${JF}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   send(`/Videos/ActiveEncodings?deviceId=${encodeURIComponent(did)}&playSessionId=${encodeURIComponent(p.playSessionId)}`, 'DELETE');
   if (p.liveStreamId) {
     send(`/LiveStreams/Close?liveStreamId=${encodeURIComponent(p.liveStreamId)}`, 'POST');

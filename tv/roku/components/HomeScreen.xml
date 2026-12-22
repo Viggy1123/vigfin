@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="HomeScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="HomeScreen.brs" />
+  <children>
+    <Poster id="bg" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.35" />
+    <ButtonRow id="menu" translation="[90,50]" />
+    <Label id="title" translation="[90,190]" width="1100" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <Label id="meta" translation="[90,262]" width="1300" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+    <Label id="over" translation="[90,310]" width="1000" wrap="true" maxLines="3" font="font:SmallSystemFont" color="#E4E4EA" />
+    <RowList id="rows" translation="[0,470]" itemComponentName="Card" itemSize="[1920,400]" numRows="2" rowItemSpacing="[[26,0]]" itemSpacing="[0,30]" showRowLabel="[true]" rowLabelOffset="[[90,14]]" focusXOffset="[90]" rowFocusAnimationStyle="floatingFocus" vertFocusAnimationStyle="fixedFocus" drawFocusFeedback="true" />
+    <Label id="note" translation="[0,560]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="#A9A9B6" text="Loading" />
+  </children>
+</component>

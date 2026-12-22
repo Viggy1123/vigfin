@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BaseScreen" extends="Group">
+  <script type="text/brightscript" uri="api.brs" />
+  <interface>
+    <field id="params" type="assocarray" />
+    <!-- set by MainScene each time this screen becomes the one on top -->
+    <field id="active" type="boolean" alwaysNotify="true" />
+    <!-- ask MainScene for something -->
+    <field id="open" type="assocarray" alwaysNotify="true" />
+    <field id="done" type="boolean" alwaysNotify="true" />
+  </interface>
+</component>
