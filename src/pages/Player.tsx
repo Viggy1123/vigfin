@@ -13,7 +13,7 @@ import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
 import { hasAirPlay, TvPicker } from '../components/TvPicker';
-import { tvOrigin } from '../lib/config';
+import { tvBase } from '../lib/config';
 import { useTheme } from '../lib/theme';
 
 type WebkitVideo = HTMLVideoElement & {
@@ -49,7 +49,11 @@ export default function Player() {
   const video = useRef<WebkitVideo>(null);
   const hls = useRef<Hls | null>(null);
   const plan = useRef<PlaybackPlan | null>(null);
+  /** The stream is made for a TV (AirPlay). Stays true while Safari briefly drops the TV during a stream change. */
   const wireless = useRef(false);
+  const tv = useRef({ settled: false, timer: 0 });
+  /** Where the current stream was asked to start; the video clock reads 0 until it has loaded. */
+  const startedAt = useRef(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(true);
@@ -134,17 +138,18 @@ export default function Player() {
         }
       }
       setError('');
+      startedAt.current = opts.startTicks;
       const prev = plan.current;
       const airplay = wireless.current;
       try {
-        const origin = airplay ? await tvOrigin() : undefined;
+        const base = airplay ? await tvBase() : undefined;
         const p = await getPlayback(id, {
           startTicks: opts.startTicks,
           audioIndex: opts.audioIndex,
           subtitleIndex: opts.subtitleIndex, // -1 = off (undefined would let the server pick its default)
           maxBitrate: opts.maxBitrate,
           airplay,
-          origin,
+          base,
         });
         if (prev && prev.playMethod === 'Transcode') stopEncoding(prev.playSessionId);
         plan.current = p;
@@ -165,6 +170,7 @@ export default function Player() {
         hls.current = null;
         v.querySelectorAll('track').forEach((t) => t.remove());
         const startAt = opts.startTicks / TICKS_PER_SEC;
+        tv.current.settled = false;
         // Safari (Mac, iPhone, iPad) plays HLS natively, which is also what makes AirPlay work.
         if (p.isHls && !v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
@@ -210,7 +216,7 @@ export default function Player() {
     (o: { audioIndex?: number; subtitleIndex?: number; maxBitrate?: number } = {}) => {
       const v = video.current!;
       load({
-        startTicks: Math.round(v.currentTime * TICKS_PER_SEC),
+        startTicks: v.readyState ? Math.round(v.currentTime * TICKS_PER_SEC) : startedAt.current,
         audioIndex: o.audioIndex ?? live.current.audioIdx,
         subtitleIndex: o.subtitleIndex ?? live.current.subIdx,
         maxBitrate: 'maxBitrate' in o ? o.maxBitrate : (live.current.quality ?? live.current.autoBps),
@@ -256,15 +262,37 @@ export default function Player() {
     // Safari only looks for AirPlay devices while something listens for them; the button shows either way
     const onAvail = () => {};
     const onWireless = () => {
-      const on = !!v.webkitCurrentPlaybackTargetIsWireless;
-      if (on === wireless.current) return;
-      wireless.current = on;
-      setAirplayOn(on);
-      reloadHere();
+      const t = tv.current;
+      window.clearTimeout(t.timer);
+      if (v.webkitCurrentPlaybackTargetIsWireless) {
+        if (wireless.current) {
+          t.settled = true; // the TV picked up the stream made for it
+          return;
+        }
+        wireless.current = true;
+        setAirplayOn(true);
+        reloadHere();
+        return;
+      }
+      if (!wireless.current) return;
+      // Every new stream makes Safari report "TV off", then "on" again once the stream is ready. Reloading on that
+      // "off" would start another stream and loop forever, so only believe it when it lasts.
+      const { settled } = t;
+      t.timer = window.setTimeout(
+        () => {
+          if (v.webkitCurrentPlaybackTargetIsWireless) return;
+          wireless.current = false;
+          setAirplayOn(false);
+          if (settled) reloadHere();
+          else setError('The TV did not start this video.'); // no automatic reload: it could loop
+        },
+        settled ? 1500 : 30_000,
+      );
     };
     v.addEventListener('webkitplaybacktargetavailabilitychanged', onAvail);
     v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', onWireless);
     return () => {
+      window.clearTimeout(tv.current.timer);
       v.removeEventListener('webkitplaybacktargetavailabilitychanged', onAvail);
       v.removeEventListener('webkitcurrentplaybacktargetiswirelesschanged', onWireless);
     };
@@ -1063,17 +1091,11 @@ export default function Player() {
           if (upNext) goTo(upNext.Id);
           else nav(-1);
         }}
-        onError={() => !hls.current && setError('This file could not be played here.')}
+        onError={() => !hls.current && setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.')}
       />
       {!started && !error && <PlayerLoader item={it} />}
       <Captions video={video} index={subIdx} rev={ready} />
-      {started && !ready && !error && <Spinner full />}
-      {airplayOn && (
-        <div className="player__airplay">
-          <IAirPlay />
-          <p>Playing on your TV</p>
-        </div>
-      )}
+      {started && !ready && !error && !airplayOn && <Spinner full />}
       {error && (
         <div className="player__error">
           <p>{error}</p>
