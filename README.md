@@ -66,10 +66,12 @@ Vigfin signs in to Seerr with your Jellyfin username and password (`/api/v1/auth
 
 AirPlay works from Safari on Mac, iPhone and iPad (Apple only allows it there; Chrome, Firefox and Windows have no AirPlay). Tap the AirPlay button in the player's top right.
 
+In every other browser the same button opens "Play on a TV" instead: it lists your TVs and devices that have Vigfin (or another Jellyfin app) open with your account and starts the movie there at the same spot. The Roku app does not take remote commands yet, so it is not listed (Roku TVs can still use AirPlay). On a Mac it can also copy a link that continues in Safari, for AirPlay.
+
 Why it works here when most web players fail: the Apple TV downloads the video itself, so the player
 1. uses Safari's native HLS instead of a JavaScript player (JavaScript-fed video cannot be AirPlayed),
 2. on hand-off, asks Jellyfin again for a stream the Apple TV plays natively (MP4 or HLS, HEVC, Dolby audio, subtitles inside the stream), and
-3. gives the Apple TV an absolute LAN address (`LAN_ORIGIN` in `docker-compose.yml`, default `http://192.168.86.27:8097`) instead of a hostname it may not resolve.
+3. gives the Apple TV an absolute LAN address (`LAN_ORIGIN` in `docker-compose.yml`, default `http://192.168.86.27:8097`) instead of a hostname it may not resolve. When Vigfin is opened over HTTPS, the TV gets that HTTPS address instead, because Safari blocks plain HTTP video on HTTPS pages.
 
 ## Apple TV
 

@@ -28,7 +28,7 @@ export interface RemoteMessage {
 let message: RemoteMessage | null = null;
 const msgSubs = new Set<() => void>();
 let msgTimer = 0;
-function showMessage(header: string | undefined, text: string, ms: number) {
+export function showMessage(header: string | undefined, text: string, ms: number) {
   message = { id: Date.now(), header, text };
   msgSubs.forEach((f) => f());
   window.clearTimeout(msgTimer);
