@@ -396,6 +396,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
   .player--prime.player--ui .caps__at--bottom, .player--disney.player--ui .caps__at--bottom { --cap-min: 90px; }
 }
 .caps__cue { max-width: 80%; padding: 0.17em 0.42em; border-radius: 0.24em; background: #0000008c; letter-spacing: -0.012em; color: #fff; text-align: center; white-space: pre-line; }
+.caps__note { font-size: 0.72em; font-weight: 500; }
 .player__top, .player__bottom { position: absolute; left: 0; right: 0; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
 .player--ui .player__top, .player--ui .player__bottom { opacity: 1; pointer-events: auto; }
 .player__top {
