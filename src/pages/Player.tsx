@@ -8,7 +8,8 @@ import type Hls from 'hls.js';
 import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
-import { Captions, preferredSub } from '../components/Captions';
+import { Captions } from '../components/Captions';
+import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../lib/subtitles';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
@@ -32,7 +33,7 @@ const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap
 /** Track name; forced subtitles only carry foreign-language lines, so say so. */
 const trackLabel = (s: MediaStream) => {
   const name = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
-  return s.Type === 'Subtitle' && s.IsForced ? `${name.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : name;
+  return s.Type === 'Subtitle' && isForced(s) ? `${name.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : name;
 };
 const SUB_SIZES = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 type SubSize = keyof typeof SUB_SIZES;
@@ -143,14 +144,16 @@ export default function Player() {
       const airplay = wireless.current;
       try {
         const base = airplay ? await tvBase() : undefined;
-        const p = await getPlayback(id, {
-          startTicks: opts.startTicks,
-          audioIndex: opts.audioIndex,
-          subtitleIndex: opts.subtitleIndex, // -1 = off (undefined would let the server pick its default)
-          maxBitrate: opts.maxBitrate,
-          airplay,
-          base,
-        });
+        const ask = (subtitleIndex?: number) =>
+          getPlayback(id, { startTicks: opts.startTicks, audioIndex: opts.audioIndex, subtitleIndex, maxBitrate: opts.maxBitrate, airplay, base });
+        let p = await ask(opts.subtitleIndex ?? firstRequest());
+        if (opts.subtitleIndex === undefined) {
+          const d = startingSub(p.source.MediaStreams, p.source.DefaultSubtitleStreamIndex);
+          // the server was about to draw a different track into the picture: ask again without it
+          if (d !== p.source.DefaultSubtitleStreamIndex && isBurned(p.source.DefaultSubtitleStreamIndex, p.source.MediaStreams)) p = await ask(d);
+          setSubIdx(d);
+          live.current.subIdx = d;
+        }
         if (prev && prev.playMethod === 'Transcode') stopEncoding(prev.playSessionId);
         plan.current = p;
         abr.current.maxUsed = opts.maxBitrate ?? 120_000_000;
@@ -158,14 +161,6 @@ export default function Player() {
         setMethod(p.playMethod);
         setStreams(p.source.MediaStreams ?? []);
         if (opts.audioIndex === undefined) setAudioIdx(p.source.DefaultAudioStreamIndex);
-        // first load: show what the server actually picked (the user's Jellyfin subtitle preference)
-        if (opts.subtitleIndex === undefined) {
-          const pref = localStorage.getItem('vigfin.subs');
-          const want = pref && pref !== 'off' && pref !== 'on' ? preferredSub(p.source.MediaStreams, pref) : undefined;
-          const d = want ? want.Index : (p.source.DefaultSubtitleStreamIndex ?? -1);
-          setSubIdx(d);
-          live.current.subIdx = d;
-        }
         hls.current?.destroy();
         hls.current = null;
         v.querySelectorAll('track').forEach((t) => t.remove());
@@ -233,9 +228,8 @@ export default function Player() {
       v.setAttribute('x-webkit-airplay', 'allow');
       v.volume = volume;
     }
-    // remembered caption choice carries over to the next episode/movie ("off" stays off)
-    const subPref = localStorage.getItem('vigfin.subs');
-    load({ startTicks, maxBitrate: quality ?? autoBps, subtitleIndex: subPref === 'off' ? -1 : undefined });
+    // no subtitle given: the remembered choice carries over to the next episode/movie ("off" stays off)
+    load({ startTicks, maxBitrate: quality ?? autoBps });
     return () => {
       const r = report();
       if (r) reportStopped(r);
@@ -456,12 +450,13 @@ export default function Player() {
     setAudioIdx(idx);
     reloadHere({ audioIndex: idx });
   };
-  const chooseSub = (idx: number) => {
+  const chooseSub = (picked: number) => {
     setMenu(null);
+    const idx = picked === -1 ? offTrack(streams) : picked;
     const s = streams.find((x) => x.Index === idx);
     const wasServer = streams.find((x) => x.Index === subIdx)?.DeliveryMethod !== 'External' && subIdx !== -1;
     setSubIdx(idx);
-    localStorage.setItem('vigfin.subs', idx === -1 ? 'off' : (s?.Language ?? 'on'));
+    rememberSub(idx, streams);
     // image subs (PGS etc) and AirPlay need the server; text subs switch instantly in the browser
     if ((s && s.DeliveryMethod !== 'External') || wasServer || wireless.current) reloadHere({ subtitleIndex: idx });
   };
@@ -526,9 +521,10 @@ export default function Player() {
   };
 
   const audios = streams.filter((s) => s.Type === 'Audio');
-  const subs = streams.filter((s) => s.Type === 'Subtitle');
+  const subs = listedSubs(streams);
+  const subsOff = subsAreOff(subIdx, streams);
   // a forced track only shows during foreign-language parts, so the CC button doesn't light up for it
-  const subsShown = subIdx !== -1 && !subs.find((x) => x.Index === subIdx)?.IsForced;
+  const subsShown = !subsOff && !subs.some((x) => x.Index === subIdx && isForced(x));
   const vstream = streams.find((s) => s.Type === 'Video');
   const nextEp = next.data?.Items[0];
   const isEp = it?.Type === 'Episode';
@@ -687,7 +683,7 @@ export default function Player() {
     <div className="lang__col">
       <h3>{title}</h3>
       {kind === 'subs' && (
-        <button className={`lang__opt ${subIdx === -1 ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
+        <button className={`lang__opt ${subsOff ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
           Off
         </button>
       )}
@@ -1094,7 +1090,7 @@ export default function Player() {
         onError={() => !hls.current && setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.')}
       />
       {!started && !error && <PlayerLoader item={it} />}
-      <Captions video={video} index={subIdx} rev={ready} />
+      <Captions video={video} index={subIdx} rev={ready} quiet={subsOff} />
       {started && !ready && !error && !airplayOn && <Spinner full />}
       {error && (
         <div className="player__error">
@@ -1225,7 +1221,7 @@ export default function Player() {
             <>
               <button className="pm__row" onClick={() => setMenu('subs')}>
                 <span>Subtitles</span>
-                <span className="pm__val">{subIdx === -1 ? 'Off' : (subs.find((x) => x.Index === subIdx)?.Language ?? 'On')}</span>
+                <span className="pm__val">{subsOff ? 'Off' : (subs.find((x) => x.Index === subIdx)?.Language ?? 'On')}</span>
               </button>
               {audios.length > 1 && (
                 <button className="pm__row" onClick={() => setMenu('audio')}>
@@ -1316,7 +1312,7 @@ export default function Player() {
             <>
               <h3>Subtitles</h3>
               {!subs.length && <p className="pm__none">This file has no subtitles.</p>}
-              <button className={`pm__opt ${(subIdx === -1) ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
+              <button className={`pm__opt ${subsOff ? 'on' : ''}`} onClick={() => chooseSub(-1)}>
                 Off
               </button>
               {subs.map((s) => (

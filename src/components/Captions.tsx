@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { MediaStream } from '../api/jellyfin';
 
 type WebkitVideo = HTMLVideoElement & { webkitPresentationMode?: string };
 
@@ -16,12 +15,6 @@ function cueBox(c: VTTCue): HTMLElement | null {
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) walk.currentNode.nodeValue = walk.currentNode.nodeValue!.replace(/\{\\[^}]*\}/g, '');
   return box.textContent!.trim() ? box : null;
-}
-
-/** The text track for a remembered language. A full track wins over a forced one, which only has the foreign lines. */
-export function preferredSub(streams: MediaStream[] | undefined, language: string) {
-  const all = (streams ?? []).filter((m) => m.Type === 'Subtitle' && m.Language === language && m.DeliveryMethod === 'External');
-  return all.find((m) => !m.IsForced) ?? all[0];
 }
 
 const SLOW = 'Getting subtitles ready. The first time can take a few minutes.';
@@ -58,9 +51,10 @@ async function fetchSubs(url: string, signal: AbortSignal): Promise<string> {
 /**
  * Draws the chosen text subtitle track over the video. The browser's own captions (::cue) can't have
  * rounded corners or padding, so the track runs hidden and its lines are drawn here instead.
- * `rev` changes whenever the <track> elements were rebuilt.
+ * `rev` changes whenever the <track> elements were rebuilt. `quiet` leaves out the loading and error notes, for
+ * when the viewer has subtitles off and only the foreign-dialogue lines would show.
  */
-export function Captions({ video, index, rev }: { video: RefObject<HTMLVideoElement | null>; index: number; rev: unknown }) {
+export function Captions({ video, index, rev, quiet }: { video: RefObject<HTMLVideoElement | null>; index: number; rev: unknown; quiet: boolean }) {
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
@@ -138,7 +132,7 @@ export function Captions({ video, index, rev }: { video: RefObject<HTMLVideoElem
     <div className="caps">
       <div className="caps__at caps__at--top" ref={top} />
       <div className="caps__at caps__at--bottom" ref={bottom} />
-      {note && (
+      {note && !quiet && (
         <div className="caps__at caps__at--bottom">
           <div className="caps__cue caps__note">{note}</div>
         </div>

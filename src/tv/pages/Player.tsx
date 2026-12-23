@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
-import { Captions, preferredSub } from '../../components/Captions';
+import { Captions } from '../../components/Captions';
+import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../../lib/subtitles';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
 import { setRemotePlayer } from '../../lib/remote';
@@ -17,7 +18,7 @@ const SKIP: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap',
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const label = (s: MediaStream) => {
   const n = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
-  return s.Type === 'Subtitle' && s.IsForced ? `${n.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : n;
+  return s.Type === 'Subtitle' && isForced(s) ? `${n.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : n;
 };
 
 export default function Player() {
@@ -111,7 +112,11 @@ export default function Player() {
       setErr('');
       const prev = plan.current;
       try {
-        const p = await getPlayback(id, { startTicks: Math.round(from * TICKS_PER_SEC), audioIndex: o.audio, subtitleIndex: o.sub, maxBitrate: cap });
+        const ask = (subtitleIndex?: number) => getPlayback(id, { startTicks: Math.round(from * TICKS_PER_SEC), audioIndex: o.audio, subtitleIndex, maxBitrate: cap });
+        let p = await ask(o.sub ?? firstRequest());
+        const start = o.sub ?? startingSub(p.source.MediaStreams, p.source.DefaultSubtitleStreamIndex);
+        // the server was about to draw a different track into the picture: ask again without it
+        if (o.sub === undefined && start !== p.source.DefaultSubtitleStreamIndex && isBurned(p.source.DefaultSubtitleStreamIndex, p.source.MediaStreams)) p = await ask(start);
         if (me !== gen.current) {
           if (p.playMethod === 'Transcode') stopEncoding(p.playSessionId);
           return;
@@ -125,12 +130,7 @@ export default function Player() {
         const all = p.source.MediaStreams ?? [];
         setStreams(all);
         if (o.audio === undefined) setAudio(p.source.DefaultAudioStreamIndex);
-        if (o.sub === undefined) {
-          // same remembered choice as the web player: "off", "on", or a language
-          const pref = localStorage.getItem('vigfin.subs');
-          const want = pref && pref !== 'off' && pref !== 'on' ? preferredSub(all, pref) : undefined;
-          setSub(want?.Index ?? p.source.DefaultSubtitleStreamIndex ?? -1);
-        }
+        if (o.sub === undefined) setSub(start);
         v.querySelectorAll('track').forEach((t) => t.remove());
         for (const s of all) {
           if (s.Type !== 'Subtitle' || s.DeliveryMethod !== 'External' || !s.DeliveryUrl) continue;
@@ -153,7 +153,7 @@ export default function Player() {
   );
 
   useEffect(() => {
-    load({ sub: localStorage.getItem('vigfin.subs') === 'off' ? -1 : undefined });
+    load();
     keepScreenOn(true);
     const v = video.current;
     const tick = window.setInterval(() => {
@@ -322,19 +322,20 @@ export default function Player() {
     load({ audio: cur.current.audio, sub: cur.current.sub, cap });
   };
 
-  const subs = streams.filter((s) => s.Type === 'Subtitle');
+  const subs = listedSubs(streams);
+  const subsOff = subsAreOff(sub, streams);
   const audios = streams.filter((s) => s.Type === 'Audio');
-  const pickSub = (n: number) => {
+  const pickSub = (picked: number) => {
     setMenu(null);
+    const n = picked === -1 ? offTrack(streams) : picked;
     if (n === sub) return;
-    const burned = (i: number) => i !== -1 && subs.find((x) => x.Index === i)?.DeliveryMethod !== 'External';
-    localStorage.setItem('vigfin.subs', n === -1 ? 'off' : (subs.find((x) => x.Index === n)?.Language ?? 'on'));
-    const server = burned(n) || burned(sub);
+    rememberSub(n, streams);
+    const server = isBurned(n, streams) || isBurned(sub, streams);
     setSub(n);
     if (server) load({ audio, sub: n }); // picture subtitles are drawn into the video by the server
   };
   const options: Record<NonNullable<typeof menu>, () => { title: string; options: MenuOption[] }> = {
-    subs: () => ({ title: 'Subtitles', options: [{ label: 'Off', on: sub === -1, pick: () => pickSub(-1) }, ...subs.map((s) => ({ label: label(s), on: s.Index === sub, pick: () => pickSub(s.Index) }))] }),
+    subs: () => ({ title: 'Subtitles', options: [{ label: 'Off', on: subsOff, pick: () => pickSub(-1) }, ...subs.map((s) => ({ label: label(s), on: s.Index === sub, pick: () => pickSub(s.Index) }))] }),
     audio: () => ({
       title: 'Audio',
       options: audios.map((s) => ({
@@ -489,7 +490,7 @@ export default function Player() {
       </div>
       {/* after the controls, so their shading doesn't dim the captions */}
       <div className={show ? 'caps--up' : ''}>
-        <Captions video={video} index={sub} rev={streams} />
+        <Captions video={video} index={sub} rev={streams} quiet={subsOff} />
       </div>
       {skipping && !menu && scrub === null && (
         <div data-row className={`skiprow ${show ? 'skiprow--up' : ''}`}>
