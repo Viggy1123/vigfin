@@ -1,4 +1,4 @@
-import { JF, jf, partingRequest, session, type MediaSource } from './jellyfin';
+import { deviceId, JF, jf, partingRequest, session, type MediaSource } from './jellyfin';
 
 // Build a device profile from what this browser can actually decode, so Jellyfin direct plays
 // whenever possible (zero server CPU, instant seeking) and only transcodes when it must.
@@ -177,6 +177,26 @@ export const reportStopped = (r: Report) => {
 };
 export const stopEncoding = (playSessionId: string) =>
   jf('/Videos/ActiveEncodings', { method: 'DELETE', query: { deviceId: localStorage.getItem('vigfin.device') ?? '', playSessionId } }).catch(() => {});
+
+/** Another signed-in Jellyfin app that can be told to play something. */
+export interface CastTarget {
+  Id: string;
+  DeviceName: string;
+  Client: string;
+}
+/** This user's other open apps. Admins could control everyone's, but nobody wants a movie on a friend's TV. */
+export async function castTargets(): Promise<CastTarget[]> {
+  const { userId } = session();
+  const all = await jf<(CastTarget & { UserId?: string; DeviceId?: string; SupportsRemoteControl?: boolean; PlayableMediaTypes?: string[] })[]>('/Sessions', {
+    query: { controllableByUserId: userId },
+  });
+  const isTv = (t: CastTarget) => /TV|Roku|Vizio|webOS|Tizen/i.test(`${t.DeviceName} ${t.Client}`);
+  return all
+    .filter((x) => x.UserId === userId && x.DeviceId !== deviceId() && x.SupportsRemoteControl && x.PlayableMediaTypes?.includes('Video'))
+    .sort((a, b) => Number(isTv(b)) - Number(isTv(a)) || a.DeviceName.localeCompare(b.DeviceName));
+}
+export const playOn = (sessionId: string, itemId: string, startTicks: number) =>
+  jf(`/Sessions/${sessionId}/Playing`, { method: 'POST', query: { playCommand: 'PlayNow', itemIds: itemId, startPositionTicks: startTicks } });
 
 let lastNet: { bps: number; at: number } | null = null;
 /**

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SeekBar, trickplayStatus } from '../components/SeekBar';
-import { setRemotePlayer, type RemoteCommand } from '../lib/remote';
+import { setRemotePlayer, showMessage, type RemoteCommand } from '../lib/remote';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, speedLabel, stepBelow } from '../lib/autoQuality';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,8 @@ import { Captions, preferredSub } from '../components/Captions';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
-import { appConfig } from '../lib/config';
+import { hasAirPlay, TvPicker } from '../components/TvPicker';
+import { tvOrigin } from '../lib/config';
 import { useTheme } from '../lib/theme';
 
 type WebkitVideo = HTMLVideoElement & {
@@ -24,7 +25,7 @@ type WebkitVideo = HTMLVideoElement & {
 };
 
 type Menu =
-  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info'
+  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'tv'
   // themed panels
   | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
 const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
@@ -71,7 +72,6 @@ export default function Player() {
   const [started, setStarted] = useState(false);
   const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, probing: false, serverToast: false });
   const [netBps, setNetBps] = useState<number>();
-  const [airplayAvail, setAirplayAvail] = useState(false);
   const [airplayOn, setAirplayOn] = useState(false);
   const [method, setMethod] = useState('');
   const hideTimer = useRef<number | undefined>(undefined);
@@ -137,7 +137,7 @@ export default function Player() {
       const prev = plan.current;
       const airplay = wireless.current;
       try {
-        const origin = airplay ? (await appConfig()).lanOrigin : undefined;
+        const origin = airplay ? await tvOrigin() : undefined;
         const p = await getPlayback(id, {
           startTicks: opts.startTicks,
           audioIndex: opts.audioIndex,
@@ -253,7 +253,8 @@ export default function Player() {
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    const onAvail = (e: Event) => setAirplayAvail((e as Event & { availability?: string }).availability === 'available');
+    // Safari only looks for AirPlay devices while something listens for them; the button shows either way
+    const onAvail = () => {};
     const onWireless = () => {
       const on = !!v.webkitCurrentPlaybackTargetIsWireless;
       if (on === wireless.current) return;
@@ -649,9 +650,9 @@ export default function Player() {
   // always offered, like the real apps; lists "Off" when the file has no subtitles
   const hasLang = true;
   const canPip = !!(document.pictureInPictureEnabled || video.current?.webkitSupportsPresentationMode);
-  const airplayBtn = airplayAvail
+  const airplayBtn = hasAirPlay
     ? btn('AirPlay', <IAirPlay />, () => video.current?.webkitShowPlaybackTargetPicker?.(), airplayOn ? 'pbtn--on' : '')
-    : null;
+    : btn('Play on a TV', <IAirPlay />, () => flip('tv'), menu === 'tv' ? 'pbtn--on' : '');
   const settingsBtn = (extra = '') => btn('Settings', <IGear />, () => setMenu(menu ? null : 'settings'), `${extra} ${menu === 'settings' ? 'pbtn--on' : ''}`);
   const fullBtn = (extra = '') => btn(isFull ? 'Exit fullscreen' : 'Fullscreen', <IFull on={isFull} />, fullscreen, extra);
   const LangCol = ({ title, kind }: { title: string; kind: 'audio' | 'subs' }) => (
@@ -1070,7 +1071,7 @@ export default function Player() {
       {airplayOn && (
         <div className="player__airplay">
           <IAirPlay />
-          <p>Playing on Apple TV</p>
+          <p>Playing on your TV</p>
         </div>
       )}
       {error && (
@@ -1090,11 +1091,7 @@ export default function Player() {
         </button>
         <div className="player__title">{title}</div>
         <div className="controls__spacer" />
-        {airplayAvail && (
-          <button className={`pbtn ${airplayOn ? 'pbtn--on' : ''}`} onClick={() => video.current?.webkitShowPlaybackTargetPicker?.()} aria-label="AirPlay" title="AirPlay">
-            <IAirPlay />
-          </button>
-        )}
+        {airplayBtn}
       </div>
 
       <div className="player__bottom">
@@ -1201,7 +1198,7 @@ export default function Player() {
       )}
       {panels}
       {menu && !PANELS.has(menu) && (
-        <div className="pmenu" onMouseMove={(e) => e.stopPropagation()}>
+        <div className={`pmenu ${menu === 'tv' ? 'pmenu--tv' : ''}`} onMouseMove={(e) => e.stopPropagation()}>
           {menu === 'settings' && (
             <>
               <button className="pm__row" onClick={() => setMenu('subs')}>
@@ -1235,10 +1232,21 @@ export default function Player() {
               </button>
             </>
           )}
-          {menu !== 'settings' && menu !== 'subs' && menu !== 'audio' && (
+          {menu !== 'settings' && menu !== 'subs' && menu !== 'audio' && menu !== 'tv' && (
             <button className="pm__back" onClick={() => setMenu('settings')}>
               <IBack /> Back
             </button>
+          )}
+          {menu === 'tv' && (
+            <TvPicker
+              itemId={id}
+              ticks={() => report()?.PositionTicks ?? startTicks}
+              onSent={(t) => {
+                // leave the player, so this browser stops saving its own (older) position over the TV's
+                showMessage(undefined, `Playing on ${t.DeviceName}`, 5000);
+                nav(-1);
+              }}
+            />
           )}
           {menu === 'aspect' &&
             (Object.keys(ASPECTS) as (keyof typeof ASPECTS)[]).map((a) => (

@@ -1497,6 +1497,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   .lang__col { min-width: 140px; flex: 1; }
   .nfspeed { gap: 18px; }
 }
+/* the TV button sits top right in every theme, so its menu opens there */
+.player .pmenu.pmenu--tv { top: 88px; bottom: auto; }
 /* Disney+ player, closer to the real one */
 .player--disney .player__top { background: linear-gradient(#000000d9, #00000080 55%, transparent); padding-bottom: 90px; }
 .player--disney .player__bottom { background: linear-gradient(transparent, #00000099 40%, #000000e0); padding-top: 120px; }
