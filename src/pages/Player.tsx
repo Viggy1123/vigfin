@@ -8,7 +8,7 @@ import type Hls from 'hls.js';
 import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
-import { Captions } from '../components/Captions';
+import { Captions, preferredSub } from '../components/Captions';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
@@ -156,8 +156,8 @@ export default function Player() {
         // first load: show what the server actually picked (the user's Jellyfin subtitle preference)
         if (opts.subtitleIndex === undefined) {
           const pref = localStorage.getItem('vigfin.subs');
-          const want = pref && pref !== 'off' && pref !== 'on' ? p.source.MediaStreams?.find((m) => m.Type === 'Subtitle' && m.Language === pref) : undefined;
-          const d = want && want.DeliveryMethod === 'External' ? want.Index : (p.source.DefaultSubtitleStreamIndex ?? -1);
+          const want = pref && pref !== 'off' && pref !== 'on' ? preferredSub(p.source.MediaStreams, pref) : undefined;
+          const d = want ? want.Index : (p.source.DefaultSubtitleStreamIndex ?? -1);
           setSubIdx(d);
           live.current.subIdx = d;
         }
@@ -190,7 +190,7 @@ export default function Player() {
               t.kind = 'subtitles';
               t.label = trackLabel(s);
               t.srclang = s.Language ?? 'und';
-              t.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`;
+              t.dataset.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`; // Captions fetches it when chosen
               t.dataset.index = String(s.Index);
               v.appendChild(t);
             }

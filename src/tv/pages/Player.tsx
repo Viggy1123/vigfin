@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
-import { Captions } from '../../components/Captions';
+import { Captions, preferredSub } from '../../components/Captions';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
 import { setRemotePlayer } from '../../lib/remote';
@@ -128,7 +128,7 @@ export default function Player() {
         if (o.sub === undefined) {
           // same remembered choice as the web player: "off", "on", or a language
           const pref = localStorage.getItem('vigfin.subs');
-          const want = pref && pref !== 'off' && pref !== 'on' ? all.find((m) => m.Type === 'Subtitle' && m.Language === pref && m.DeliveryMethod === 'External') : undefined;
+          const want = pref && pref !== 'off' && pref !== 'on' ? preferredSub(all, pref) : undefined;
           setSub(want?.Index ?? p.source.DefaultSubtitleStreamIndex ?? -1);
         }
         v.querySelectorAll('track').forEach((t) => t.remove());
@@ -138,7 +138,7 @@ export default function Player() {
           t.kind = 'subtitles';
           t.label = label(s);
           t.srclang = s.Language ?? 'und';
-          t.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`;
+          t.dataset.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`; // Captions fetches it when chosen
           t.dataset.index = String(s.Index);
           v.appendChild(t);
         }

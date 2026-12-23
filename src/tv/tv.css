@@ -185,6 +185,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .caps__at--bottom { bottom: 9.2vh; transition: transform 0.2s; }
 .caps--up .caps__at--bottom { transform: translateY(-20vh); }
 .caps__cue { display: table; max-width: 80%; margin: 0.2em auto 0; padding: 0.17em 0.42em; border-radius: 0.24em; background: #0000008c; letter-spacing: -0.012em; color: #fff; white-space: pre-line; }
+.caps__note { font-size: 0.72em; font-weight: 400; }
 .osd { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.2s; background: linear-gradient(0deg, #000e 0%, #0008 28%, #0000 55%); }
 .osd--in { opacity: 1; }
 .osd__bottom { position: absolute; left: 4.5rem; right: 4.5rem; bottom: 3.2rem; }
