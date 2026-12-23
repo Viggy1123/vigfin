@@ -105,7 +105,7 @@ export interface PlaybackPlan {
 
 export async function getPlayback(
   itemId: string,
-  opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number; airplay?: boolean; origin?: string } = {},
+  opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number; airplay?: boolean; base?: string } = {},
 ): Promise<PlaybackPlan> {
   const s = session();
   const info = await jf<{ MediaSources: MediaSource[]; PlaySessionId: string }>(`/Items/${itemId}/PlaybackInfo`, {
@@ -129,7 +129,7 @@ export async function getPlayback(
     },
   });
   // Absolute URLs when handing off to another device (AirPlay): it must reach the server by itself.
-  const base = `${opts.origin ?? ''}${JF}`;
+  const base = opts.base ?? JF;
   const src = info.MediaSources[0];
   if (!src) throw new Error('No playable source');
   // A burned-in (Encode) subtitle forces a transcode even if the file itself could direct play.

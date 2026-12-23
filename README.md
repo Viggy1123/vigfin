@@ -71,7 +71,7 @@ In every other browser the same button opens "Play on a TV" instead: it lists yo
 Why it works here when most web players fail: the Apple TV downloads the video itself, so the player
 1. uses Safari's native HLS instead of a JavaScript player (JavaScript-fed video cannot be AirPlayed),
 2. on hand-off, asks Jellyfin again for a stream the Apple TV plays natively (MP4 or HLS, HEVC, Dolby audio, subtitles inside the stream), and
-3. gives the Apple TV an absolute LAN address (`LAN_ORIGIN` in `docker-compose.yml`, default `http://192.168.86.27:8097`) instead of a hostname it may not resolve. When Vigfin is opened over HTTPS, the TV gets that HTTPS address instead, because Safari blocks plain HTTP video on HTTPS pages.
+3. gives the Apple TV an absolute LAN address (`LAN_ORIGIN` in `docker-compose.yml`, default `http://192.168.86.27:8097`) instead of a hostname it may not resolve. Away from home, where that address doesn't answer, it uses `PUBLIC_ORIGIN` (the server's public HTTPS address, set in `.env`). When Vigfin is opened over HTTPS, the TV gets that HTTPS address instead, because Safari blocks plain HTTP video on HTTPS pages.
 
 ## Apple TV
 

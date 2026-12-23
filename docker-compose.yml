@@ -12,6 +12,9 @@ services:
       SEERR_URL: http://192.168.86.27:5055
       # How an Apple TV on the LAN reaches this app (used for AirPlay hand-off)
       LAN_ORIGIN: http://192.168.86.27:8097
+      # Optional: public HTTPS address of Vigfin or Jellyfin, for AirPlay to a TV away from home.
+      # Set PUBLIC_ORIGIN=https://... in a .env file next to this one.
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     volumes:
       - vigfin-cache:/var/cache/nginx/jfimg
 

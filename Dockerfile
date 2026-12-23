@@ -12,6 +12,7 @@ COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 ENV JELLYFIN_URL=http://192.168.86.27:8096 \
     SEERR_URL=http://192.168.86.27:5055 \
-    LAN_ORIGIN=http://192.168.86.27:8097
+    LAN_ORIGIN=http://192.168.86.27:8097 \
+    PUBLIC_ORIGIN=
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/healthz || exit 1
