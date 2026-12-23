@@ -83,7 +83,7 @@ export default function LiveTv() {
     (async () => {
       try {
         const p = await openChannel(id);
-        if (dead) return closeChannel(p);
+        if (dead) return closeChannel(p, id);
         plan.current = p;
         reach(0.3, 0.6);
         if (!v.canPlayType('application/vnd.apple.mpegurl')) {
@@ -129,7 +129,7 @@ export default function LiveTv() {
     const onHide = () => {
       const p = plan.current;
       plan.current = null;
-      if (p) closeChannel(p);
+      if (p) closeChannel(p, id);
     };
     window.addEventListener('pagehide', onHide);
     return () => {
@@ -141,7 +141,7 @@ export default function LiveTv() {
       hls.current = null;
       v.removeAttribute('src');
       v.load();
-      if (p) closeChannel(p);
+      if (p) closeChannel(p, id);
     };
   }, [id, poke]);
 

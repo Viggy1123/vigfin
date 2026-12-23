@@ -61,7 +61,7 @@ export default function Live() {
     const t = window.setTimeout(async () => {
       try {
         const p = await openChannel(id);
-        if (dead) return closeChannel(p);
+        if (dead) return closeChannel(p, id);
         plan = p;
         detach = attachStream(v, {
           url: p.url,
@@ -75,7 +75,7 @@ export default function Live() {
       }
     }, SETTLE);
     const bye = () => {
-      if (plan) closeChannel(plan);
+      if (plan) closeChannel(plan, id);
       plan = null;
     };
     addEventListener('pagehide', bye);
