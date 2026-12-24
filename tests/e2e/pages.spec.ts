@@ -166,3 +166,36 @@ test('on a phone, the menu on a poster opens along the bottom and Discover is st
   await page.getByRole('menuitem', { name: 'Discover' }).click();
   await expect(page).toHaveURL(/\/discover\/movie/);
 });
+
+test('a library can be narrowed to a genre and a first letter, and Back keeps both', async ({ page, server }) => {
+  await page.goto('/library/lib-movies');
+  await page.getByLabel('Genre').selectOption('Comedy');
+  await expect(page.locator('.page__count')).toHaveText('40');
+  await page.getByRole('button', { name: 'M', exact: true }).click();
+  await expect(page).toHaveURL(/genre=Comedy&letter=M/);
+  await expect(page.locator('.page__count')).toHaveText('40');
+  await page.locator('.vgrid .card').first().click();
+  await expect(page.locator('.detail')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel('Genre')).toHaveValue('Comedy');
+  await page.getByRole('button', { name: 'X', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.locator('.page__count')).toHaveText('301');
+  expect(server.calls('/Items').some((c) => c.query.get('genres') === 'Comedy' && c.query.get('nameStartsWith') === 'M')).toBe(true);
+});
+
+test('a title that was removed says so right away', async ({ page, server }) => {
+  await page.goto('/item/gone');
+  await expect(page.getByText("This isn't here any more")).toBeVisible({ timeout: 2000 });
+  expect(server.calls('/Items/gone')).toHaveLength(1);
+});
+
+test('the ? key lists the player shortcuts, and number keys jump', async ({ page }) => {
+  await page.goto('/play/m0');
+  const at = () => page.evaluate(() => { const v = document.querySelector('video'); return v?.duration ? v.currentTime / v.duration : -1; });
+  await expect.poll(at).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('5');
+  await expect.poll(at).toBeGreaterThan(0.45);
+  await page.keyboard.press('?');
+  await expect(page.getByText('Jump to 0% to 90%')).toBeVisible();
+});

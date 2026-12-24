@@ -57,6 +57,7 @@ sub onViews(event as object)
     end for
     m.links.push({ label: "Live TV", screen: "GuideScreen", params: {} })
     m.links.push({ label: "Watchlist", screen: "GridScreen", params: { title: "Watchlist", watchlist: true } })
+    m.links.push({ label: "Favorites", screen: "GridScreen", params: { title: "Favorites", favorites: true } })
     m.links.push({ label: "Search", screen: "SearchScreen", params: {} })
     m.links.push({ label: "Settings", screen: "settings" })
     names = []

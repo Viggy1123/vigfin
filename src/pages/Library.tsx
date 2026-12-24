@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { PosterCard } from '../components/Cards';
 import { Empty, ErrorState, Spinner } from '../components/Status';
+import { LETTERS, letterQuery } from '../lib/letters';
 import { VirtualGrid } from '../components/VirtualGrid';
 
 const PAGE = 120;
@@ -61,6 +62,8 @@ export default function Library() {
   // kept in the address, so Back from a movie returns to the same list
   const [params, setParams] = useSearchParams();
   const sort = SORTS[params.get('sort') ?? ''] ? params.get('sort')! : 'name';
+  const genre = params.get('genre') ?? '';
+  const letter = params.get('letter');
   const [count, setCount] = useState<number>();
   const unplayed = params.has('unwatched');
   const set = (k: string, v: string | null) =>
@@ -75,7 +78,30 @@ export default function Library() {
   // a library made for both kinds has no type of its own
   const type = lib.data?.CollectionType === 'tvshows' ? 'Series' : lib.data?.CollectionType === 'boxsets' ? 'BoxSet' : lib.data?.CollectionType ? 'Movie' : 'Movie,Series';
   const s = SORTS[sort];
-  const query = { parentId: id, includeItemTypes: type, recursive: true, sortBy: s.by, sortOrder: s.order, ...(unplayed ? { filters: 'IsUnplayed' } : {}) };
+  const query = { parentId: id, includeItemTypes: type, recursive: true, sortBy: s.by, sortOrder: s.order, ...(unplayed ? { filters: 'IsUnplayed' } : {}), ...(genre ? { genres: genre } : {}), ...letterQuery(letter) };
+  const genres = useQuery({ queryKey: ['genres', id, type], queryFn: () => api.genres({ parentId: id, includeItemTypes: type }), enabled: !!lib.data, staleTime: 10 * 60_000 });
+  // letters only help once there is a lot to scroll through
+  const [big, setBig] = useState(!!letter);
+  const onCount = useCallback(
+    (n: number) => {
+      setCount(n);
+      if (n > 60) setBig(true);
+    },
+    [],
+  );
+
+  const empty =
+    genre || letter ? (
+      <div className="nothing">
+        <b>Nothing matches</b>
+        <p>{[letter && (letter === '#' ? 'Starts with a number' : `Starts with ${letter}`), genre, unplayed && 'Unwatched'].filter(Boolean).join(' · ')}</p>
+        <button className="btn" onClick={() => setParams(sort === 'name' ? {} : { sort }, { replace: true })}>
+          Clear filters
+        </button>
+      </div>
+    ) : unplayed ? (
+      <Empty title="You're all caught up" text="Everything here has been watched." />
+    ) : undefined;
 
   return (
     <div className="page">
@@ -91,13 +117,30 @@ export default function Library() {
               </option>
             ))}
           </select>
+          {(genres.data?.length ?? 0) > 1 && (
+            <select value={genre} onChange={(e) => set('genre', e.target.value || null)} aria-label="Genre">
+              <option value="">Genre</option>
+              {genres.data!.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          )}
           <button className={`chip ${unplayed ? 'chip--on' : ''}`} onClick={() => set('unwatched', unplayed ? null : '1')}>
             Unwatched
           </button>
         </div>
       </div>
+      {big && (
+        <div className="letters" role="group" aria-label="First letter">
+          {LETTERS.map((l) => (
+            <button key={l} className={l === letter ? 'on' : ''} aria-pressed={l === letter} aria-label={l === '#' ? 'Numbers' : l} onClick={() => set('letter', l === letter ? null : l)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
       {lib.error && <ErrorState error={lib.error} retry={() => lib.refetch()} />}
-      {lib.data && <ItemGrid query={query} keyBase={['library', id]} onCount={setCount} empty={unplayed ? <Empty title="You're all caught up" text="Everything here has been watched." /> : undefined} />}
+      {lib.data && <ItemGrid query={query} keyBase={['library', id]} onCount={onCount} empty={empty} />}
     </div>
   );
 }

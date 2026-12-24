@@ -26,7 +26,7 @@ function library(): It[] {
     { Id: 'lib-movies', Name: 'Movies', Type: 'CollectionFolder', CollectionType: 'movies' },
     { Id: 'lib-shows', Name: 'Shows', Type: 'CollectionFolder', CollectionType: 'tvshows' },
   ];
-  for (let i = 0; i < 300; i++) all.push({ Id: `m${i}`, Name: `Movie ${String(i).padStart(3, '0')}`, Type: 'Movie', ProductionYear: 2000 + (i % 25), RunTimeTicks: LENGTH, Genres: ['Drama'], ProviderIds: { Tmdb: String(i + 1) } });
+  for (let i = 0; i < 300; i++) all.push({ Id: `m${i}`, Name: `Movie ${String(i).padStart(3, '0')}`, Type: 'Movie', ProductionYear: 2000 + (i % 25), RunTimeTicks: LENGTH, Genres: i < 40 ? ['Comedy'] : ['Drama'], ProviderIds: { Tmdb: String(i + 1) }, ...(i ? {} : { People: [{ Id: 'person-1', Name: 'Pat Actor', Role: 'Lead', Type: 'Actor' }] }) });
   all.push({ Id: 'spider', Name: "Spider-Man's Test", Type: 'Movie', RunTimeTicks: LENGTH });
   for (const s of ['a', 'b']) {
     all.push({ Id: `show-${s}`, Name: `Show ${s.toUpperCase()}`, Type: 'Series', ProductionYear: 2020, Status: 'Ended' });
@@ -78,11 +78,12 @@ export async function startServer() {
       return list(l.slice(0, Number(q.get('limit') ?? 1000)));
     }
     if (p === '/Items/Latest') return { json: items.filter((x) => x.Type === (q.get('parentId') === 'lib-shows' ? 'Series' : 'Movie')).slice(0, 24).map((x) => withUser(x, user)) };
+    if (p === '/Items/Filters') return { json: { Genres: [...new Set(items.filter((x) => q.get('includeItemTypes')?.split(',').includes(x.Type)).flatMap((x) => x.Genres ?? []))] } };
     if (p === '/Items') {
       const types = q.get('includeItemTypes')?.split(',');
       const word = q.get('searchTerm')?.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const l = items.filter((x) => types?.includes(x.Type) && (!word || x.Name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(word)));
-      const found = l.filter((x) => q.get('filters') !== 'Likes' || users[user]?.[x.Id]?.Likes);
+      const l = items.filter((x) => types?.includes(x.Type) && (!q.get('genres') || x.Genres?.includes(q.get('genres')!)) && (!q.get('nameStartsWith') || x.Name.startsWith(q.get('nameStartsWith')!)) && (!q.get('nameLessThan') || x.Name < q.get('nameLessThan')!) && (!word || x.Name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(word)));
+      const found = l.filter((x) => (q.get('filters') !== 'Likes' || users[user]?.[x.Id]?.Likes) && (q.get('filters') !== 'IsFavorite' || users[user]?.[x.Id]?.IsFavorite));
       const from = Number(q.get('startIndex') ?? 0);
       return { json: { Items: found.slice(from, from + Number(q.get('limit') ?? 1000)).map((x) => withUser(x, user)), TotalRecordCount: found.length } };
     }
@@ -111,13 +112,14 @@ export async function startServer() {
     return { status: method === 'GET' ? 404 : 204 };
   }
 
-  function seerr(p: string, q: URLSearchParams): { status?: number; json?: unknown } {
+  function seerr({ path: p, query: q, method }: Call): { status?: number; json?: unknown } {
     if (!options.seerr) return { status: 502 };
     if (p === '/auth/me' || p === '/auth/jellyfin') return { json: { id: 1, displayName: 'tester', permissions: 2 } };
+    if (p === '/request' && method === 'POST') return { json: { id: 1 } };
     if (p === '/request') return { json: { results: Array.from({ length: Number(q.get('take')) }, (_, i) => ({ id: i, status: 2, type: 'movie', media: { tmdbId: 5000 + i, mediaType: 'movie', status: 3 } })) } };
     if (p === '/search/keyword') return { json: { page: 1, totalPages: 1, results: [{ id: 7, name: q.get('query') }] } };
     const one = p.match(/^\/(movie|tv)\/(\d+)$/);
-    if (one) return { json: { id: Number(one[2]), mediaType: one[1], title: `Outside ${one[2]}`, watchProviders: [] } };
+    if (one) return { json: { id: Number(one[2]), mediaType: one[1], title: `Outside ${one[2]}`, watchProviders: [], ...(one[1] === 'tv' ? { seasons: [1, 2, 3].map((n) => ({ seasonNumber: n, episodeCount: 8 })) } : {}) } };
     const page = Number(q.get('page') ?? 1);
     return { json: { page, totalPages: 3, totalResults: 60, results: Array.from({ length: 20 }, (_, i) => ({ id: page * 1000 + i, mediaType: /tv/.test(p) ? 'tv' : 'movie', title: `Outside ${page * 1000 + i}`, overview: 'christmas valentine summer halloween' })) } };
   }
@@ -140,7 +142,7 @@ export async function startServer() {
       const call: Call = { method: req.method!, path: api[2], query: url.searchParams, body: raw ? JSON.parse(raw) : undefined, user: token };
       calls.push(call);
       const forced = Object.entries(options.status).find(([k]) => call.path.includes(k));
-      const r: ReturnType<typeof jellyfin> = forced ? { status: forced[1] } : api[1] === 'jf' ? jellyfin(call) : seerr(call.path, call.query);
+      const r: ReturnType<typeof jellyfin> = forced ? { status: forced[1] } : api[1] === 'jf' ? jellyfin(call) : seerr(call);
       if (r.delay) await new Promise((ok) => setTimeout(ok, r.delay));
       if (r.file === 'broken') {
         res.writeHead(200, { 'Content-Type': 'video/mp4' });

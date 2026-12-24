@@ -74,7 +74,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .rows .scroller { padding-bottom: 30rem; }
 .row { position: relative; padding: 0.3rem 4.5rem 1.4rem; }
 .row h2 { margin-bottom: 1rem; }
-.track { display: flex; }
+.track { display: flex; align-items: flex-start; }
 .card { position: relative; display: block; flex: none; margin-right: 1.3rem; }
 .card--land { width: 17.6rem; }
 .card--poster { width: 10.9rem; }

@@ -5,7 +5,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 ## Features
 
 - Home: Continue Watching, Next Up, Recently Added per library, My Requests, Discover Movies and TV
-- Libraries with sorting and an Unwatched filter, virtualized so huge libraries scroll smoothly
+- Libraries with sorting, genre, first letter and Unwatched filters, virtualized so huge libraries scroll smoothly
 - Movie, show and episode pages: logo, ratings, ends-at time, file size, video/audio/subtitle info, credits, cast, seasons and episodes, More Like This
 - Streaming availability (US) from Seerr on every movie and show page
 - Requests (mine or everyone's), Discover pages, request button with status, "Watch now" once available

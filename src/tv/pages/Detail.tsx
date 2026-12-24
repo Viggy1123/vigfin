@@ -38,7 +38,8 @@ function Body({ item, next }: { item: Item; next?: Item }) {
   const logo = logoImage(item, 700);
   useAutoFocus();
   const play = (it: Item, from?: number) => nav(`/play/${it.Id}${from ? `?t=${from}` : ''}`);
-  const cast = (item.People ?? []).filter((p) => p.Type === 'Actor').slice(0, 5).map((p) => p.Name);
+  const actors = (item.People ?? []).filter((p) => p.Type === 'Actor' || p.Type === 'GuestStar').slice(0, 20);
+  const cast = actors.slice(0, 5).map((p) => p.Name);
   return (
     <div className="detail">
       <Pic src={backdropImage(item, 1920)} className="detail__bg" />
@@ -129,6 +130,19 @@ function Body({ item, next }: { item: Item; next?: Item }) {
                     {e.Name}
                   </span>
                   <span className="card__s">{runtime(e.RunTimeTicks)}</span>
+                </button>
+              ))}
+            </Row>
+          )}
+          {!!actors.length && (
+            <Row id="cast" title="Cast" kind="poster">
+              {actors.map((p) => (
+                <button key={p.Id + p.Role} className="card card--poster" data-fid={`cast:${p.Id}`} onClick={() => nav(`/person/${p.Id}`)}>
+                  <span className="card__art">
+                    <Pic src={p.PrimaryImageTag ? imageUrl(p.Id, 'Primary', { tag: p.PrimaryImageTag, width: 340 }) : undefined} name={p.Name} />
+                  </span>
+                  <span className="card__t">{p.Name}</span>
+                  <span className="card__s">{p.Role}</span>
                 </button>
               ))}
             </Row>

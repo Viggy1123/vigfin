@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../api/jellyfin';
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
 import { Captions } from '../../components/Captions';
-import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../../lib/subtitles';
+import { firstRequest, isBurned, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../../lib/subtitles';
 import { PartyOverlay } from '../../components/PartyOverlay';
 import { INextEp, IParty, IPause, IPlay } from '../../components/Icons';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
+import { trackLabel } from '../../lib/tracks';
 import { refreshUserData } from '../../lib/refresh';
 import { markUnplayable } from '../../api/playback';
 import { setRemotePlayer } from '../../lib/remote';
@@ -23,10 +24,6 @@ import { clock, Menu, type MenuOption } from '../ui';
 
 const SKIP: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap', Preview: 'Skip Preview', Commercial: 'Skip Ad', Outro: 'Skip Credits' };
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const label = (s: MediaStream) => {
-  const n = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
-  return s.Type === 'Subtitle' && isForced(s) ? `${n.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : n;
-};
 
 export default function Player() {
   const { id = '' } = useParams();
@@ -161,7 +158,7 @@ export default function Player() {
           if (s.Type !== 'Subtitle' || s.DeliveryMethod !== 'External' || !s.DeliveryUrl) continue;
           const t = document.createElement('track');
           t.kind = 'subtitles';
-          t.label = label(s);
+          t.label = trackLabel(s);
           t.srclang = s.Language ?? 'und';
           t.dataset.src = s.DeliveryUrl.startsWith('http') ? s.DeliveryUrl : `${JF}${s.DeliveryUrl}`; // Captions fetches it when chosen
           t.dataset.index = String(s.Index);
@@ -361,11 +358,11 @@ export default function Player() {
     if (server) load({ audio, sub: n }); // picture subtitles are drawn into the video by the server
   };
   const options: Record<NonNullable<typeof menu>, () => { title: string; options: MenuOption[] }> = {
-    subs: () => ({ title: 'Subtitles', options: [{ label: 'Off', on: subsOff, pick: () => pickSub(-1) }, ...subs.map((s) => ({ label: label(s), on: s.Index === sub, pick: () => pickSub(s.Index) }))] }),
+    subs: () => ({ title: 'Subtitles', options: [{ label: 'Off', on: subsOff, pick: () => pickSub(-1) }, ...subs.map((s) => ({ label: trackLabel(s, streams), on: s.Index === sub, pick: () => pickSub(s.Index) }))] }),
     audio: () => ({
       title: 'Audio',
       options: audios.map((s) => ({
-        label: label(s),
+        label: trackLabel(s, streams),
         on: s.Index === audio,
         pick: () => {
           setMenu(null);
