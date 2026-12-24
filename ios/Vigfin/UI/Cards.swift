@@ -228,15 +228,9 @@ struct Row<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { more?() } label: {
-                HStack(spacing: 9) {
-                    if let c = app.theme.rowMark { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 18) }
-                    Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1)
-                    if more != nil { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(app.theme.muted) }
-                }
+            Group {
+                if let more { Button(action: more) { heading }.buttonStyle(.plain) } else { heading }
             }
-            .buttonStyle(.plain)
-            .allowsHitTesting(more != nil)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -245,6 +239,14 @@ struct Row<Content: View>: View {
                 }
                 .padding(.horizontal, 16)
             }
+        }
+    }
+
+    private var heading: some View {
+        HStack(spacing: 9) {
+            if let c = app.theme.rowMark { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 18) }
+            Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1)
+            if more != nil { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(app.theme.muted) }
         }
     }
 }
