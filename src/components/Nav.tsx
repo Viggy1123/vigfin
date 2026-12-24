@@ -102,16 +102,18 @@ function links(theme: ThemeId, movies?: string, shows?: string, hasLive?: boolea
   }
 }
 
-const VIG_MORE: L[] = [
+const VIG_MORE: (L & { phone?: boolean })[] = [
+  // on phones the links above are hidden and Live TV takes Discover's place in the tab bar
+  { to: '/discover/movie', label: 'Discover', icon: <DiscIcon />, phone: true },
   { to: '/watchlist', label: 'Watchlist', icon: <IBookmark /> },
   { to: '/collections', label: 'Collections', icon: <CollIcon /> },
 ];
 
-function MoreMenu({ items }: { items: L[] }) {
+function MoreMenu({ items }: { items: typeof VIG_MORE }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
-  const active = items.some((i) => pathname.startsWith(i.to));
+  const active = items.some((i) => !i.phone && pathname.startsWith(i.to));
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -133,7 +135,7 @@ function MoreMenu({ items }: { items: L[] }) {
       {open && (
         <div className="menu nav__moremenu" role="menu">
           {items.map((i) => (
-            <NavLink key={i.to} to={i.to} role="menuitem" className="menu__item nav__moreitem">
+            <NavLink key={i.to} to={i.to} role="menuitem" className={`menu__item nav__moreitem ${i.phone ? 'phone-only' : ''}`}>
               {i.icon} {i.label}
             </NavLink>
           ))}

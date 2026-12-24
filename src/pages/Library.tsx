@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { PosterCard } from '../components/Cards';
-import { ErrorState, Spinner } from '../components/Status';
+import { Empty, ErrorState, Spinner } from '../components/Status';
 import { VirtualGrid } from '../components/VirtualGrid';
 
 const PAGE = 120;
@@ -17,7 +17,7 @@ const SORTS: Record<string, { label: string; by: string; order: 'Ascending' | 'D
   random: { label: 'Random', by: 'Random', order: 'Ascending' },
 };
 
-export function ItemGrid({ query, keyBase }: { query: Record<string, string | boolean | number>; keyBase: unknown[] }) {
+export function ItemGrid({ query, keyBase, empty, onCount }: { query: Record<string, string | boolean | number>; keyBase: unknown[]; empty?: ReactNode; onCount?: (n: number) => void }) {
   const random = query.sortBy === 'Random';
   const q = useInfiniteQuery({
     // apart from the other lists, so marking something watched doesn't shuffle the page again
@@ -34,9 +34,13 @@ export function ItemGrid({ query, keyBase }: { query: Record<string, string | bo
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.Items) ?? [], [q.data]);
   // once everything has loaded, count what really came
   const total = q.hasNextPage ? (q.data?.pages[0]?.TotalRecordCount ?? 0) : items.length;
+  const count = q.data ? total : undefined;
+  useEffect(() => {
+    if (count !== undefined) onCount?.(count);
+  }, [count, onCount]);
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
-  if (!total) return <p className="empty">Nothing here yet.</p>;
+  if (!total) return empty ?? <Empty title="Nothing here yet" />;
   return (
     <VirtualGrid<Item>
       items={items}
@@ -57,6 +61,7 @@ export default function Library() {
   // kept in the address, so Back from a movie returns to the same list
   const [params, setParams] = useSearchParams();
   const sort = SORTS[params.get('sort') ?? ''] ? params.get('sort')! : 'name';
+  const [count, setCount] = useState<number>();
   const unplayed = params.has('unwatched');
   const set = (k: string, v: string | null) =>
     setParams(
@@ -75,7 +80,9 @@ export default function Library() {
   return (
     <div className="page">
       <div className="page__head">
-        <h1>{lib.data?.Name ?? ''}</h1>
+        <h1>
+          {lib.data?.Name ?? ''} {count ? <small className="page__count">{count.toLocaleString()}</small> : null}
+        </h1>
         <div className="toolbar">
           <select value={sort} onChange={(e) => set('sort', e.target.value === 'name' ? null : e.target.value)} aria-label="Sort">
             {Object.entries(SORTS).map(([k, v]) => (
@@ -90,7 +97,7 @@ export default function Library() {
         </div>
       </div>
       {lib.error && <ErrorState error={lib.error} retry={() => lib.refetch()} />}
-      {lib.data && <ItemGrid query={query} keyBase={['library', id]} />}
+      {lib.data && <ItemGrid query={query} keyBase={['library', id]} onCount={setCount} empty={unplayed ? <Empty title="You're all caught up" text="Everything here has been watched." /> : undefined} />}
     </div>
   );
 }

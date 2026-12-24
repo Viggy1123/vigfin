@@ -3,6 +3,7 @@
   <script type="text/brightscript" uri="GridScreen.brs" />
   <children>
     <Label id="title" translation="[90,60]" width="900" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <Label id="count" translation="[1430,76]" width="400" horizAlign="right" font="font:SmallBoldSystemFont" color="#A9A9B6" />
     <ButtonRow id="sorts" translation="[90,140]" />
     <MarkupGrid id="grid" translation="[90,240]" itemComponentName="Card" itemSize="[222,409]" itemSpacing="[31,26]" numColumns="7" numRows="2" vertFocusAnimationStyle="fixedFocus" />
     <Label id="note" translation="[0,560]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="#A9A9B6" text="Loading" />

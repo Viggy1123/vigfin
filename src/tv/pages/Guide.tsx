@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { channelLogo, chNum, live, programImage, programSub, type Channel, type Program } from '../../api/livetv';
 import { useAutoFocus } from '../focus';
-import { Pic, Spinner } from '../ui';
+import { clock, Pic, Spinner } from '../ui';
 
 const HALF = 30 * 60_000;
 const SPAN = 3 * 60 * 60_000; // hours shown across
 const ms = (s: string) => new Date(s).getTime();
-export const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export default function Guide() {
   const nav = useNavigate();

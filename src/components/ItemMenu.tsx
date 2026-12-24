@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, JF, session, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
+import { api, episodeLabel, JF, posterImage, session, yearRange, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
+import { IChevL } from './Icons';
+import { Img } from './Img';
 import { useBack } from '../lib/back';
 import { copyText } from '../lib/clipboard';
 import { refreshUserData } from '../lib/refresh';
@@ -109,6 +111,15 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
           <div className="im__toast">{toast}</div>
         ) : view === 'main' ? (
           <>
+            <div className="im__head">
+              <div className="im__pic">
+                <Img src={posterImage(item, 120)} />
+              </div>
+              <div>
+                <b>{it.Type === 'Episode' ? (it.SeriesName ?? it.Name) : it.Name}</b>
+                <small>{it.Type === 'Episode' ? `${episodeLabel(it)} ${it.Name}` : yearRange(it)}</small>
+              </div>
+            </div>
             <Btn onClick={() => play()}>{u.PlaybackPositionTicks ? `Resume (${Math.floor(u.PlaybackPositionTicks / TICKS_PER_SEC / 60)}m)` : playable ? 'Play' : 'Open'}</Btn>
             {playable && !!u.PlaybackPositionTicks && <Btn onClick={() => play(true)}>Play from start</Btn>}
             {(resume || !!u.PlaybackPositionTicks) && <Btn onClick={run(() => api.hideFromResume(it.Id), 'Removed from Continue Watching')}>Remove from Continue Watching</Btn>}
@@ -148,7 +159,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
         ) : view === 'collection' || view === 'playlist' ? (
           <>
             <button className="im__back" onClick={() => setView('main')}>
-              ‹ {view === 'collection' ? 'Add to collection' : 'Add to playlist'}
+              <IChevL /> {view === 'collection' ? 'Add to collection' : 'Add to playlist'}
             </button>
             <form
               className="im__new"
@@ -177,7 +188,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
         ) : view === 'info' ? (
           <>
             <button className="im__back" onClick={() => setView('main')}>
-              ‹ Media info
+              <IChevL /> Media info
             </button>
             <div className="im__info">
               {src ? (

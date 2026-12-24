@@ -83,7 +83,7 @@ function SeerrRowBody({ title, k, fn, landscape, href }: SeerrRowProps) {
   return (
     <Row title={title} kind={landscape ? 'land' : 'poster'} loading={q.isLoading} href={href}>
       {list.map((r) => (
-        <SeerrCard key={`${r.mediaType}${r.id}`} r={r} landscape={landscape} />
+        <SeerrCard key={`${r.mediaType}${r.id}`} r={r} landscape={landscape} mixed={k === 'trending'} />
       ))}
     </Row>
   );

@@ -5,7 +5,7 @@ import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type L
 import { useBack, useKeys } from '../keys';
 import { keepScreenOn } from '../platform';
 import { attachStream } from '../stream';
-import { clock } from './Guide';
+import { clock } from '../ui';
 
 const ms = (s: string) => new Date(s).getTime();
 /** Let someone run through channels before the server starts encoding one. */

@@ -2,16 +2,47 @@ import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { episodeLabel, landscapeArt, posterImage, yearRange, type Item } from '../api/jellyfin';
 import { MediaStatus, titleOf, tmdbImg, yearOf, type SeerrResult } from '../api/seerr';
+import { BCheck, ICheck } from '../components/Icons';
 import { focusEl, savedFid, useAutoFocus } from './focus';
 import { useKeys } from './keys';
 
+export const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const Spinner = () => <div className="spin" />;
 
-export function Pic({ src, className = '' }: { src?: string; className?: string }) {
+export function Pic({ src, className = '', name }: { src?: string; className?: string; /** shown when there is no picture */ name?: string }) {
   const [state, setState] = useState<'' | 'in' | 'bad'>('');
   useEffect(() => setState(''), [src]);
-  if (!src || state === 'bad') return null;
+  if (!src || state === 'bad') return name ? <span className="card__noart">{name}</span> : null;
   return <img key={src} src={src} alt="" decoding="async" className={`pic ${state} ${className}`} onLoad={() => setState('in')} onError={() => setState('bad')} />;
+}
+
+/** Full-screen art: the last picture stays until the next one is ready, so it never flashes to black in between. */
+export function Backdrop({ src, className }: { src?: string; className: string }) {
+  const [under, setUnder] = useState<string>();
+  const [ready, setReady] = useState<string>();
+  if (!src) return null;
+  return (
+    <>
+      {under && under !== src && <img src={under} alt="" className={`pic in ${className}`} />}
+      <img
+        key={src}
+        src={src}
+        alt=""
+        decoding="async"
+        className={`pic ${ready === src ? 'in' : ''} ${className}`}
+        onLoad={() => setReady(src)}
+        onError={() => setUnder(undefined)}
+        onTransitionEnd={() => setUnder(src)}
+      />
+    </>
+  );
+}
+
+/** Title artwork, or the title itself when there is none or it doesn't load. */
+export function Logo({ src, className, children }: { src?: string; className: string; children?: ReactNode }) {
+  const [bad, setBad] = useState<string>();
+  if (!src || bad === src) return <>{children}</>;
+  return <img className={className} src={src} alt="" onError={() => setBad(src)} />;
 }
 
 /** What the big picture at the top of Home shows for the focused card. */
@@ -20,7 +51,7 @@ export interface Focused {
   seerr?: SeerrResult;
 }
 
-export const ItemCard = memo(function ItemCard({ it, kind, fid, onFocus }: { it: Item; kind: 'land' | 'poster'; fid: string; onFocus?: (f: Focused) => void }) {
+export const ItemCard = memo(function ItemCard({ it, kind, fid, first, onFocus }: { it: Item; kind: 'land' | 'poster'; fid: string; /** where a page starts */ first?: boolean; onFocus?: (f: Focused) => void }) {
   const nav = useNavigate();
   const land = kind === 'land';
   const art = land ? landscapeArt(it, 480) : { src: posterImage(it, 340), logo: undefined };
@@ -28,12 +59,11 @@ export const ItemCard = memo(function ItemCard({ it, kind, fid, onFocus }: { it:
   const u = it.UserData;
   const to = it.Type === 'BoxSet' ? `/collection/${it.Id}` : `/item/${it.Id}`;
   return (
-    <button className={`card card--${kind}`} data-fid={fid} onClick={() => nav(to)} onFocus={() => onFocus?.({ item: it })}>
+    <button className={`card card--${kind}`} data-fid={fid} data-autofocus={first ? '' : undefined} onClick={() => nav(to)} onFocus={() => onFocus?.({ item: it })}>
       <span className="card__art">
-        <Pic src={art.src} />
-        {art.logo && <img className="card__logo" src={art.logo} alt="" />}
-        {!art.src && <span className="card__noart">{it.Name}</span>}
-        {u?.Played ? <i className="tick">✓</i> : u?.UnplayedItemCount ? <i className="count">{u.UnplayedItemCount > 99 ? '99+' : u.UnplayedItemCount}</i> : null}
+        <Pic src={art.src} name={ep ? (it.SeriesName ?? it.Name) : it.Name} />
+        <Logo className="card__logo" src={art.logo} />
+        {u?.Played ? <i className="tick"><BCheck /></i> : u?.UnplayedItemCount ? <i className="count">{u.UnplayedItemCount > 99 ? '99+' : u.UnplayedItemCount}</i> : null}
         {!u?.Played && !!u?.PlayedPercentage && (
           <span className="bar">
             <span style={{ transform: `scaleX(${Math.min(100, u.PlayedPercentage) / 100})` }} />
@@ -54,9 +84,8 @@ export const RequestableCard = memo(function RequestableCard({ r, fid, onFocus }
   return (
     <button className="card card--poster" data-fid={fid} onClick={() => nav(`/discover/${r.mediaType}/${r.id}`)} onFocus={() => onFocus?.({ seerr: r })}>
       <span className="card__art">
-        <Pic src={tmdbImg(r.posterPath, 'w342')} />
-        {!r.posterPath && <span className="card__noart">{titleOf(r)}</span>}
-        {have ? <i className="tick">✓</i> : asked ? <i className="count">Requested</i> : null}
+        <Pic src={tmdbImg(r.posterPath, 'w342')} name={titleOf(r)} />
+        {have ? <i className="tick"><BCheck /></i> : asked ? <i className="count">Requested</i> : null}
       </span>
       <span className="card__t">{titleOf(r)}</span>
       <span className="card__s">{yearOf(r)}</span>
@@ -158,7 +187,7 @@ export function Menu({ title, options, onClose, children }: { title: string; opt
               <div data-row key={i}>
                 <button className={`opt ${o.on ? 'opt--on' : ''}`} data-autofocus={i === sel ? '' : undefined} onClick={o.pick}>
                   <span>{o.label}</span>
-                  {o.on && <b>✓</b>}
+                  {o.on && <ICheck />}
                 </button>
               </div>
             ))}

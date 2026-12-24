@@ -4,7 +4,7 @@ import { api, backdropImage, episodeLabel, logoImage, runtime, yearRange, type I
 import { seerr, titleOf, tmdbImg, yearOf } from '../../api/seerr';
 import { useSeerrUser } from '../../lib/useSeerr';
 import { useAutoFocus } from '../focus';
-import { ItemCard, Pic, RequestableCard, Row, Spinner, type Focused } from '../ui';
+import { Backdrop, ItemCard, Logo, RequestableCard, Row, Spinner, type Focused } from '../ui';
 
 function ItemsRow({ id, title, items, kind = 'land', loading, onFocus }: { id: string; title: string; items?: Item[]; kind?: 'land' | 'poster'; loading?: boolean; onFocus: (f: Focused) => void }) {
   if (!loading && !items?.length) return null;
@@ -25,8 +25,6 @@ export function Hero({ f }: { f: Focused | null }) {
   const r = f?.seerr;
   const bg = it ? backdropImage(it, 1920) : tmdbImg(r?.backdropPath, 'w1280');
   const logo = it && logoImage(it, 640);
-  const [logoBad, setLogoBad] = useState(false);
-  useEffect(() => setLogoBad(false), [logo]);
   const title = it ? (it.Type === 'Episode' ? (it.SeriesName ?? it.Name) : it.Name) : r ? titleOf(r) : '';
   const meta = it
     ? [it.Type === 'Episode' && `${episodeLabel(it)} ${it.Name}`, it.CommunityRating && `★ ${it.CommunityRating.toFixed(1)}`, yearRange(it), it.OfficialRating, it.Type !== 'Series' && runtime(it.RunTimeTicks), it.Genres?.slice(0, 2).join(', ')]
@@ -35,10 +33,12 @@ export function Hero({ f }: { f: Focused | null }) {
       : [];
   return (
     <div className="hero">
-      <Pic src={bg} className="hero__bg" />
+      <Backdrop src={bg} className="hero__bg" />
       <div className="hero__shade" />
       <div className="hero__text">
-        {logo && !logoBad ? <img className="hero__logo" src={logo} alt="" onError={() => setLogoBad(true)} /> : <h1>{title}</h1>}
+        <Logo className="hero__logo" src={logo || undefined}>
+          <h1>{title}</h1>
+        </Logo>
         <p className="meta">{meta.filter(Boolean).join('  ·  ')}</p>
         <p className="over">{it?.Overview ?? r?.overview}</p>
       </div>

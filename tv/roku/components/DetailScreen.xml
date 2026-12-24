@@ -2,7 +2,7 @@
 <component name="DetailScreen" extends="BaseScreen">
   <script type="text/brightscript" uri="DetailScreen.brs" />
   <children>
-    <Poster id="bg" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.35" />
+    <Backdrop id="bg" />
     <Label id="title" translation="[90,120]" width="1500" font="font:LargeBoldSystemFont" color="#F4F4F6" />
     <Label id="meta" translation="[90,200]" width="1500" font="font:SmallBoldSystemFont" color="#A9A9B6" />
     <Label id="over" translation="[90,255]" width="1150" wrap="true" maxLines="4" font="font:SmallSystemFont" color="#E4E4EA" />

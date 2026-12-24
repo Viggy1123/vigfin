@@ -1,4 +1,5 @@
 import { useBack } from '../lib/back';
+import { hasKeys } from '../lib/input';
 import { useDragScroll } from '../lib/dragScroll';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -6,8 +7,9 @@ import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, episodeLabel, imageUrl, landscapeArt, logoImage, runtime, yearRange, TICKS_PER_SEC, type Item } from '../api/jellyfin';
 import { seerr, tmdbImg } from '../api/seerr';
 import { LandscapeCard, PosterCard } from '../components/Cards';
-import { IPlay, IStar } from '../components/Icons';
+import { BCheck, ICheck, IClose, IEye, IHeart, IMore, IPlay, IPlus, IStar } from '../components/Icons';
 import { Img } from '../components/Img';
+import { Logo } from '../components/Logo';
 import { Row } from '../components/Row';
 import { Spinner } from '../components/Status';
 import { openItemMenu } from '../lib/itemMenu';
@@ -98,21 +100,21 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
     <div className="nf-detail">
       <div className="nf-modal">
         <button className="nf-close" onClick={leave} aria-label="Close">
-          ✕
+          <IClose />
         </button>
         <div className="nf-hero">
           <Img src={backdropImage(item, 1280)} eager />
           <div className="nf-hero__shade" />
           <div className="nf-hero__content">
-            {logo ? <img className="nf-hero__logo" src={logo} alt={item.Name} /> : <h1 className="nf-hero__title">{item.Name}</h1>}
+            <Logo className="nf-hero__logo" src={logo} alt={item.Name}><h1 className="nf-hero__title">{item.Name}</h1></Logo>
             <div className="nf-hero__buttons">
               {playId && (
-                <button className="btn btn--play nf-playbtn" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus>
+                <button className="btn btn--play nf-playbtn" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus={hasKeys}>
                   <IPlay /> {resumeTicks ? 'Resume' : 'Play'}
                 </button>
               )}
               <button className="hp__circle" title={u.Likes ? 'Remove from My List' : 'Add to My List'} onClick={() => toggle.mutate('watch')}>
-                {u.Likes ? '✓' : '+'}
+                {u.Likes ? <ICheck /> : <IPlus />}
               </button>
               <button className={`hp__circle ${u.IsFavorite ? 'on' : ''}`} title="Favorite" onClick={() => toggle.mutate('fav')}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill={u.IsFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden>
@@ -120,9 +122,7 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 </svg>
               </button>
               <button className="hp__circle" title={u.Played ? 'Mark unwatched' : 'Mark watched'} onClick={() => toggle.mutate('played')}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={u.Played ? '#46d369' : 'currentColor'} strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-                  <path d="m5 12.5 4.5 4.5L19 7.5" />
-                </svg>
+                <IEye on={u.Played} />
               </button>
             </div>
           </div>
@@ -232,7 +232,7 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
                   <Link key={s.Id} to={`/item/${s.Id}`} className="nf-more__card">
                     <div className="nf-more__img">
                       <Img src={art.src} />
-                      {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" />}
+                      <Logo className="card__logo" src={art.logo} lazy>{!/\/Images\/Thumb/.test(art.src ?? '') && <span className="card__titleart">{s.Name}</span>}</Logo>
                       {!!s.RunTimeTicks && s.Type === 'Movie' ? <span className="nf-more__dur">{runtime(s.RunTimeTicks)}</span> : null}
                     </div>
                     <div className="nf-more__body">
@@ -312,25 +312,25 @@ function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
   const vb = videoBadge(item);
   const audio = langs(item, 'Audio');
   const subs = langs(item, 'Subtitle');
-  const line = [item.Genres?.[0], yearRange(item), isSeries ? (item.ChildCount ? `${item.ChildCount} Seasons` : '') : runtime(item.RunTimeTicks)].filter(Boolean).join(' · ');
+  const line = [item.Genres?.[0], yearRange(item), isSeries ? (item.ChildCount ? `${item.ChildCount} Season${item.ChildCount > 1 ? 's' : ''}` : '') : runtime(item.RunTimeTicks)].filter(Boolean).join(' · ');
   return (
     <div className="ap-detail">
       <div className="ap-hero">
         <Img src={backdropImage(item, 1920)} eager />
         <div className="ap-hero__shade" />
         <div className="ap-hero__content">
-          {logo ? <img className="ap-hero__logo" src={logo} alt={item.Name} /> : <h1 className="ap-hero__title">{item.Name}</h1>}
+          <Logo className="ap-hero__logo" src={logo} alt={item.Name}><h1 className="ap-hero__title">{item.Name}</h1></Logo>
           <div className="ap-hero__row">
             {playId && (
-              <button className="btn btn--play ap-play" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus>
+              <button className="btn btn--play ap-play" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus={hasKeys}>
                 <IPlay /> {resumeTicks ? 'Resume' : isSeries && next ? `Play ${episodeLabel(next).replace(':', ', ')}` : 'Play'}
               </button>
             )}
             <button className="mb-circle" title={u.Likes ? 'Remove from Up Next' : 'Add to Up Next'} onClick={() => toggle.mutate('watch')}>
-              {u.Likes ? '✓' : '+'}
+              {u.Likes ? <ICheck /> : <IPlus />}
             </button>
             <button className="mb-circle" title="Favorite" onClick={() => toggle.mutate('fav')}>
-              {u.IsFavorite ? '♥' : '♡'}
+              <IHeart on={u.IsFavorite} />
             </button>
             <button
               className="mb-circle"
@@ -340,7 +340,7 @@ function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 openItemMenu({ item, x: r.left, y: r.bottom + 8 });
               }}
             >
-              ⋯
+              <IMore />
             </button>
           </div>
           <div className="ap-hero__text">
@@ -493,7 +493,7 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
         </div>
         <div className="pv-hero__shade" />
         <div className="pv-hero__content">
-          {logo ? <img className="pv-hero__logo" src={logo} alt={item.Name} /> : <h1 className="pv-hero__title">{item.Name}</h1>}
+          <Logo className="pv-hero__logo" src={logo} alt={item.Name}><h1 className="pv-hero__title">{item.Name}</h1></Logo>
           {isSeries && ep.seasons.length > 0 && <div className="pv-season">{ep.seasons.find((s) => s.Id === ep.current)?.Name}</div>}
           <div className="pv-meta">
             {item.CommunityRating ? (
@@ -508,10 +508,10 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
             {item.OfficialRating && <span className="pv-box">{item.OfficialRating}</span>}
           </div>
           <p className="pv-overview">{item.Overview}</p>
-          <div className="pv-included">✓ In your library</div>
+          <div className="pv-included"><BCheck /> In your library</div>
           <div className="pv-buttons">
             {playId && (
-              <button className="pv-play" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus>
+              <button className="pv-play" onClick={() => nav(playHref(playId, resumeTicks)!)} autoFocus={hasKeys}>
                 <IPlay />
                 <span>
                   {resumeTicks ? 'Resume' : isSeries && next ? `Play ${episodeLabel(next).replace(':', ' ').replace('E', 'E')}` : 'Play'}
@@ -520,15 +520,13 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
               </button>
             )}
             <button className="mb-circle" title={u.Likes ? 'Remove from My Stuff' : 'Add to My Stuff'} onClick={() => toggle.mutate('watch')}>
-              {u.Likes ? '✓' : '+'}
+              {u.Likes ? <ICheck /> : <IPlus />}
             </button>
             <button className="mb-circle" title={u.Played ? 'Mark unwatched' : 'Mark watched'} onClick={() => toggle.mutate('played')}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={u.Played ? '#1a98ff' : 'currentColor'} strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-                <path d="m5 12.5 4.5 4.5L19 7.5" />
-              </svg>
+              <IEye on={u.Played} />
             </button>
             <button className="mb-circle" title="Favorite" onClick={() => toggle.mutate('fav')}>
-              {u.IsFavorite ? '♥' : '♡'}
+              <IHeart on={u.IsFavorite} />
             </button>
             <button
               className="mb-circle"
@@ -538,7 +536,7 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 openItemMenu({ item, x: r.left, y: r.bottom + 8 });
               }}
             >
-              ⋯
+              <IMore />
             </button>
           </div>
           <ProviderLogos item={item} />

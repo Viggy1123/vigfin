@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { seerr } from '../api/seerr';
 import { RequestCard } from '../components/RequestCard';
-import { ErrorState, Spinner } from '../components/Status';
+import { IDownload } from '../components/Icons';
+import { Empty, ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
 
 export default function Requests() {
@@ -38,13 +39,14 @@ export default function Requests() {
         <Spinner />
       ) : q.error ? (
         <ErrorState error={q.error} retry={() => q.refetch()} />
+      ) : !q.data?.results.length ? (
+        <Empty icon={<IDownload />} title="No requests yet" text="Find something in Discover and ask for it." />
       ) : (
         <div className="grid grid--land">
           {q.data?.results.map((r) => (
             <RequestCard key={r.id} req={r} showUser={all} />
           ))}
-          {!q.data?.results.length && <p className="empty">No requests yet. Find something in Discover.</p>}
-        </div>
+          </div>
       )}
     </div>
   );

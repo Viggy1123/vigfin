@@ -11,7 +11,20 @@ sub onContent()
     m.name.text = c.title
     m.title.text = c.title
     m.sub.text = c.subtitle
-    m.tick.visible = c.played = true
+    ' a check when watched, or how many episodes are left
+    left = 0
+    if c.unplayed <> invalid then left = c.unplayed
+    if c.played = true
+        m.tick.text = "✓"
+        m.tickBack.color = "#000000CC"
+    else if left > 99
+        m.tick.text = "99+"
+        m.tickBack.color = "#8B5CF6"
+    else
+        m.tick.text = left.ToStr()
+        m.tickBack.color = "#8B5CF6"
+    end if
+    m.tick.visible = c.played = true or left > 0
     m.tickBack.visible = m.tick.visible
     layout()
 end sub
@@ -36,8 +49,8 @@ sub layout()
     m.title.width = w
     m.sub.translation = [0, h + 44]
     m.sub.width = w
-    m.tickBack.translation = [w - 48, 8]
-    m.tick.translation = [w - 48, 8]
+    m.tickBack.translation = [w - 60, 8]
+    m.tick.translation = [w - 60, 8]
     on = c.progress > 0 and c.played <> true
     m.track.visible = on
     m.bar.visible = on

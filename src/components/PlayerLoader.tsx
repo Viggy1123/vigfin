@@ -1,5 +1,6 @@
 import { backdropImage, logoImage, type Item } from '../api/jellyfin';
 import { useTheme } from '../lib/theme';
+import { Logo } from './Logo';
 
 /**
  * Full-screen "starting playback" screen, styled per theme: dimmed backdrop, the title art,
@@ -15,7 +16,7 @@ export function PlayerLoader({ item }: { item?: Item }) {
       {art && <img className="ploader__bg" src={art} alt="" decoding="async" />}
       <div className="ploader__shade" />
       <div className="ploader__center">
-        {logo ? <img className="ploader__logo" src={logo} alt={title} /> : title ? <div className="ploader__title">{title}</div> : null}
+        <Logo className="ploader__logo" src={logo} alt={title}>{title && <div className="ploader__title">{title}</div>}</Logo>
         {item?.Type === 'Episode' && <div className="ploader__ep">{item.Name}</div>}
         <div className="ploader__spin" aria-label="Loading">
           {theme === 'apple' ? Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg)`, animationDelay: `${(i - 12) / 12}s` }} />) : null}

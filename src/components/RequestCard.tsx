@@ -2,10 +2,11 @@ import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, landscapeArt } from '../api/jellyfin';
-import { seerr, tmdbImg, titleOf, yearOf, requestStatusLabel, MediaStatus, type SeerrRequest } from '../api/seerr';
+import { seerr, tmdbImg, titleOf, yearOf, requestStatusLabel, MediaStatus, RequestStatus, type SeerrRequest } from '../api/seerr';
 import { useNear } from '../lib/useNear';
 import { Img } from './Img';
-import { IStar } from './Icons';
+import { Logo } from './Logo';
+import { BCheck, IStar } from './Icons';
 
 /** A request only carries the TMDB id, so each card fetches (and caches) its own details. */
 export const RequestCard = memo(function RequestCard({ req, showUser }: { req: SeerrRequest; showUser?: boolean }) {
@@ -29,7 +30,7 @@ export const RequestCard = memo(function RequestCard({ req, showUser }: { req: S
         {art?.src ? (
           <>
             <Img src={art.src} alt="" />
-            {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" decoding="async" />}
+            <Logo className="card__logo" src={art.logo} lazy>{!!d.data && !/\/Images\/Thumb/.test(art.src) && <span className="card__titleart">{titleOf(d.data)}</span>}</Logo>
           </>
         ) : (
           <>
@@ -37,7 +38,7 @@ export const RequestCard = memo(function RequestCard({ req, showUser }: { req: S
             {d.data && !(jfId && jf.isLoading) && <span className="card__titleart">{titleOf(d.data)}</span>}
           </>
         )}
-        <span className={`badge badge--tr ${available ? 'badge--ok' : 'badge--pending'}`}>{available ? '✓' : requestStatusLabel(req.status)}</span>
+        <span className={`badge badge--tr ${available ? 'badge--ok badge--dot' : req.status === RequestStatus.DECLINED || req.status === RequestStatus.FAILED ? 'badge--no' : 'badge--pending'}`}>{available ? <BCheck /> : requestStatusLabel(req.status)}</span>
         {d.data?.voteAverage ? (
           <span className="badge badge--br">
             <IStar /> {d.data.voteAverage.toFixed(1)}

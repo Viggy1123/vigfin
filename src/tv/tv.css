@@ -46,6 +46,8 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 [data-theme='netflix'] .nav__brand { font: 400 2.9rem/1 'Bebas Neue', sans-serif; color: #e50914; }
 [data-theme='disney'] .nav__brand { font-style: italic; font-weight: 800; }
 
+.nav__clock { margin-left: auto; font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* ---------- buttons ---------- */
 .btn { display: inline-block; height: 3.2rem; line-height: 3.2rem; padding: 0 1.7rem; margin-right: 0.9rem; border-radius: var(--pill); background: #ffffff24; font-weight: 600; white-space: nowrap; transition: transform 0.15s; }
 .btn--on { background: #ffffff40; }
@@ -53,6 +55,9 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .btn--s { height: 2.7rem; line-height: 2.7rem; font-size: 1.15rem; padding: 0 1.3rem; }
 .btn:focus { background: var(--text); color: #000; transform: scale(1.06); }
 .btn--play:focus { background: var(--play); color: var(--play-text); }
+.btn svg { width: 1.45rem; height: 1.45rem; margin: -0.2rem 0.65rem 0 -0.15rem; vertical-align: middle; }
+.tick svg { width: 1rem; height: 1rem; vertical-align: -0.1rem; }
+.opt svg { flex: none; width: 1.5rem; height: 1.5rem; margin-left: 1rem; }
 .acts { display: flex; align-items: center; margin-top: 1.7rem; }
 .acts__msg { margin-left: 0.6rem; color: var(--muted); }
 
@@ -76,7 +81,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .card__art { position: relative; display: block; overflow: hidden; border-radius: var(--radius); background: var(--bg2); transition: transform 0.16s; }
 .card--land .card__art { height: 9.9rem; }
 .card--poster .card__art { height: 16.3rem; }
-.card__noart { position: absolute; left: 0; right: 0; top: 40%; padding: 0 0.8rem; text-align: center; font-weight: 600; font-size: 1.1rem; }
+.card__noart { position: absolute; left: 0; right: 0; top: 38%; white-space: normal; padding: 0 0.8rem; text-align: center; font-weight: 600; font-size: 1.1rem; }
 .card__logo { position: absolute; left: 8%; bottom: 10%; max-width: 60%; max-height: 42%; object-fit: contain; }
 .card__t, .card__s { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card__t { margin-top: 0.75rem; font-size: 1.12rem; font-weight: 600; color: var(--muted); }
@@ -105,7 +110,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 
 /* ---------- title page ---------- */
 .detail { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
-.detail__shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(90deg, var(--bg) 8%, var(--bg-0) 75%), linear-gradient(0deg, var(--bg) 8%, var(--bg-0) 65%); }
+.detail__shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(90deg, var(--bg) 2%, var(--bg-0) 72%), linear-gradient(90deg, #0009 0%, #0000 62%), linear-gradient(0deg, var(--bg) 6%, var(--bg-0) 60%); }
 .detail__top { width: 56rem; padding-top: 9rem; padding-bottom: 3rem; }
 .detail__top--solo { position: absolute; left: 4.5rem; top: 6rem; }
 .detail__top .meta { margin: 1.3rem 0 1rem; }
@@ -136,6 +141,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .field--search { width: 100%; margin-top: 0.6rem; }
 .kb { margin: 1.6rem 0; }
 .kb__line { display: flex; justify-content: center; margin-bottom: 0.6rem; }
+.recent { display: flex; justify-content: center; padding-bottom: 1.6rem; }
 .key { width: 3.5rem; height: 3.2rem; line-height: 3.2rem; margin: 0 0.3rem; text-align: center; border-radius: 0.6rem; background: var(--bg2); font-weight: 600; font-size: 1.4rem; }
 .key--w { width: 7.4rem; font-size: 1.15rem; }
 .key--space { width: 14rem; font-size: 1.15rem; }
@@ -161,7 +167,7 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .guide__times { display: flex; margin-left: 15rem; width: 72rem; color: var(--muted); font-size: 1.1rem; font-weight: 600; }
 .guide__times span { flex: 1; }
 .view--guide { top: 22.2rem; height: 31.8rem; }
-.guide__now { position: absolute; z-index: 2; left: 19.5rem; top: 0; width: 0.15rem; height: 100%; background: var(--accent); }
+.guide__now { position: absolute; z-index: 2; opacity: 0.6; left: 19.5rem; top: 0; width: 0.15rem; height: 100%; background: var(--accent); }
 .guide__row { display: flex; height: 5rem; padding: 0.3rem 0; }
 .guide__ch { display: flex; align-items: center; width: 15rem; padding-right: 1rem; }
 .guide__ch b { width: 3.4rem; color: var(--muted); font-size: 1.1rem; }
@@ -188,6 +194,8 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .caps__note { font-size: 0.72em; font-weight: 400; }
 .osd { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.2s; background: linear-gradient(0deg, #000e 0%, #0008 28%, #0000 55%); }
 .osd--in { opacity: 1; }
+.osd__time { position: absolute; right: 4.5rem; top: 3rem; font-size: 1.35rem; color: #ffffffd0; white-space: pre; text-shadow: 0 0 0.6rem #000; font-variant-numeric: tabular-nums; }
+.osd__time b { color: #fff; font-size: 1.6rem; }
 .osd__bottom { position: absolute; left: 4.5rem; right: 4.5rem; bottom: 3.2rem; }
 .osd__bottom h1 { font-size: 2.4rem; }
 .osd__bottom h3 { color: #ddd; margin-top: 0.3rem; }

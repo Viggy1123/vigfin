@@ -2,7 +2,7 @@
 const p = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true } as const;
 export const IPlay = () => (<svg {...p}><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" /></svg>);
 export const IPause = () => (<svg {...p}><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>);
-export const IHeart = ({ on }: { on?: boolean }) => (<svg {...p} fill={on ? '#f43f5e' : 'currentColor'}><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.2 3.3 4.5 7 4.5c2 0 3.6 1.1 5 2.8 1.4-1.7 3-2.8 5-2.8 3.7 0 5.9 3.7 4.5 7.2C19.5 16.4 12 21 12 21Z" /></svg>);
+export const IHeart = ({ on }: { on?: boolean }) => (<svg {...p} fill={on ? '#f43f5e' : 'none'} stroke={on ? '#f43f5e' : 'currentColor'} strokeWidth="2" strokeLinejoin="round"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.2 3.3 4.5 7 4.5c2 0 3.6 1.1 5 2.8 1.4-1.7 3-2.8 5-2.8 3.7 0 5.9 3.7 4.5 7.2C19.5 16.4 12 21 12 21Z" /></svg>);
 export const ICheck = ({ on }: { on?: boolean }) => (<svg {...p} fill="none" stroke={on ? '#22c55e' : 'currentColor'} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>);
 export const IBookmark = ({ on }: { on?: boolean }) => (<svg {...p} fill={on ? '#a78bfa' : 'none'} stroke={on ? '#a78bfa' : 'currentColor'} strokeWidth="2"><path d="M6 3.5h12v17l-6-4-6 4z" strokeLinejoin="round" /></svg>);
 export const ISearch = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>);
@@ -59,3 +59,18 @@ export const ISkip10 = ({ back }: { back?: boolean }) => (
     <text x="12" y="15.3" fontSize="7.6" textAnchor="middle" fill="currentColor" stroke="none" fontWeight="700" fontFamily="inherit">10</text>
   </svg>
 );
+export const IPlus = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>);
+export const IInfo = () => (<svg {...p} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 11v7M12 6.2v.1" /></svg>);
+export const IMore = () => (<svg {...p}><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>);
+/** Watched. Struck through until it is, so it can't be mistaken for the check mark that means "on my list". */
+export const IEye = ({ on }: { on?: boolean }) => (
+  <svg {...p} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.8" fill={on ? 'currentColor' : 'none'} />
+    {!on && <path d="M4 20 20 4" />}
+  </svg>
+);
+// badges on cards
+const b = { ...p, width: 12, height: 12, fill: 'none', stroke: 'currentColor', strokeWidth: 3.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+export const BCheck = () => (<svg {...b}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>);
+export const BClock = () => (<svg {...b} strokeWidth={2.8}><circle cx="12" cy="12" r="9" /><path d="M12 7v5.5l3.5 2" /></svg>);

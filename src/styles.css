@@ -1788,3 +1788,195 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 .nav__fav { display: grid; place-items: center; color: var(--muted); }
 .nav__fav.active, .nav__fav:hover { color: #f43f5e; }
 @media (max-width: 760px) { .nav__morebtn { padding: 0 8px; } }
+
+/* =====================================================================
+   Details: missing art, badges, inputs, empty pages, phone layouts
+   ===================================================================== */
+.phone-only { display: none !important; }
+@media (max-width: 760px) { .phone-only { display: block !important; } a.phone-only { display: flex !important; } }
+
+/* art that is missing or won't load says what it is */
+.img--empty { opacity: 1; display: grid; place-items: center; padding: 12%; text-align: center; }
+.img--empty span { font-size: 15px; font-weight: 700; line-height: 1.2; color: #ffffffb8; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.card--person .img--empty span { font-size: 26px; color: #ffffff8c; }
+.detail__poster .img--empty span { font-size: 24px; }
+/* only where the row hides the text under its cards */
+.card__titleart--spare { display: none; }
+[data-theme='netflix'] .row .card__titleart--spare, [data-theme='prime'] .row .card__titleart--spare { display: grid; }
+
+/* ratings sit side by side on one line; the ⋮ button takes their corner on hover, and its own corner on touch */
+.badges-br { flex-direction: row; align-items: center; }
+.badge { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge svg { flex: none; }
+.badge--no { background: #dc2626; }
+.badge.badge--dot { width: 24px; height: 24px; min-width: 0; padding: 0; justify-content: center; border-radius: 50%; }
+.card__sub--split { display: flex; justify-content: space-between; gap: 6px; }
+.card__sub--split > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.card__ratings { display: inline-flex; flex: none; gap: 8px; font-variant-numeric: tabular-nums; }
+.card__ratings svg { width: 11px; height: 11px; color: #facc15; vertical-align: -1px; }
+.pill { font-size: 10px; padding: 3px 8px; letter-spacing: 0.06em; line-height: 1.4; }
+.card__more { right: 6px; bottom: 6px; }
+@media (hover: none) {
+  .badges-br { right: auto; left: 6px; bottom: 6px; }
+  .card__more { width: 32px; height: 32px; right: 2px; bottom: 2px; background: none; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 2px #000); }
+  .card__more:hover { background: none; }
+}
+@media (max-width: 560px) {
+  .card__critic { display: none; }
+  .card .badge { font-size: 11px; padding: 2px 6px; }
+  .card .badge--tr, .card .badge--tl { top: 6px; }
+  .card .badge--tr { right: 6px; }
+  .card .badge--tl { left: 6px; }
+  .card .badge.badge--dot { width: 20px; height: 20px; padding: 0; }
+  .vgrid .badges-br { right: auto; left: 5px; bottom: 5px; }
+  .vgrid .card__more { width: 30px; height: 30px; }
+  .pill { top: 6px; left: 6px; font-size: 9px; padding: 2px 6px; }
+}
+
+/* fields: one clear ring */
+input:focus-visible, select:focus-visible { outline: none; border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+input[type='checkbox']:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; border-radius: 4px; box-shadow: none; }
+.searchbox { position: relative; margin-bottom: 26px; }
+.searchbox > svg { position: absolute; left: 20px; top: 50%; margin-top: -11px; width: 22px; height: 22px; color: var(--muted); pointer-events: none; }
+.searchbox .search { display: block; margin: 0; padding: 0 56px 0 54px; }
+.search::-webkit-search-cancel-button { display: none; }
+.search::placeholder { color: var(--muted); }
+.searchbox__x { position: absolute; right: 8px; top: 7px; color: var(--muted); }
+.searchbox__x svg { width: 20px; height: 20px; }
+.recent { margin-bottom: 30px; }
+.recent__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; background-repeat: no-repeat; background-position: right 12px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23cfcfd8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.nf-episodes select, .pv-select { background-color: #242424; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 38px; }
+.pv-select { background-color: #1b2530; }
+option { background: #1c1c22; color: #fff; }
+
+/* pages with nothing on them yet */
+.nothing { display: grid; justify-items: center; gap: 8px; padding: clamp(50px, 14vh, 140px) 20px; text-align: center; }
+.nothing__icon { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 10px; border-radius: 50%; background: #ffffff0f; color: var(--muted); }
+.nothing__icon svg { width: 32px; height: 32px; }
+.nothing b { font-size: 20px; font-weight: 700; }
+.nothing p { margin: 0; max-width: 40ch; color: var(--muted); }
+.page__count { margin-left: 4px; color: var(--muted); font-size: 0.6em; font-weight: 600; letter-spacing: 0; }
+
+/* Discover, collections, people */
+.tabs.discover__tabs { padding-bottom: 0; margin-bottom: 24px; }
+.collection__parts { padding-top: 26px; }
+.holtiles--wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.holtiles--wrap .holtile { width: auto; }
+.person__info { min-width: 0; align-self: center; }
+.person__info h1 { margin-bottom: 12px; }
+.person__bio { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
+.person__bio.open { display: block; }
+@media (max-width: 760px) {
+  .person { align-items: center; }
+  .person__img { align-self: start; }
+  .person__bio { -webkit-line-clamp: 4; font-size: 15px; }
+  .holtiles--wrap { grid-template-columns: 1fr 1fr; }
+}
+
+/* picture edges fade out for good, whatever the page behind them is */
+[data-theme='disney'] .mediabar { background: none; }
+[data-theme='disney'] .mb-slide__bg, [data-theme='disney'] .mb-slide__shade, [data-theme='disney'] .detail__backdrop { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+[data-theme='disney'] .mb-slide__shade { background: linear-gradient(90deg, #1a1d29f0 0%, #1a1d29b0 32%, transparent 65%); }
+[data-theme='disney'] .detail__backdrop::after { background: linear-gradient(90deg, #1a1d29f2 0%, #1a1d2999 36%, transparent 70%); }
+
+/* the menu on a card: icon chevron, and what it is about (phones) */
+.im__back { display: flex; align-items: center; gap: 6px; }
+.im__back svg { width: 18px; height: 18px; }
+.im__head { display: none; }
+
+/* tablets: links that don't fit fade out at the edge, and scroll */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .nav__links, [data-theme] .nav__links { padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  [data-theme='netflix'] .mb-maturity { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .theme__label { display: none; }
+  .theme__btn { padding: 0 10px; }
+  .nav { gap: 10px; }
+  [data-theme='vig'] .nav__brand span { display: none; }
+  .nav__links a, .nav__morebtn { padding: 0 8px; }
+  [data-theme='disney'] .nav__links { gap: 4px; margin-left: 8px; }
+  [data-theme='disney'] .nav__links a { letter-spacing: 0.06em; font-size: 12px; gap: 5px; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  [data-theme='disney'] .nav__links a svg { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* the menu slides up from the bottom, in reach of a thumb */
+  .im__scrim { background: #000000a6; animation: mbIn 0.18s ease both; }
+  .im { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 86dvh; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); overscroll-behavior: contain; animation: sheetIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .im__item, .im__back { padding: 13px 14px; font-size: 16px; }
+  .im__head { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 8px 12px 14px; margin-bottom: 6px; border-bottom: 1px solid #ffffff14; }
+  .im__pic { position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--bg3); }
+  .im__head b, .im__head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .im__head > div { min-width: 0; }
+  .im__head b { font-size: 17px; }
+  .im__head small { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .im__new input { height: 44px; font-size: 16px; }
+  .im__new .btn { height: 44px; }
+
+  /* title pages open on the picture itself, full width and bright */
+  .detail--art .detail__backdrop { height: auto; aspect-ratio: 4 / 3; max-height: 56dvh; width: 100%; }
+  .detail--art .detail__backdrop .img--in { opacity: 1; }
+  .detail--art .detail__backdrop::after { background: linear-gradient(180deg, transparent 38%, var(--bg) 99%); }
+  .detail--art .detail__poster { display: none; }
+  .detail--art .detail__body { padding-top: min(52vw, 38dvh); }
+  .detail--art .detail__info { padding-top: 0; }
+  .detail--art .detail__logo { max-height: 96px; max-width: 78%; filter: drop-shadow(0 2px 10px #000a); }
+  .detail--art .detail__title { text-shadow: 0 2px 14px #000a; }
+  .detail .meta { gap: 6px 12px; font-size: 14px; margin-bottom: 16px; }
+  .detail .actions .btn--play, .detail .actions .btn--grad { flex: 1 1 100%; height: 48px; }
+  .overview { font-size: 15px; }
+
+  /* Home's slideshow: text just above the dots, nothing running into anything else */
+  .mb-slide__content { bottom: 46px; width: auto; right: var(--pad); }
+  .mb-slide__content .actions { margin-bottom: 0; }
+  .mb-dots { bottom: 18px; }
+  [data-theme='netflix'] .mb-slide__content { bottom: calc(12vh + 40px); }
+  [data-theme='netflix'] .mb-dots { bottom: calc(12vh + 14px); }
+  [data-theme='netflix'] .mb-slide__overview { width: auto; }
+  [data-theme='netflix'] .mb-slide__logo { max-width: 72vw; max-height: 110px; margin-bottom: 14px; }
+  [data-theme='netflix'] .mb-maturity { display: none; }
+  [data-theme='prime'] .mb-slide__content { left: var(--pad); }
+
+  /* seasons: status under the name instead of three squeezed columns */
+  .sp__scrim { place-items: end center; padding: 0; }
+  .sp { width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); animation: sheetIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .sp__head, .sp__row { grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .sp__head > span:last-child { display: none; }
+  .sp__row .sp__st { grid-column: 1; padding-left: 30px; }
+  .sp__row .sp__eps { grid-row: 1 / span 2; grid-column: 2; }
+  .sp__check { white-space: nowrap; }
+  .sp__foot { flex-direction: column-reverse; }
+
+  .pv-buttons { gap: 10px; }
+  .pv-play { flex: 1 1 100%; justify-content: center; height: 52px; }
+  .pv-buttons .mb-circle { width: 48px; height: 48px; }
+  .dsp__title b { font-size: 17px; }
+  /* typing must not zoom the page on iPhones */
+  input, select { font-size: 16px; }
+}
+@keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+
+/* Apple TV style player on a phone held sideways: the open tray takes the title's place instead of pushing it off the top */
+@media (max-height: 500px) {
+  .player__bottom:has(.app__tabs .on) .app__row, .player--apple:has(.app__tabs .on) .player__mid { display: none; }
+}
+@media (max-height: 500px) {
+  .player:has(.app__tabs .on) .skipbtn { display: none; }
+  /* the slideshow on a phone held sideways: keep the text clear of the menu */
+  .mb-slide__logo, [data-theme] .mb-slide__logo { max-height: 84px; margin-bottom: 10px; }
+  .mb-slide__title { font-size: 28px; }
+  .mb-slide__overview { display: none; }
+  .mb-slide__content, [data-theme] .mb-slide__content { bottom: 34px; }
+  [data-theme='netflix'] .mb-slide__content { bottom: calc(12vh + 24px); }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .mediabar { min-height: 430px; }
+  [data-theme='prime'] .mb-slide__overview { display: none; }
+}

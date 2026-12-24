@@ -1,6 +1,6 @@
 ' Movies, TV Shows or the watchlist as a poster grid, loaded a page at a time.
 sub init()
-    for each id in ["title", "sorts", "grid", "note"]
+    for each id in ["title", "sorts", "grid", "note", "count"]
         m[id] = m.top.findNode(id)
     end for
     m.page = 84
@@ -69,6 +69,10 @@ sub onPage(event as object)
     m.grid.content.appendChildren(nodes)
     m.note.visible = m.total = 0
     m.note.text = "Nothing here yet."
+    if m.top.params.watchlist = true then m.note.text = "Your watchlist is empty. Add a movie or show from its page."
+    m.count.text = ""
+    if m.total = 1 then m.count.text = "1 title"
+    if m.total > 1 then m.count.text = m.total.ToStr() + " titles"
     if first and m.total > 0 then m.grid.setFocus(true)
 end sub
 

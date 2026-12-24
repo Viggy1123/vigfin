@@ -47,20 +47,20 @@ test('Back returns to the same spot in a row', async ({ page }) => {
 test('search waits for a pause in typing and is still there after Back', async ({ page, server }) => {
   await page.goto('/search');
   await page.getByRole('searchbox').pressSequentially('spidermans', { delay: 40 });
-  await expect(page.getByText("Spider-Man's Test")).toBeVisible();
+  await expect(page.getByRole('link', { name: "Spider-Man's Test" })).toBeVisible();
   expect(server.calls('/Items').filter((c) => c.query.get('includeItemTypes')?.includes('Movie')).length).toBeLessThanOrEqual(2);
-  await page.getByText("Spider-Man's Test").click();
+  await page.getByRole('link', { name: "Spider-Man's Test" }).click();
   await expect(page.locator('.detail')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('searchbox')).toHaveValue('spidermans');
-  await expect(page.getByText("Spider-Man's Test")).toBeVisible();
+  await expect(page.getByRole('link', { name: "Spider-Man's Test" })).toBeVisible();
 });
 
 test('going back to another show lists its own episodes', async ({ page }) => {
   await page.goto('/item/show-a');
   await page.getByRole('button', { name: 'Season 2' }).click();
   await expect(page.getByText('A episode 2x1')).toBeVisible();
-  await page.locator('.row', { hasText: 'More Like This' }).getByText('Show B').click();
+  await page.locator('.row', { hasText: 'More Like This' }).getByRole('link', { name: 'Show B' }).click();
   await page.getByRole('button', { name: 'Season 2' }).click();
   await expect(page.getByText('B episode 2x1')).toBeVisible();
   await page.goBack();
@@ -137,4 +137,32 @@ test('works when Seerr is down', async ({ page, server }) => {
   server.options.seerr = false;
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Recently Added Movies/ })).toBeVisible();
+});
+
+test('a search that led somewhere is offered again, and can be cleared', async ({ page }) => {
+  await page.goto('/search?q=spidermans');
+  await page.getByRole('link', { name: "Spider-Man's Test" }).click();
+  await expect(page.locator('.detail')).toBeVisible();
+  await page.goto('/search');
+  await page.getByRole('button', { name: 'spidermans' }).click();
+  await expect(page.getByRole('link', { name: "Spider-Man's Test" })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByText('Recent searches')).toHaveCount(0);
+});
+
+test('on a phone, the menu on a poster opens along the bottom and Discover is still reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library/lib-movies');
+  await page.locator('.card__more').first().click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect.poll(async () => {
+    const b = (await page.getByRole('menu').boundingBox())!;
+    return [b.x, b.width, Math.round(b.y + b.height)];
+  }).toEqual([0, 390, 844]);
+  await page.locator('.im__scrim').click({ position: { x: 20, y: 20 } });
+  await page.getByRole('button', { name: 'More', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Discover' }).click();
+  await expect(page).toHaveURL(/\/discover\/movie/);
 });

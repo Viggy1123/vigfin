@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../../api/jellyfin';
@@ -44,7 +44,10 @@ export default function Library() {
   });
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.Items) ?? [], [q.data]);
   const total = q.data?.pages[0]?.TotalRecordCount ?? 0;
-  useAutoFocus(!!q.data);
+  // only the first time: changing the sort or filter leaves you on that button
+  const seen = useRef(false);
+  if (q.data) seen.current = true;
+  useAutoFocus(seen.current);
   const set = (n: typeof o) => {
     kept[pathname] = n;
     setO(n);
@@ -55,7 +58,7 @@ export default function Library() {
         <div data-scroll="center" className="scroller">
           <div className="head" data-row>
             <h1>{watchlist ? 'Watchlist' : (lib.data?.Name ?? '')}</h1>
-            {q.data && <span className="head__n">{total}</span>}
+            {q.data && <span className="head__n">{total.toLocaleString()}</span>}
             <button className="btn btn--s" onClick={() => setMenu(true)}>
               Sort: {s.label}
             </button>
@@ -68,12 +71,12 @@ export default function Library() {
           ) : q.error ? (
             <p className="note">Could not load this list.</p>
           ) : !total ? (
-            <p className="note">Nothing here yet.</p>
+            <p className="note">{watchlist && !o.unplayed ? 'Your watchlist is empty. Add a movie or show from its page.' : o.unplayed ? "You're all caught up." : 'Nothing here yet.'}</p>
           ) : (
             <Grid<Item>
               key={JSON.stringify(query)}
               src={{ items, total, more: () => q.hasNextPage && !q.isFetchingNextPage && q.fetchNextPage() }}
-              render={(it, i) => <ItemCard key={it.Id} it={it} kind="poster" fid={`grid:${i}`} />}
+              render={(it, i) => <ItemCard key={it.Id} it={it} kind="poster" fid={`grid:${i}`} first={i === 0} />}
             />
           )}
         </div>

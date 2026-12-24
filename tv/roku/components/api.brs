@@ -98,6 +98,18 @@ function minutes(ticks as dynamic) as string
     return Int(n / 60).ToStr() + "h " + (n mod 60).ToStr() + "m"
 end function
 
+' "8:05 PM", from a date already in local time
+function timeText(d as object) as string
+    h = d.GetHours()
+    half = " AM"
+    if h >= 12 then half = " PM"
+    h = h mod 12
+    if h = 0 then h = 12
+    mm = d.GetMinutes().ToStr()
+    if Len(mm) = 1 then mm = "0" + mm
+    return h.ToStr() + ":" + mm + half
+end function
+
 function episodeCode(it as object) as string
     return "S" + str0(it.ParentIndexNumber) + ":E" + str0(it.IndexNumber)
 end function
@@ -125,14 +137,16 @@ function toNode(it as object, kind as string) as object
     pct = 0
     ticks = 0&
     played = false
+    unplayed = 0
     if it.UserData <> invalid
         pct = num0(it.UserData.PlayedPercentage) / 100
         if it.UserData.PlaybackPositionTicks <> invalid then ticks = it.UserData.PlaybackPositionTicks
         played = it.UserData.Played = true
+        unplayed = Int(num0(it.UserData.UnplayedItemCount))
     end if
     url = posterUrl(it)
     if kind = "wide" then url = wideUrl(it)
-    n.addFields({ itemId: it.Id, itemType: it.Type, subtitle: subtitle, progress: pct, played: played, startTicks: str0(ticks), backdrop: backdropUrl(it), meta: metaLine(it) })
+    n.addFields({ itemId: it.Id, itemType: it.Type, subtitle: subtitle, progress: pct, played: played, unplayed: unplayed, startTicks: str0(ticks), backdrop: backdropUrl(it), meta: metaLine(it) })
     n.title = title
     n.HDPosterUrl = url
     n.description = str0(it.Overview)

@@ -4,9 +4,10 @@ import { useSeerrUser } from '../lib/useSeerr';
 
 const REGION = 'US';
 
-export function ProvidersBox({ details }: { details?: SeerrDetails }) {
+export function ProvidersBox({ details, quiet }: { details?: SeerrDetails; /** nothing to show when it streams nowhere */ quiet?: boolean }) {
   const wp = details?.watchProviders?.find((w) => w.iso_3166_1 === REGION);
   const list = wp?.flatrate ?? [];
+  if (quiet && !list.length) return null;
   return (
     <div className="providers">
       {list.length ? (
@@ -37,5 +38,5 @@ export function LibraryProviders({ tmdbId, type }: { tmdbId?: string; type: 'mov
     staleTime: 60 * 60_000,
   });
   if (!tmdbId || !me.data) return null;
-  return <ProvidersBox details={d.data} />;
+  return <ProvidersBox details={d.data} quiet />;
 }
