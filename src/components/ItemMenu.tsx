@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, JF, session, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
+import { useBack } from '../lib/back';
+import { copyText } from '../lib/clipboard';
+import { refreshUserData } from '../lib/refresh';
 import { appConfig } from '../lib/config';
 import { classicUrl } from '../lib/classic';
 import { closeItemMenu, useItemMenu } from '../lib/itemMenu';
@@ -16,6 +19,7 @@ export function ItemMenu() {
 
 function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; resume: boolean }) {
   const nav = useNavigate();
+  const leave = useBack();
   const qc = useQueryClient();
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('main');
@@ -56,12 +60,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
 
   const done = (msg?: string, close = true) => {
     if (msg) setToast(msg);
-    qc.invalidateQueries({ queryKey: ['resume'] });
-    qc.invalidateQueries({ queryKey: ['nextup'] });
-    qc.invalidateQueries({ queryKey: ['favorites'] });
-    qc.invalidateQueries({ queryKey: ['watchlist'] });
-    qc.invalidateQueries({ queryKey: ['library'] });
-    qc.invalidateQueries({ queryKey: ['latest'] });
+    refreshUserData(qc);
     if (close) window.setTimeout(closeItemMenu, msg ? 900 : 0);
   };
   const patch = (ud: UserData) => qc.setQueryData<Item>(['item', it.Id], (old) => (old ? { ...old, UserData: { ...old.UserData, ...ud } } : old));
@@ -82,8 +81,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
   const copyUrl = async () => {
     const origin = (await appConfig()).lanOrigin;
     const url = `${origin}${JF}/Videos/${it.Id}/stream?static=true&ApiKey=${session().token}`;
-    await navigator.clipboard?.writeText(url).catch(() => {});
-    setToast('Stream URL copied');
+    setToast((await copyText(url)) ? 'Stream URL copied' : "The browser didn't allow copying");
     window.setTimeout(closeItemMenu, 900);
   };
   const download = () => {
@@ -208,7 +206,10 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
               <button className="btn" onClick={() => setView('main')}>
                 Cancel
               </button>
-              <button className="btn btn--danger" onClick={run(() => api.deleteItem(it.Id), 'Deleted')}>
+              <button className="btn btn--danger" onClick={run(async () => {
+                await api.deleteItem(it.Id);
+                if (location.pathname === `/item/${it.Id}`) leave(); // its own page is gone too
+              }, 'Deleted')}>
                 Delete
               </button>
             </div>

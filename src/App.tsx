@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { HoverPreview } from './components/HoverPreview';
 import { hidePreview } from './lib/hoverPreview';
 import { ItemMenu } from './components/ItemMenu';
 import { Nav } from './components/Nav';
 import { TabBar } from './components/TabBar';
+import { useScrollMemory } from './lib/scrollMemory';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSwipeBack } from './lib/swipeBack';
 import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
@@ -34,12 +36,8 @@ const Player = lazy(() => import('./pages/Player'));
 const Guide = lazy(() => import('./pages/Guide'));
 const LiveTv = lazy(() => import('./pages/LiveTv'));
 
-function ScrollTop() {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    hidePreview();
-  }, [pathname]);
+function ScrollMemory() {
+  useScrollMemory(hidePreview);
   return null;
 }
 
@@ -52,9 +50,10 @@ export function App() {
   const inPlayer = loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/live/');
   return (
     <>
-      <ScrollTop />
+      <ScrollMemory />
       {!inPlayer && <Nav />}
       <main className={inPlayer ? '' : 'main'}>
+        <ErrorBoundary at={loc.pathname}>
         <Suspense fallback={<Spinner />}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -79,6 +78,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </main>
       {!inPlayer && <TabBar />}
       <HoverPreview />

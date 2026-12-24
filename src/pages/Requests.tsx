@@ -31,7 +31,7 @@ export default function Requests() {
       {me.isLoading ? (
         <Spinner />
       ) : me.error ? (
-        <ErrorState error={me.error} />
+        <ErrorState error={me.error} retry={() => me.refetch()} />
       ) : !me.data ? (
         <SeerrConnect />
       ) : q.isLoading ? (

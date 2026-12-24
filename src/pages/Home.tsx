@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, session, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
@@ -7,6 +8,7 @@ import { RequestCard } from '../components/RequestCard';
 import { Row } from '../components/Row';
 import { useSeerrUser } from '../lib/useSeerr';
 import { nextHoliday, useHoliday, type Holiday as HolidayT } from '../lib/holidays';
+import { useNear } from '../lib/useNear';
 import { useTheme } from '../lib/theme';
 
 const SERVER = "Vig's Server";
@@ -23,6 +25,20 @@ const useLatest = (lib?: Item) => useQuery({ queryKey: ['latest', lib?.Id], quer
 const useTop = (type: 'Movie' | 'Series') => useQuery({ queryKey: ['top10', type], queryFn: () => api.top10(type), staleTime: 30 * 60_000 });
 const useList = () =>
   useQuery({ queryKey: ['watchlist', 'row'], queryFn: () => api.rowItems({ filters: 'Likes', includeItemTypes: 'Movie,Series', sortBy: 'DateCreated', sortOrder: 'Descending' }) });
+
+/**
+ * Rows from Seerr go out to the internet for every title, so they wait until someone scrolls near them. Until then a
+ * row-sized space holds their place. Once opened they stay open, so Back finds the page as it was.
+ */
+const opened = new Set<string>();
+function WhenNear({ id, children }: { id: string; children: ReactNode }) {
+  const [ref, near] = useNear<HTMLDivElement>(opened.has(id));
+  if (near) {
+    opened.add(id);
+    return children;
+  }
+  return <div ref={ref} className="row row--waiting" />;
+}
 
 type Kind = 'land' | 'poster';
 function ItemsRow({ title, items, kind = 'land', loading, href, resume }: { title: string; items?: Item[]; kind?: Kind; loading?: boolean; href?: string; resume?: boolean }) {
@@ -42,11 +58,28 @@ function TopRow({ title, type }: { title: string; type: 'Movie' | 'Series' }) {
     </Row>
   );
 }
-function SeerrRow({ title, k, fn, landscape, href }: { title: string; k: string; fn: () => ReturnType<typeof seerr.trending>; landscape?: boolean; href?: string }) {
+interface SeerrRowProps {
+  title: string;
+  k: string;
+  fn: () => ReturnType<typeof seerr.trending>;
+  landscape?: boolean;
+  href?: string;
+}
+function SeerrRow(p: SeerrRowProps) {
+  const me = useSeerrUser();
+  if (!me.data) return null;
+  return (
+    <WhenNear id={p.k}>
+      <SeerrRowBody {...p} />
+    </WhenNear>
+  );
+}
+function SeerrRowBody({ title, k, fn, landscape, href }: SeerrRowProps) {
   const me = useSeerrUser();
   const q = useQuery({ queryKey: ['seerr', 'discover', k], queryFn: fn, enabled: !!me.data, staleTime: 30 * 60_000 });
   if (!me.data) return null;
   const list = (q.data?.results ?? []).filter((r) => r.mediaType !== 'person');
+  if (!q.isLoading && !list.length) return null;
   return (
     <Row title={title} kind={landscape ? 'land' : 'poster'} loading={q.isLoading} href={href}>
       {list.map((r) => (
@@ -58,7 +91,13 @@ function SeerrRow({ title, k, fn, landscape, href }: { title: string; k: string;
 /** A row for the holiday coming up next: what's on the server first, then what can be requested. */
 function HolidayRows() {
   const h = nextHoliday();
-  return <HolidayRow key={h.key} h={h} />;
+  const me = useSeerrUser();
+  if (!me.data) return null;
+  return (
+    <WhenNear id="holiday">
+      <HolidayRow key={h.key} h={h} />
+    </WhenNear>
+  );
 }
 function HolidayRow({ h }: { h: HolidayT }) {
   const me = useSeerrUser();
@@ -73,6 +112,15 @@ function HolidayRow({ h }: { h: HolidayT }) {
   );
 }
 function RequestsRow({ title }: { title: string }) {
+  const me = useSeerrUser();
+  if (!me.data) return null;
+  return (
+    <WhenNear id="requests">
+      <RequestsRowBody title={title} />
+    </WhenNear>
+  );
+}
+function RequestsRowBody({ title }: { title: string }) {
   const me = useSeerrUser();
   const q = useQuery({ queryKey: ['seerr', 'requests', me.data?.id], queryFn: () => seerr.requests(me.data!.id, 20), enabled: !!me.data });
   if (!q.data?.results.length) return null;

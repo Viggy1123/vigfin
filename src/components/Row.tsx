@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useDragScroll } from '../lib/dragScroll';
+import { useRowMemory } from '../lib/scrollMemory';
 
 /**
  * Horizontal row. Uses native overflow scrolling (compositor thread, buttery on every platform)
@@ -10,6 +11,7 @@ import { useDragScroll } from '../lib/dragScroll';
 export function Row({ title, href, children, kind = 'poster', loading }: { title: string; href?: string; children: ReactNode; kind?: 'poster' | 'land' | 'rank'; loading?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   useDragScroll(track);
+  useRowMemory(track, title, !loading);
   return (
     <section className={`row row--${kind}`}>
       <header className="row__head">

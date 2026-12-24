@@ -15,10 +15,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
 
   const signIn = useCallback((s: Session, remember: boolean) => {
+    qc.clear(); // nothing from whoever was signed in before
     saveSession(s, remember);
     setCurrentSession(s);
     setSession(s);
-  }, []);
+  }, [qc]);
 
   const signOut = useCallback(async () => {
     await Promise.all([jfLogout(), seerr.logout()]);
@@ -33,8 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       saveSession(null);
       setCurrentSession(null);
       setSession(null);
+      qc.clear();
     });
-  }, []);
+  }, [qc]);
 
   const value = useMemo(() => ({ session, signIn, signOut }), [session, signIn, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -5,6 +5,8 @@ import { api, landscapeArt, runtime, yearRange, TICKS_PER_SEC, type Item, type U
 import { hidePreview, previewKeep, previewLeave, usePreview } from '../lib/hoverPreview';
 import { openItemMenu } from '../lib/itemMenu';
 import { beginDrag } from '../lib/dragScroll';
+import { refreshUserData } from '../lib/refresh';
+import { showMessage } from '../lib/remote';
 import { useTheme } from '../lib/theme';
 import { IStar } from './Icons';
 
@@ -51,11 +53,13 @@ function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; 
     else nav(`/item/${item.Id}`);
   };
   const toggle = (fn: () => Promise<UserData>) => () =>
-    fn().then((r) => {
-      setUd((u) => ({ ...u, ...r }));
-      qc.invalidateQueries({ queryKey: ['watchlist'] });
-      qc.invalidateQueries({ queryKey: ['item', item.Id] });
-    });
+    fn().then(
+      (r) => {
+        setUd((u) => ({ ...u, ...r }));
+        refreshUserData(qc);
+      },
+      () => showMessage(undefined, "That couldn't be saved. Try again in a moment.", 4000),
+    );
   const length = item.Type === 'Series' ? (item.ChildCount ? `${item.ChildCount} Season${item.ChildCount > 1 ? 's' : ''}` : '') : runtime(item.RunTimeTicks);
   const genres = (item.Genres ?? []).slice(0, 3);
   const title = item.Type === 'Episode' ? item.SeriesName : item.Name;

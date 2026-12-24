@@ -1,4 +1,4 @@
-import { authHeader, jf, session, partingRequest, JF, type MediaSource } from './jellyfin';
+import { authHeader, jf, maybeSession, session, partingRequest, JF, type MediaSource } from './jellyfin';
 import { deviceProfile } from './playback';
 
 // Live TV (Jellyfin tuners, e.g. ErsatzTV channels): channel list, guide programs, and a live stream.
@@ -129,7 +129,8 @@ export async function openChannel(channelId: string): Promise<LivePlan> {
 }
 
 export function closeChannel(p: LivePlan, channelId?: string) {
-  const s = session();
+  const s = maybeSession();
+  if (!s) return;
   // full client header (Client/Device/DeviceId/Token): a bare Token header can be refused, which left channels encoding
   const headers = { Authorization: authHeader(s.token), 'Content-Type': 'application/json' };
   const did = localStorage.getItem('vigfin.device') ?? '';

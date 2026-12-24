@@ -3,3 +3,7 @@ dist
 .git
 *.md
 tv
+tests
+test-results
+playwright-report
+*.tsbuildinfo

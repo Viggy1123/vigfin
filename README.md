@@ -87,4 +87,8 @@ npm install
 JELLYFIN_URL=http://192.168.86.27:8096 SEERR_URL=http://192.168.86.27:5055 npm run dev
 ```
 
+Tests: `npm test` checks the logic. `npm run build && npm run test:e2e` clicks through the built app in a real browser against
+a stand-in server (`tests/e2e/server.ts`), so it needs no Jellyfin; run `npx playwright install chromium` once first.
+Both run on every pull request.
+
 Vite proxies `/jf` and `/seerr` to those servers, just like nginx does in production.

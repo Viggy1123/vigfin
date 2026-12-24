@@ -1,4 +1,4 @@
-import { deviceId, JF, jf, partingRequest, session, type MediaSource } from './jellyfin';
+import { authHeader, deviceId, JF, jf, maybeSession, partingRequest, qs, session, type MediaSource } from './jellyfin';
 
 // Build a device profile from what this browser can actually decode, so Jellyfin direct plays
 // whenever possible (zero server CPU, instant seeking) and only transcodes when it must.
@@ -7,6 +7,18 @@ function canPlay(mime: string) {
   if (v.canPlayType(mime)) return true;
   const MS = (window as unknown as { MediaSource?: { isTypeSupported(t: string): boolean } }).MediaSource;
   return !!MS?.isTypeSupported(mime);
+}
+
+/** Limits on what may be played as-is, on top of the codec lists. */
+function codecProfiles(tenBitH264: boolean) {
+  return [
+    // A file played as-is always uses its first audio track, so any other one has to come through a remux.
+    { Type: 'VideoAudio', Conditions: [{ Condition: 'Equals', Property: 'IsSecondaryAudio', Value: 'false', IsRequired: false }] },
+    // 10-bit H.264 (common for anime) says "h264" like any other file, but Safari and Firefox can't decode it
+    ...(tenBitH264
+      ? []
+      : [{ Type: 'Video', Codec: 'h264', Conditions: [{ Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false }] }]),
+  ];
 }
 
 export function deviceProfile() {
@@ -42,7 +54,7 @@ export function deviceProfile() {
       { Container: 'mp3', Type: 'Audio', Protocol: 'http', Context: 'Streaming', AudioCodec: 'mp3', MaxAudioChannels: '2' },
     ],
     ContainerProfiles: [],
-    CodecProfiles: [],
+    CodecProfiles: codecProfiles(canPlay('video/mp4; codecs="avc1.6e0033"')),
     SubtitleProfiles: [
       { Format: 'vtt', Method: 'External' },
       { Format: 'srt', Method: 'External' },
@@ -80,7 +92,7 @@ export function airplayProfile() {
       },
     ],
     ContainerProfiles: [],
-    CodecProfiles: [],
+    CodecProfiles: codecProfiles(false),
     SubtitleProfiles: [
       { Format: 'vtt', Method: 'Hls' },
       { Format: 'srt', Method: 'Hls' },
@@ -103,11 +115,24 @@ export interface PlaybackPlan {
   offsetSeconds: number;
 }
 
+/** Items whose file failed to play as-is here, although it should have. They are re-encoded until the page is reloaded. */
+const unplayable = new Set<string>();
+/** Returns false when the item was already on the list, so there is nothing left to try. */
+export function markUnplayable(itemId: string) {
+  if (unplayable.has(itemId)) return false;
+  unplayable.add(itemId);
+  return true;
+}
+/** Item -> the version (file) it last played from. */
+const lastSource = new Map<string, string>();
+
 export async function getPlayback(
   itemId: string,
   opts: { startTicks?: number; audioIndex?: number; subtitleIndex?: number; mediaSourceId?: string; maxBitrate?: number; airplay?: boolean; base?: string } = {},
 ): Promise<PlaybackPlan> {
   const s = session();
+  const picked = opts.audioIndex !== undefined || opts.subtitleIndex !== undefined;
+  const reencode = unplayable.has(itemId);
   const info = await jf<{ MediaSources: MediaSource[]; PlaySessionId: string }>(`/Items/${itemId}/PlaybackInfo`, {
     method: 'POST',
     query: { userId: s.userId },
@@ -117,13 +142,14 @@ export async function getPlayback(
       StartTimeTicks: opts.startTicks ?? 0,
       AudioStreamIndex: opts.audioIndex,
       SubtitleStreamIndex: opts.subtitleIndex,
-      MediaSourceId: opts.mediaSourceId,
+      // Jellyfin ignores the track choice unless it is told which file it is for. An item's main file has the item's id.
+      MediaSourceId: opts.mediaSourceId ?? (picked ? (lastSource.get(itemId) ?? itemId) : undefined),
       MaxStreamingBitrate: opts.maxBitrate ?? 120_000_000,
       // with AirPlay + subtitles, go through HLS so the subtitles ride along in the manifest
-      EnableDirectPlay: !(opts.airplay && opts.subtitleIndex !== undefined && opts.subtitleIndex >= 0),
-      EnableDirectStream: true,
+      EnableDirectPlay: !reencode && !(opts.airplay && opts.subtitleIndex !== undefined && opts.subtitleIndex >= 0),
+      EnableDirectStream: !reencode,
       EnableTranscoding: true,
-      AllowVideoStreamCopy: true,
+      AllowVideoStreamCopy: !reencode,
       AllowAudioStreamCopy: true,
       AutoOpenLiveStream: true,
     },
@@ -132,6 +158,7 @@ export async function getPlayback(
   const base = opts.base ?? JF;
   const src = info.MediaSources[0];
   if (!src) throw new Error('No playable source');
+  lastSource.set(itemId, src.Id);
   // A burned-in (Encode) subtitle forces a transcode even if the file itself could direct play.
   const subStream = src.MediaStreams?.find((m) => m.Index === opts.subtitleIndex);
   const needsBurn = subStream && (subStream.DeliveryMethod === 'Encode' || (opts.airplay && subStream.DeliveryMethod === 'Hls'));
@@ -168,15 +195,19 @@ export const reportStart = (r: Report) => jf('/Sessions/Playing', { method: 'POS
 export const reportProgress = (r: Report) => jf('/Sessions/Playing/Progress', { method: 'POST', body: r }).catch(() => {});
 export const reportStopped = (r: Report) => {
   // keepalive so the final position is saved even when the tab closes
-  const s = session();
+  const s = maybeSession();
+  if (!s) return Promise.resolve(undefined);
   return partingRequest(`${JF}/Sessions/Playing/Stopped`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Token="${s.token}"` },
+    headers: { 'Content-Type': 'application/json', Authorization: authHeader(s.token) },
     body: JSON.stringify(r),
   });
 };
-export const stopEncoding = (playSessionId: string) =>
-  jf('/Videos/ActiveEncodings', { method: 'DELETE', query: { deviceId: localStorage.getItem('vigfin.device') ?? '', playSessionId } }).catch(() => {});
+export const stopEncoding = (playSessionId: string) => {
+  const s = maybeSession();
+  if (!s) return Promise.resolve(undefined);
+  return partingRequest(`${JF}/Videos/ActiveEncodings${qs({ deviceId: deviceId(), playSessionId })}`, { method: 'DELETE', headers: { Authorization: authHeader(s.token) } });
+};
 
 /** Another signed-in Jellyfin app that can be told to play something. */
 export interface CastTarget {

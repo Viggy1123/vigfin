@@ -3,3 +3,6 @@ dist
 *.local
 .env
 out
+*.tsbuildinfo
+test-results
+playwright-report
