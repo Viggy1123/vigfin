@@ -21,7 +21,7 @@ struct PlaybackPlan {
 /// touching the picture, which costs it almost nothing. Only odd formats and lower qualities are re-encoded.
 @MainActor
 enum Playback {
-    static let original = 120_000_000
+    nonisolated static let original = 120_000_000
     private static var server: Server { .shared }
 
     private static let av1 = VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
