@@ -23,10 +23,19 @@ final class AppTests: XCTestCase {
         let password = app.secureTextFields["Password"]
         password.tap()
         password.typeText("pw\n")
-        // iOS may offer to save the password
-        let later = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
-        if later.waitForExistence(timeout: 3) { later.tap() }
-        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+        // iOS offers to save the password, sometimes a while later, and that covers the app
+        let ask = NSPredicate(format: "label == 'Not Now'")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<8 {
+            if let no = [app, springboard].map({ $0.buttons.matching(ask).firstMatch }).first(where: \.exists) {
+                no.tap()
+                break
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        if !app.tabBars.buttons["Movies"].waitForExistence(timeout: 30) {
+            XCTFail("No tabs after signing in: \(app.debugDescription)")
+        }
     }
 
     private func shot(_ name: String) {

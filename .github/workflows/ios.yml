@@ -68,6 +68,14 @@ jobs:
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
+      - name: Pictures in the log (while building this)
+        if: always()
+        run: |
+          cd pictures
+          jq -r '.[].attachments[]|"\(.exportedFileName)|\(.suggestedHumanReadableName)"' manifest.json | grep -iE '\.(png|jpe?g|heic)' | tr ' ' '-' | while IFS='|' read -r f n; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out x.jpg >/dev/null || continue
+            echo "PIC $n $(base64 -i x.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
