@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { authHeader, maybeSession, session } from '../api/jellyfin';
-import { PROTOCOL, type ClientMsg, type Command, type Device, type ErrorCode, type LogEntry, type Member, type PartyState, type PartySummary, type RoomInfo, type ServerMsg } from '../../party/protocol';
+import { PROTOCOL, type ClientMsg, type Command, type Device, type ErrorCode, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg } from '../../party/protocol';
 import { positionAt } from '../../party/protocol';
 import { appConfig } from './config';
 import { PartyClock } from './partyClock';
 
 export { positionAt };
-export type { LogEntry, Member, PartyState, PartySummary };
+export type { LogEntry, Member, PartyState, PartySummary, QueueEntry };
 
 // One connection to the watch party service per tab. It lives outside React, so changing episodes, leaving the
 // player or losing the connection for a while doesn't leave the party.
@@ -19,6 +19,7 @@ export interface Party {
   state: PartyState;
   members: Member[];
   log: LogEntry[];
+  queue: QueueEntry[];
 }
 const OFF: Party = {
   status: 'off',
@@ -27,6 +28,7 @@ const OFF: Party = {
   state: { item: '', phase: 'paused', pos: 0, at: 0, rate: 1, epoch: 0, waitingFor: [], started: false },
   members: [],
   log: [],
+  queue: [],
 };
 const WHY: Record<ErrorCode, string> = {
   auth: 'Your sign-in has expired. Sign in again to join.',
@@ -46,15 +48,22 @@ function set(p: Partial<Party>) {
   party = { ...party, ...p };
   subs.forEach((f) => f());
 }
-const subscribe = (f: () => void) => {
+export const subscribeParty = (f: () => void) => {
   subs.add(f);
   return () => void subs.delete(f);
 };
 export const getParty = () => party;
-export const useParty = () => useSyncExternalStore(subscribe, getParty);
+export const useParty = () => useSyncExternalStore(subscribeParty, getParty);
 
 // things that happen once, as opposed to state
-export type PartyEvent = { type: 'react'; name: string; e: string } | { type: 'log'; entry: LogEntry } | { type: 'over'; why: string };
+export type PartyEvent =
+  | { type: 'react'; name: string; e: string }
+  | { type: 'log'; entry: LogEntry }
+  | { type: 'over'; why: string }
+  // for voice chat (voice.ts)
+  | { type: 'welcome' }
+  | { type: 'sound'; data: ArrayBuffer }
+  | { type: 'voice'; msg: Extract<ServerMsg, { t: 'signal' | 'uplink' | 'voice-full' }> };
 const listeners = new Set<(e: PartyEvent) => void>();
 export function onPartyEvent(f: (e: PartyEvent) => void) {
   listeners.add(f);
@@ -65,6 +74,8 @@ const tell = (e: PartyEvent) => listeners.forEach((f) => f(e));
 export const clock = new PartyClock();
 export const isHost = (p: Party) => !!p.info.host && p.info.host === maybeSession()?.userId;
 export const mayControl = (p: Party) => !p.info.hostOnly || isHost(p);
+/** A scheduled party that is still gathering: only the host can start it before its time. */
+export const mayStart = (p: Party) => mayControl(p) && (!p.info.startsAt || clock.now() >= p.info.startsAt || isHost(p));
 
 // ---------- connection ----------
 const KEY = 'vigfin.party';
@@ -99,6 +110,10 @@ function remember(s: Seat | null) {
 const ping = () => send({ t: 'ping', c: clock.local(), rtt: Math.round(clock.rtt) });
 export function send(m: ClientMsg) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+}
+/** A frame of sound. Left out when the connection is behind: late sound is worse than none. */
+export function sendSound(frame: ArrayBuffer) {
+  if (ws?.readyState === 1 && ws.bufferedAmount < 16_000) ws.send(frame);
 }
 
 function drop() {
@@ -136,6 +151,7 @@ function connect() {
   const s = maybeSession();
   if (!s) return finish();
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/watch-party/socket`);
+  sock.binaryType = 'arraybuffer';
   ws = sock;
   heard = clock.local();
   sock.onopen = () => {
@@ -144,6 +160,7 @@ function connect() {
   };
   sock.onmessage = (e) => {
     heard = clock.local();
+    if (typeof e.data !== 'string') return tell({ type: 'sound', data: e.data });
     let m: ServerMsg;
     try {
       m = JSON.parse(e.data);
@@ -169,7 +186,8 @@ function receive(m: ServerMsg) {
       tries = 0;
       create = undefined;
       remember({ code: m.info.code, member: { id: m.me, key: m.key } });
-      set({ status: 'on', me: m.me, info: m.info, state: m.state, members: m.members, log: m.log });
+      set({ status: 'on', me: m.me, info: m.info, state: m.state, members: m.members, log: m.log, queue: m.queue ?? [] });
+      tell({ type: 'welcome' });
       first?.ok();
       first = null;
       return;
@@ -184,6 +202,12 @@ function receive(m: ServerMsg) {
     }
     case 'react':
       return tell({ type: 'react', name: m.name, e: m.e });
+    case 'queue':
+      return set({ queue: m.queue });
+    case 'signal':
+    case 'uplink':
+    case 'voice-full':
+      return tell({ type: 'voice', msg: m });
     case 'error':
       if (m.code === 'busy') return retry();
       return finish(WHY[m.code]);
@@ -284,22 +308,35 @@ export function control(c: Command) {
   send(c);
 }
 
-const ask = async <T>(path: string): Promise<T> => {
-  const r = await fetch(`/watch-party/${path}`, { headers: { Authorization: authHeader(session().token) }, cache: 'no-store' });
+export const addToQueue = (items: string[], first = false) => send({ t: 'queue-add', items, first });
+
+const ask = async <T>(path: string, method = 'GET', body?: object): Promise<T> => {
+  const r = await fetch(`/watch-party/${path}`, { method, headers: { Authorization: authHeader(session().token) }, body: body && JSON.stringify(body), cache: 'no-store' });
   if (r.status === 404) throw new Error(WHY.gone);
+  if (r.status === 409) throw new Error(path === 'plan' ? 'You have too many parties planned. Cancel one first.' : 'That party has already started.');
   if (r.status === 429) throw new Error(WHY.limit);
   if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error("Watch parties can't be reached right now.");
   return r.json();
 };
 export const peekParty = (code: string) => ask<PartySummary>(`room/${code}`);
 export const myParties = () => ask<PartySummary[]>('mine');
+/** A party for later. It starts by itself at `at` when the host is there. */
+export const planParty = (item: string, at: number) => ask<PartySummary>('plan', 'POST', { item, at: at });
+export const movePlan = (code: string, at: number) => ask<PartySummary>(`room/${code}/time`, 'POST', { at: at });
+export const cancelPlan = (code: string) => ask<unknown>(`room/${code}`, 'DELETE');
+export const sayComing = (code: string, coming: boolean) => ask<PartySummary>(`room/${code}/going`, 'POST', { coming });
 
 /** The link friends open. Someone at home has a home address in the address bar, which is no use to friends elsewhere. */
-export async function inviteLink(code: string) {
+async function address() {
   const { publicOrigin } = await appConfig();
   const h = location.hostname;
   const home = !h.includes('.') || /^(10|127|192\.168|172\.(1[6-9]|2\d|3[01])|100\.\d+)\./.test(h) || /\.(local|lan|home|ts\.net)$/.test(h);
-  return { url: `${home && publicOrigin ? publicOrigin : location.origin}/party/${code}`, homeOnly: home && !publicOrigin };
+  return { origin: home && publicOrigin ? publicOrigin : location.origin, homeOnly: home && !publicOrigin };
+}
+export const inviteAddress = () => address().then((a) => a.origin);
+export async function inviteLink(code: string) {
+  const { origin, homeOnly } = await address();
+  return { url: `${origin}/party/${code}`, homeOnly };
 }
 
 const time = (s = 0) => {
@@ -327,6 +364,9 @@ export function eventText(e: LogEntry): string {
     case 'slow': return `${n}'s connection is slow, so the party no longer waits for it`;
     case 'end': return 'The end';
     case 'settings': return `${n} changed the party settings`;
+    case 'queue': return `${n} added ${e.n === 1 ? 'something' : `${e.n} titles`} to Up next`;
+    case 'voice': return `${n} joined the voice chat`;
+    case 'auto': return "It's time. Enjoy!";
     default: return '';
   }
 }

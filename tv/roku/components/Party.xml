@@ -10,6 +10,8 @@
     <field id="info" type="assocarray" />
     <field id="state" type="assocarray" />
     <field id="members" type="array" />
+    <!-- what the party watches next, in order: { id, item, user, name } -->
+    <field id="queue" type="array" />
     <field id="offset" type="float" />
     <!-- a chat message, reaction or something that happened, once -->
     <field id="event" type="assocarray" alwaysNotify="true" />

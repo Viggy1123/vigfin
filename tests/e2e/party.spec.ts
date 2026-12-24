@@ -23,6 +23,7 @@ const code = async (p: Page) => (await p.locator('.pp__code').innerText()).repla
 async function party(page: Page, browser: Browser, server: TestServer, item = 'm1') {
   await page.goto(`/item/${item}`);
   await page.getByRole('button', { name: 'Start a watch party' }).click();
+  await page.getByRole('button', { name: /Start now/ }).click();
   await expect(page.locator('.pp')).toBeVisible();
   const c = await code(page);
   const bob = await friend(browser, server, 'bob');
@@ -158,6 +159,7 @@ test('a wrong code says so', async ({ page }) => {
 test('an invited friend who is not signed in lands in the party after signing in', async ({ page, browser, server }) => {
   await page.goto('/item/m1');
   await page.getByRole('button', { name: 'Start a watch party' }).click();
+  await page.getByRole('button', { name: /Start now/ }).click();
   const c = await code(page);
   const ctx = await browser.newContext({ baseURL: server.url, serviceWorkers: 'block' });
   const dan = await ctx.newPage();
@@ -167,4 +169,168 @@ test('an invited friend who is not signed in lands in the party after signing in
   await dan.keyboard.press('Enter');
   await expect(dan.getByText('ann invited you to a watch party')).toBeVisible();
   await ctx.close();
+});
+
+test('up next: added from the player, plays for everyone when the video ends', async ({ page, browser, server }) => {
+  const { bob, c } = await party(page, browser, server, 'a-s1e1');
+  await bob.getByRole('tab', { name: /Up next/ }).click();
+  const find = bob.getByPlaceholder('Find something to add');
+  await find.pressSequentially('movie 007');
+  await bob.locator('.pq__row--add', { hasText: 'Movie 007' }).click();
+  await find.fill('show b');
+  await bob.locator('.pq__row--add', { hasText: 'Show B' }).click();
+  await expect(bob.locator('.pq__row')).toHaveText([/Movie 007/, /Show B · S1:E1/]);
+  // ann sees it, and turns the order around
+  await page.getByRole('tab', { name: /Up next/ }).click();
+  await page.getByRole('button', { name: 'Move Movie 007 down' }).click();
+  await expect(bob.locator('.pq__row')).toHaveText([/Show B/, /Movie 007/]);
+  await page.getByRole('button', { name: 'Remove Show B · S1:E1' }).click();
+  await expect(bob.locator('.pq__row')).toHaveCount(1);
+  // the queue goes before the next episode
+  const room = server.party(c)!;
+  room.command([...room.people.keys()][0], { t: 'seek', pos: 116 });
+  await expect(bob).toHaveURL(/play\/m7/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/play\/m7/);
+  await inStep(page, bob);
+  await expect(page.getByText('Nothing yet.')).toBeVisible();
+  await bob.context().close();
+});
+
+test('adding to the queue from a movie page while the party goes on', async ({ page, server }) => {
+  await page.goto('/item/m1');
+  await page.getByRole('button', { name: 'Start a watch party' }).click();
+  await page.getByRole('button', { name: /Start now/ }).click();
+  const c = await code(page);
+  await page.goto('/item/m5');
+  await page.getByRole('button', { name: 'Add to your watch party' }).click();
+  await page.getByRole('button', { name: /Add to Up next/ }).click();
+  await expect.poll(() => server.party(c)!.queue.map((e) => e.item)).toEqual(['m5']);
+});
+
+test('a planned party: invite, countdown, RSVP, and it starts by itself', async ({ page, browser, server }) => {
+  await page.goto('/item/m3');
+  await page.getByRole('button', { name: 'Start a watch party' }).click();
+  await page.getByRole('button', { name: /Plan it for later/ }).click();
+  await page.getByRole('button', { name: 'Tomorrow 8 PM' }).click();
+  await page.getByRole('button', { name: /Plan for Tomorrow/ }).click();
+  await expect(page.getByText('Your watch party')).toBeVisible();
+  const c = await code(page);
+  const bob = await friend(browser, server, 'bob');
+  await bob.goto(`/party/${c}`);
+  await expect(bob.getByText('ann invited you to a watch party')).toBeVisible();
+  await bob.getByRole('button', { name: "I'm coming" }).click();
+  await expect(bob.getByText('ann and bob are coming')).toBeVisible();
+  await expect(page.getByText('ann and bob are coming')).toBeVisible({ timeout: 10_000 });
+  const [file] = await Promise.all([bob.waitForEvent('download'), bob.getByRole('button', { name: 'Apple or other calendar' }).click()]);
+  expect(file.suggestedFilename()).toBe('watch-party.ics');
+  // the day comes: bob gets reminded wherever he is in the app
+  const room = server.party(c)!;
+  room.reschedule(Date.now() + 14_000);
+  await bob.goto('/');
+  await expect(bob.locator('.pbar', { hasText: 'Movie 003' })).toBeVisible();
+  await bob.locator('.pbar').getByRole('button', { name: 'Join' }).click();
+  await bob.getByRole('button', { name: 'Join early' }).click();
+  await expect(bob.getByText(/^Starts in 0:/)).toBeVisible();
+  await page.getByRole('button', { name: 'Join early' }).click();
+  // a guest can't start it before its time
+  await bob.locator('video').click();
+  await expect(bob.getByText(/Only the host can start it sooner/)).toBeVisible();
+  await inStep(page, bob);
+  expect(room.info.startsAt).toBeUndefined();
+  await bob.context().close();
+});
+
+test('the host can move or cancel a planned party', async ({ page, server }) => {
+  await page.goto('/item/m3');
+  await page.getByRole('button', { name: 'Start a watch party' }).click();
+  await page.getByRole('button', { name: /Plan it for later/ }).click();
+  await page.getByRole('button', { name: /^Plan for/ }).click();
+  const c = await code(page);
+  await page.getByRole('button', { name: 'Change the time' }).click();
+  await page.getByLabel('Day and time').fill('2027-03-01T19:30');
+  await page.getByRole('button', { name: /^Move to/ }).click();
+  await expect.poll(() => server.party(c)!.info.startsAt).toBe(new Date('2027-03-01T19:30').getTime());
+  await page.getByRole('button', { name: 'Cancel the party' }).click();
+  await page.getByRole('button', { name: 'Cancel it' }).click();
+  await expect(page.getByPlaceholder('Party code')).toBeVisible();
+  expect(server.party(c)).toBeUndefined();
+});
+
+const joinVoice = (p: Page) => p.getByRole('button', { name: /Join voice chat/ }).click();
+const hears = (p: Page, who: string) => expect(p.locator('.pv__face--talk', { hasText: who[0].toUpperCase() })).toBeVisible({ timeout: 15_000 });
+
+test('voice chat: people hear each other directly, can mute, and the movie makes room', async ({ page, browser, server }) => {
+  const { bob } = await party(page, browser, server);
+  // the pretend microphone only clicks, which is too short to turn the movie down for: let bob hum
+  await bob.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = new AudioContext();
+      const [o, g, d] = [c.createOscillator(), c.createGain(), c.createMediaStreamDestination()];
+      g.gain.value = 0.3;
+      o.connect(g).connect(d);
+      o.start();
+      return d.stream;
+    };
+  });
+  await joinVoice(page);
+  await expect(bob.getByText('ann is in it')).toBeVisible();
+  await joinVoice(bob);
+  await hears(page, 'bob');
+  await hears(bob, 'ann');
+  // straight from one to the other, not through the server
+  await page.getByRole('button', { name: /People and settings/ }).click();
+  await expect(page.locator('.pp__person', { hasText: 'bob' })).toContainText('in voice chat');
+  await expect(page.locator('.pp__person', { hasText: 'bob' })).not.toContainText('through the server', { timeout: 15_000 });
+  await hears(page, 'bob');
+  const loud = () => page.evaluate(() => document.querySelector('video')!.volume);
+  await expect.poll(loud).toBeLessThan(0.6);
+  await page.locator('video').focus().catch(() => {});
+  await bob.getByRole('button', { name: 'Mute microphone' }).click();
+  await expect(page.locator('.pp__person', { hasText: 'bob' })).toContainText('muted');
+  await expect(page.locator('.pv__face--talk', { hasText: 'B' })).toHaveCount(0);
+  await expect.poll(loud).toBe(1);
+  await bob.keyboard.press('v');
+  await hears(page, 'bob');
+  // closing the player doesn't hang up
+  await page.goBack();
+  await expect(page.locator('.pbar').getByRole('button', { name: 'Mute microphone' })).toBeVisible();
+  await bob.getByRole('button', { name: 'Leave voice chat' }).click();
+  await expect(bob.getByText('ann is in it')).toBeVisible();
+  await bob.context().close();
+});
+
+test('voice chat goes through the server when a direct connection is impossible', async ({ page, browser, server }) => {
+  // like two strict networks: connections are tried, but never stand
+  const strict = () => {
+    const R = RTCPeerConnection;
+    window.RTCPeerConnection = class extends R {
+      constructor(c: RTCConfiguration) {
+        super({ ...c, iceServers: [], iceTransportPolicy: 'relay' });
+      }
+    } as typeof R;
+  };
+  await page.addInitScript(strict);
+  const { bob } = await party(page, browser, server);
+  await joinVoice(page);
+  await joinVoice(bob);
+  await hears(page, 'bob');
+  await hears(bob, 'ann');
+  await page.getByRole('button', { name: /People and settings/ }).click();
+  await expect(page.locator('.pp__person', { hasText: 'bob' })).toContainText('through the server');
+  // the party's connection drops and comes back: so does the sound
+  server.cutParty(true);
+  await expect(page.getByText('Reconnecting to the party')).toBeVisible();
+  await expect(page.locator('.pv__face--talk', { hasText: 'B' })).toHaveCount(0, { timeout: 5000 });
+  server.cutParty(false);
+  await hears(page, 'bob');
+  await hears(bob, 'ann');
+  // push to talk: silent until the button is held
+  await bob.getByRole('button', { name: 'Voice settings' }).click();
+  await bob.getByLabel('Push to talk').check();
+  await expect(page.locator('.pv__face--talk', { hasText: 'B' })).toHaveCount(0, { timeout: 5000 });
+  await bob.keyboard.down('v');
+  await hears(page, 'bob');
+  await bob.keyboard.up('v');
+  await expect(page.locator('.pv__face--talk', { hasText: 'B' })).toHaveCount(0, { timeout: 5000 });
+  await bob.context().close();
 });

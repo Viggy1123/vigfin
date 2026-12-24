@@ -8,7 +8,7 @@ sub init()
 end sub
 
 sub reset()
-    m.top.setFields({ status: "off", me: "", info: { code: "", host: "" }, state: { item: "", phase: "paused", epoch: 0, waitingFor: [] }, members: [] })
+    m.top.setFields({ status: "off", me: "", info: { code: "", host: "" }, state: { item: "", phase: "paused", epoch: 0, waitingFor: [] }, members: [], queue: [] })
 end sub
 
 sub onAsk()
@@ -89,6 +89,7 @@ sub onGot(event as object)
     for each x in event.getData().messages
         if x.t = "welcome"
             m.top.setFields({ me: x.me, info: x.info, members: x.members, state: x.state })
+            if x.queue <> invalid then m.top.queue = x.queue
             m.top.status = "on"
             ' the seat is taken back as it was when this Roku first joined
             if not m.watching then say({ t: "watching", "on": false })
@@ -97,6 +98,8 @@ sub onGot(event as object)
         else if x.t = "members"
             m.top.info = x.info
             m.top.members = x.members
+        else if x.t = "queue"
+            m.top.queue = x.queue
         else if x.t = "log" or x.t = "react"
             m.top.event = x
         else if x.t = "error" and x.code <> "busy"

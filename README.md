@@ -15,7 +15,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Trailers (YouTube) that play when the mouse rests on a card. Switch them off in the account menu
 - Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
 - Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
-- Watch parties: play, pause and skip together, with chat and reactions, on computers, phones and TVs
+- Watch parties: play, pause and skip together, with voice chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
 - Arrow-key / remote navigation for TV browsers
 - TV apps for Roku, Samsung, LG, Android TV, Google TV, Fire TV and (experimental) Vizio: see [docs/tv.md](docs/tv.md)
 
@@ -70,17 +70,24 @@ Vigfin signs in to Seerr with your Jellyfin username and password (`/api/v1/auth
 
 Friends with an account on the server watch the same thing in step, wherever they are, with chat and reactions.
 
-- Start: open a movie or episode and press the two-people button (or the same button in the player). It opens paused; press play when everyone is in.
+- Start: open a movie or episode, press the two-people button and choose Start now (or use the same button in the player). It opens paused; press play when everyone is in.
+- Plan: choose Plan it for later instead. Friends get an invite page with a countdown, can say they are coming, and can put it in their calendar. Vigfin reminds them 15 minutes before. It starts by itself once the host is there; if the host is late, anyone can press play.
+- Up next: everyone can add movies and shows from the panel next to the video, or from any poster's menu. The queue plays before the next episode does.
+- Voice chat: press Join voice chat in the panel, for up to 8 people. V mutes (or talks, with push to talk on). The movie gets quieter while others talk. Each person's volume is under the faces at the top.
 - Invite: send the link, or the 6 digit code. On a TV: Watch Party in the menu, then the code. Chat only turns a phone into the keyboard for the TV.
 - Everyone can pause and skip unless the host turns that off. The next episode opens for everyone.
 - When someone buffers, the others wait for them, for 12 seconds at most and only a few times in 5 minutes. After that they catch up by themselves.
 - Lost connections and server restarts don't end a party: the movie keeps playing and everyone falls back into step.
 - For friends outside your home the link needs a public address. Open Vigfin at that address, or set `PUBLIC_ORIGIN` in `.env` if it leads to Vigfin.
+- Voice needs the https address, because browsers don't allow the microphone on plain http pages. It is for computers and phones: next to a TV, join on the phone with Chat only.
 - In the Roku app the chat can be read, and answered with reactions. Not for Live TV.
 
 How it works: a small service in the same container (`party/`, passed on by nginx at `/watch-party/`) holds the position of each party and asks Jellyfin who
 people are. Each player measures the difference between its clock and the server's, then corrects its own drift: slightly faster or slower when it is a little
-off, a jump when it is far off. To work on it, run `npm run dev:party` next to `npm run dev`.
+off, a jump when it is far off.
+
+Voice goes straight from person to person (WebRTC, using Cloudflare's and Google's public STUN servers to find the way, so people in a voice chat can see each
+other's internet address). Until that connection stands, or when a network doesn't allow it, the sound goes through the service instead, so no TURN server is needed. To work on it, run `npm run dev:party` next to `npm run dev`.
 
 ## AirPlay
 

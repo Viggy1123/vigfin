@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TICKS_PER_SEC } from '../api/jellyfin';
-import { clock, control, getParty, mayControl, send, setWatching, useParty } from './party';
+import { clock, control, getParty, mayControl, mayStart, send, setWatching, useParty } from './party';
+import { clockTime } from './partyPlan';
 import { PartySync } from './partySync';
 import type { Status } from '../../party/protocol';
 
@@ -65,10 +66,15 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
       }
       return true;
     };
+    const play = () => {
+      const p = getParty();
+      if (p.state.phase !== 'paused' || mayStart(p)) return sync.play();
+      say(`It starts at ${clockTime(p.info.startsAt!)}. Only the host can start it sooner`);
+    };
     return {
       sync,
-      toggle: () => shared(() => (getParty().state.phase === 'paused' || video.current?.paused && getParty().status !== 'on' ? sync.play() : sync.pause())),
-      play: () => shared(() => sync.play()),
+      toggle: () => shared(() => (getParty().state.phase === 'paused' || video.current?.paused && getParty().status !== 'on' ? play() : sync.pause())),
+      play: () => shared(play),
       pause: () => shared(() => sync.pause()),
       seek: (t: number) => shared(() => sync.seek(t)),
       rate: (rate: number) => shared(() => control({ t: 'rate', rate })),
@@ -77,7 +83,9 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
         if (!p || p.status !== 'on') return false; // offline: go there alone, the others will be there too
         return shared(() => control({ t: 'item', item, from: p.state.item }));
       },
-      /** The video finished and nothing comes after it. */
+      /** Go to this entry of the queue. */
+      skip: (entry: string) => shared(() => control({ t: 'next', id: entry })),
+      /** The video finished and the queue comes next, or nothing does. */
       ended: () => {
         const p = mine();
         if (!p) return false;

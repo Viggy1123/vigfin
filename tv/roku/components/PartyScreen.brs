@@ -67,7 +67,11 @@ sub paint()
         m.text.text = "Type the code a friend gave you. To start a party yourself, open a movie or episode and choose Watch party."
         names = []
         for each f in m.found
-            names.push("Join " + nameList(f.names))
+            if f.startsAt <> invalid
+                names.push(f.host + "'s planned party")
+            else
+                names.push("Join " + nameList(f.names))
+            end if
         end for
         m.mine.buttons = names
         m.mine.visible = names.count() > 0

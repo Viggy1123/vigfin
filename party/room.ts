@@ -1,4 +1,4 @@
-import { CHAT_MAX, positionAt, REACTIONS, type Command, type Device, type ErrorCode, type EventKind, type LogEntry, type Member, type PartyState, type PartySummary, type RoomInfo, type ServerMsg, type Status } from './protocol';
+import { CHAT_MAX, positionAt, QUEUE_MAX, REACTIONS, VOICE_MAX, type Command, type Device, type ErrorCode, type EventKind, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg, type Status } from './protocol';
 
 // The rules of one watch party. No sockets or timers in here: the hub passes messages in, calls tick() a few
 // times a second, and delivers what `send` is given. That keeps all of it testable with a fake clock.
@@ -13,6 +13,8 @@ const HOLDS_WINDOW = 5 * 60_000;
 const LOST_AFTER = 30_000;
 const HOST_GONE = 60_000;
 const FORGET_AFTER = 5 * 60_000;
+/** A scheduled party whose host is late waits this long before it is a normal party that anyone can start. */
+const HOST_LATE = 10 * 60_000;
 const LOG_MAX = 100;
 export const MEMBERS_MAX = 30;
 
@@ -31,6 +33,8 @@ export interface Saved {
   log: LogEntry[];
   seen: Record<string, { name: string; at: number }>;
   banned: string[];
+  queue?: QueueEntry[];
+  going?: Record<string, string>;
 }
 export interface Who {
   user: string;
@@ -51,6 +55,9 @@ export class Room {
   /** Everyone who has been here, so they can find the party again on another device. */
   seen: Saved['seen'] = {};
   banned = new Set<string>();
+  queue: QueueEntry[] = [];
+  /** Who said they are coming to a scheduled party: user id to name. */
+  going: Record<string, string> = {};
   /** Set when the party is over and the hub should drop it. */
   over = false;
   emptySince: number;
@@ -63,7 +70,7 @@ export class Room {
   constructor(
     code: string,
     by: { user: string; name: string },
-    start: { item: string; pos: number },
+    start: { item: string; pos: number; startsAt?: number },
     private now: () => number,
     private newId: () => string,
     private send: (msg: ServerMsg, to?: string) => void,
@@ -71,7 +78,7 @@ export class Room {
   ) {
     this.emptySince = now();
     this.owner = by.user;
-    this.info = { code, host: by.user, hostOnly: false, wait: true };
+    this.info = { code, host: by.user, hostOnly: false, wait: true, ...(start.startsAt ? { startsAt: start.startsAt } : {}) };
     this.state = { item: start.item, phase: 'paused', pos: okPos(start.pos) ? round(start.pos) : 0, at: 0, rate: 1, epoch: 1, waitingFor: [], started: false };
     if (saved) {
       this.info = saved.info;
@@ -80,26 +87,41 @@ export class Room {
       this.log = saved.log;
       this.seen = saved.seen;
       this.banned = new Set(saved.banned);
+      this.queue = saved.queue ?? [];
+      this.going = saved.going ?? {};
       this.deadline = now() + WAIT_JUMP; // interrupted while waiting: give everyone time to reconnect
       this.restored = this.state.phase === 'waiting';
     } else {
       this.seen[by.user] = { name: by.name, at: now() };
+      if (start.startsAt) this.going[by.user] = by.name;
       this.note('created', by);
     }
   }
   private restored = false;
 
   save(): Saved {
-    return { info: this.info, owner: this.owner, state: this.state, log: this.log, seen: this.seen, banned: [...this.banned] };
+    return { info: this.info, owner: this.owner, state: this.state, log: this.log, seen: this.seen, banned: [...this.banned], queue: this.queue, going: this.going };
   }
 
-  summary(): PartySummary {
+  /** What someone who is not in the party gets to see. */
+  summary(user: string): PartySummary {
     const names = [...new Set(this.online().map((p) => p.name))];
-    return { code: this.info.code, item: this.state.item, host: this.seen[this.info.host]?.name ?? '', names, phase: this.state.phase, started: this.state.started };
+    return {
+      code: this.info.code,
+      item: this.state.item,
+      host: this.seen[this.info.host]?.name ?? '',
+      names,
+      phase: this.state.phase,
+      started: this.state.started,
+      ...(this.info.startsAt ? { startsAt: this.info.startsAt } : {}),
+      going: Object.values(this.going),
+      coming: user in this.going,
+      yours: user === this.info.host,
+    };
   }
 
   members(): Member[] {
-    return [...this.people.values()].map(({ id, user, name, device, watching, online, status }) => ({ id, user, name, device, watching, online, status }));
+    return [...this.people.values()].map(({ id, user, name, device, watching, online, status, voice }) => ({ id, user, name, device, watching, online, status, ...(voice ? { voice } : {}) }));
   }
   online() {
     return [...this.people.values()].filter((p) => p.online);
@@ -135,7 +157,7 @@ export class Room {
     if (p.watching && this.state.phase === 'paused') this.state = { ...this.state, waitingFor: [...new Set([...this.state.waitingFor, p.id])] };
     this.sendState();
     this.sendMembers();
-    return { id: p.id, welcome: { t: 'welcome', me: p.id, key: p.key, now: t, info: this.info, state: this.state, members: this.members(), log: this.log } };
+    return { id: p.id, welcome: { t: 'welcome', me: p.id, key: p.key, now: t, info: this.info, state: this.state, members: this.members(), log: this.log, queue: this.queue } };
   }
 
   drop(id: string) {
@@ -167,6 +189,7 @@ export class Room {
   }
 
   private passHost() {
+    if (this.info.startsAt) return; // it is still their plan, even while they are out
     const next = this.online().sort((a, b) => Number(b.watching) - Number(a.watching) || a.joined - b.joined).find((p) => p.user !== this.info.host);
     if (!next) return;
     this.info = { ...this.info, host: next.user };
@@ -219,12 +242,10 @@ export class Room {
     switch (c.t) {
       case 'play':
         if (s.phase !== 'paused') return refuse();
-        this.state = { ...s, phase: 'waiting' };
-        this.restored = false;
-        this.deadline = t + WAIT_START;
+        // friends gathering early must not start it by accident
+        if (this.info.startsAt && t < this.info.startsAt && !this.isHost(p)) return refuse();
         this.note('play', p);
-        this.go();
-        return this.sendState();
+        return this.begin();
       case 'pause': {
         if (s.phase === 'paused' || !okPos(c.pos)) return refuse();
         // where that person saw it stop, unless they were far from everyone else
@@ -246,14 +267,121 @@ export class Room {
       case 'item':
         // everyone's player asks for the next episode at the end: only the first one counts
         if (!okItem(c.item) || c.from !== s.item || c.item === s.item) return refuse();
-        for (const x of this.online()) if (x.status !== 'away') x.status = 'loading';
         this.note('item', p);
-        return this.jump({ phase: 'waiting', item: c.item, pos: okPos(c.pos) ? round(c.pos) : 0 }, WAIT_ITEM);
+        return this.open(c.item, okPos(c.pos) ? round(c.pos) : 0);
+      case 'next': {
+        // by its id, so that two people pressing it at once skip only one
+        const e = this.queue.find((x) => x.id === c.id);
+        if (!e) return refuse();
+        this.note('item', p);
+        return this.open(e.item, 0, e.id);
+      }
       case 'ended':
         if (c.item !== s.item || s.phase === 'paused' || !okPos(c.pos) || Math.abs(c.pos - positionAt(s, t)) > 15) return refuse();
+        if (this.queue.length) return this.open(this.queue[0].item, 0, this.queue[0].id);
         this.note('end', p);
         return this.jump({ phase: 'paused', pos: round(c.pos) }, 0);
     }
+  }
+
+  /** Play from the paused position, once everyone has it loaded. */
+  private begin() {
+    this.unschedule();
+    this.state = { ...this.state, phase: 'waiting' };
+    this.restored = false;
+    this.deadline = this.now() + WAIT_START;
+    this.go();
+    this.sendState();
+  }
+  /** Another video, for everyone. It leaves the queue if it was in there. */
+  private open(item: string, pos: number, entry = this.queue.find((x) => x.item === item)?.id) {
+    for (const x of this.online()) if (x.status !== 'away') x.status = 'loading';
+    if (entry) this.setQueue(this.queue.filter((x) => x.id !== entry));
+    // before a scheduled start this only changes what will be watched
+    this.jump({ phase: this.info.startsAt ? 'paused' : 'waiting', item, pos }, WAIT_ITEM);
+  }
+
+  // ---------- what comes next ----------
+
+  private setQueue(queue: QueueEntry[]) {
+    this.queue = queue;
+    this.dirty = true;
+    this.send({ t: 'queue', queue });
+  }
+  /** Anyone may add. With host-only controls, guests can't jump the line or touch what others added. */
+  private free = (p: Person) => !this.info.hostOnly || this.isHost(p);
+  queueAdd(id: string, items: unknown, first: unknown) {
+    const p = this.people.get(id);
+    if (!p || !Array.isArray(items)) return;
+    const add = items.filter(okItem).slice(0, QUEUE_MAX - this.queue.length).map((item) => ({ id: this.newId(), item, user: p.user, name: p.name }));
+    if (!add.length) return;
+    this.note('queue', p, add.length);
+    this.setQueue(first === true && this.free(p) ? [...add, ...this.queue] : [...this.queue, ...add]);
+  }
+  queueRemove(id: string, entry: unknown) {
+    const p = this.people.get(id);
+    const e = this.queue.find((x) => x.id === entry);
+    if (p && e && (this.free(p) || e.user === p.user)) this.setQueue(this.queue.filter((x) => x !== e));
+  }
+  queueMove(id: string, entry: unknown, to: unknown) {
+    const p = this.people.get(id);
+    const e = this.queue.find((x) => x.id === entry);
+    if (!p || !e || !this.free(p) || !Number.isInteger(to)) return;
+    const rest = this.queue.filter((x) => x !== e);
+    rest.splice(Math.max(0, to as number), 0, e);
+    this.setQueue(rest);
+  }
+
+  // ---------- a time to start ----------
+
+  /** Says whether someone is coming. Not for people who were removed. */
+  rsvp(who: { user: string; name: string }, coming: boolean) {
+    if (coming) {
+      this.going[who.user] = who.name;
+      this.seen[who.user] ??= { name: who.name, at: 0 };
+    } else {
+      delete this.going[who.user];
+      if (who.user !== this.info.host && !this.online().some((p) => p.user === who.user)) delete this.seen[who.user];
+    }
+    this.dirty = true;
+  }
+  /** False when it has already started. */
+  reschedule(at: number) {
+    if (!this.info.startsAt) return false;
+    this.info = { ...this.info, startsAt: at };
+    this.sendMembers();
+    return true;
+  }
+  private unschedule() {
+    if (!this.info.startsAt) return;
+    const { startsAt: _, ...info } = this.info;
+    this.info = info;
+    const t = this.now();
+    // from here on it counts as any other party that nobody is in, or whose host is gone
+    if (this.emptySince) this.emptySince = t;
+    if (!this.online().some((p) => this.isHost(p))) this.hostGoneSince = t;
+    this.sendMembers();
+  }
+
+  // ---------- voice ----------
+
+  /** Only who is in it is kept here. The sound goes directly between people, or through the hub. */
+  voice(id: string, sid: unknown, muted: unknown) {
+    const p = this.people.get(id);
+    if (!p) return;
+    if (typeof sid !== 'string' || !/^[\w-]{1,24}$/.test(sid)) {
+      if (!p.voice) return;
+      p.voice = undefined;
+      return this.sendMembers();
+    }
+    // the same person on two devices would hear themselves
+    const others = [...this.people.values()].filter((x) => x !== p && x.voice);
+    for (const x of others) if (x.user === p.user) x.voice = undefined;
+    if (!p.voice && others.filter((x) => x.voice).length >= VOICE_MAX) return this.send({ t: 'voice-full' }, id);
+    const before = [...this.log].reverse().find((e) => e.ev === 'voice' && e.user === p.user);
+    if (!p.voice && (!before || this.now() - before.at > 5 * 60_000)) this.note('voice', p);
+    p.voice = { sid, muted: muted === true };
+    this.sendMembers();
   }
 
   status(id: string, status: Status, epoch: number, pos: number) {
@@ -342,6 +470,7 @@ export class Room {
     if (!gone.length) return [];
     this.banned.add(gone[0].user);
     delete this.seen[gone[0].user];
+    delete this.going[gone[0].user];
     this.note('kick', gone[0]);
     for (const x of gone) {
       this.send({ t: 'error', code: 'kicked' }, x.id);
@@ -353,7 +482,9 @@ export class Room {
   }
   end(id: string) {
     const p = this.people.get(id);
-    if (!p || !this.isHost(p)) return;
+    if (p && this.isHost(p)) this.cancel();
+  }
+  cancel() {
     this.over = true;
     this.send({ t: 'error', code: 'ended' });
   }
@@ -361,6 +492,13 @@ export class Room {
   /** Call a few times a second. */
   tick() {
     const t = this.now();
+    if (this.info.startsAt && t >= this.info.startsAt) {
+      const host = this.online().find(this.isHost);
+      if (host && this.online().some((p) => p.watching)) {
+        this.note('auto', host);
+        this.begin();
+      } else if (t - this.info.startsAt > HOST_LATE) this.unschedule();
+    }
     const s = this.state;
     if (s.phase === 'waiting' && t >= this.deadline) {
       this.restored = false;
@@ -380,6 +518,8 @@ export class Room {
       if (gone > LOST_AFTER && !p.lostNoted) {
         p.lostNoted = true;
         if (!other) this.note('lost', p);
+        changed ||= !!p.voice;
+        p.voice = undefined;
       }
       if (gone > FORGET_AFTER || (gone > LOST_AFTER && other)) {
         this.people.delete(p.id);
@@ -397,7 +537,8 @@ export class Room {
   private note(ev: EventKind, by: { user: string; name: string }, n?: number) {
     const last = this.log[this.log.length - 1];
     // pressing "forward 10 seconds" five times is one event
-    if (last && last.ev === ev && last.user === by.user && (ev === 'seek' || ev === 'rate' || ev === 'settings') && this.now() - last.at < 6000) this.add({ user: by.user, name: by.name, ev, n }, last.id);
+    if (last && last.ev === ev && last.user === by.user && (ev === 'seek' || ev === 'rate' || ev === 'settings' || ev === 'queue') && this.now() - last.at < 6000)
+      this.add({ user: by.user, name: by.name, ev, n: ev === 'queue' ? (last.n ?? 0) + (n ?? 0) : n }, last.id);
     else this.add({ user: by.user, name: by.name, ev, n });
   }
   private add(e: Omit<LogEntry, 'id' | 'at'>, replace?: number) {

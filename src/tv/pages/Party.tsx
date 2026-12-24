@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { api, episodeLabel } from '../../api/jellyfin';
 import { joinParty, leaveParty, myParties, names, peekParty, useParty, type PartySummary } from '../../lib/party';
+import { titleOf, useItem, whenLabel } from '../../lib/partyPlan';
 import { useAutoFocus } from '../focus';
 import { useKeys } from '../keys';
 
@@ -85,11 +85,11 @@ export default function Party() {
 }
 
 function Mine({ r, onJoin }: { r: PartySummary; onJoin: () => void }) {
-  const it = useQuery({ queryKey: ['item', r.item], queryFn: () => api.item(r.item) }).data;
+  const it = useItem(r.item).data;
   return (
     <div data-row className="set">
       <button className="btn" onClick={onJoin}>
-        Join {names(r.names)}: {it ? (it.Type === 'Episode' ? `${it.SeriesName} ${episodeLabel(it)}` : it.Name) : ''}
+        {r.startsAt ? whenLabel(r.startsAt) : `Join ${names(r.names)}`}: {titleOf(it)}
       </button>
     </div>
   );

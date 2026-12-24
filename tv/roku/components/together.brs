@@ -138,6 +138,11 @@ function partyItem(id as string) as boolean
     return true
 end function
 
+' The party picked something to watch after this, which goes before the next episode
+function partyQueued() as boolean
+    return partyOn() and m.party.status = "on" and m.party.queue.count() > 0
+end function
+
 function partyEnded() as boolean
     if not partyOn() then return false
     m.party.ask = { act: "control", msg: { "t": "ended", "item": m.id, "pos": total() } }
