@@ -179,6 +179,7 @@ export interface Item {
   RunTimeTicks?: number;
   Overview?: string;
   Genres?: string[];
+  Tags?: string[];
   Studios?: { Name: string }[];
   People?: Person[];
   ImageTags?: Record<string, string>;
@@ -199,6 +200,7 @@ export interface Item {
   UserData?: UserData;
   MediaSources?: MediaSource[];
   ProviderIds?: Record<string, string>;
+  RemoteTrailers?: { Url: string }[];
   PrimaryImageAspectRatio?: number;
   Taglines?: string[];
   Chapters?: { StartPositionTicks: number; Name?: string }[];
@@ -280,6 +282,18 @@ export const api = {
     }
     return map;
   },
+  /** Every movie and show with its tags and summary, for picking titles in the browser. About 1 KB per title. */
+  catalog: () =>
+    jf<ItemsResult>('/Items', {
+      query: { userId: uid(), includeItemTypes: 'Movie,Series', recursive: true, fields: `${ROW_FIELDS},Tags,ProviderIds`, imageTypeLimit: 1, enableImageTypes: 'Primary,Thumb,Backdrop,Logo', enableTotalRecordCount: false },
+    }).then((r) => r.Items),
+  /** What was watched last, newest first: movies and episodes. */
+  watched: (limit = 60) =>
+    jf<ItemsResult>('/Items', {
+      query: { userId: uid(), includeItemTypes: 'Movie,Episode', recursive: true, filters: 'IsPlayed', sortBy: 'DatePlayed', sortOrder: 'Descending', limit, enableImages: false, enableTotalRecordCount: false },
+    }).then((r) => r.Items),
+  /** Cast and crew by name. (Jellyfin 10.11 finds nobody when /Items is asked for people.) */
+  people: (searchTerm: string, signal?: AbortSignal) => jf<ItemsResult>('/Persons', { query: { userId: uid(), searchTerm, limit: 30, fields: FIELDS, imageTypeLimit: 1 }, signal }),
   /** Genre names used in a library (or everywhere). */
   genres: (query: Query) => jf<{ Genres?: string[] }>('/Items/Filters', { query: { userId: uid(), ...query } }).then((r) => [...(r?.Genres ?? [])].sort((a, b) => a.localeCompare(b))),
   featured: (limit = 10) =>

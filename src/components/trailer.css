@@ -1,0 +1,13 @@
+/* Trailers on hover. Taller than its box: YouTube centers the video and keeps its title bar outside the visible part. */
+.trailer { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+.trailer--on { opacity: 1; }
+.trailer iframe { position: absolute; left: 0; top: -60%; width: 100%; height: 220%; border: 0; background: #000; }
+.trailer__sound {
+  position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #000000a6; color: #fff; border: 1px solid #ffffff59; cursor: pointer; pointer-events: auto;
+}
+.trailer__sound:hover { background: #000; border-color: #fff; }
+/* the menu button of a card stays reachable */
+.card__art > .trailer ~ .card__more, .card__art .card__more { z-index: 2; }
+/* the title stays readable on the pop-up */
+.hp__art .card__logo, .hp__art .card__titleart, .hp__art .progress { z-index: 2; }

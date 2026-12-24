@@ -5,6 +5,7 @@ import { api } from '../api/jellyfin';
 import { useAuth } from '../lib/auth';
 import { classicUrl } from '../lib/classic';
 import { useTheme } from '../lib/theme';
+import { canHover, setTrailers, useTrailersOn } from '../lib/trailers';
 import { IBookmark, IDownload, IEpisodes, IHeart, IParty } from './Icons';
 
 const I = ({ d }: { d: string }) => (
@@ -21,6 +22,7 @@ const ICONS = {
   meta: 'M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25ZM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z',
   qc: 'M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2Zm0 18H7V5h10v14Zm-5-11-3 3h2v4h2v-4h2l-3-3Z',
   out: 'M10 17v-3H3v-4h7V7l5 5-5 5Zm9-14H11v2h8v14h-8v2h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z',
+  trailer: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm6 4v8l6-4-6-4Z',
   classic: 'M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z',
 };
 
@@ -36,6 +38,7 @@ const PHONE_LINKS: [string, string, ReactNode][] = [
 export function UserMenu() {
   const { session, signOut } = useAuth();
   const theme = useTheme();
+  const trailers = useTrailersOn();
   const [open, setOpen] = useState(false);
   const [qc, setQc] = useState(false);
   const [code, setCode] = useState('');
@@ -132,6 +135,11 @@ export function UserMenu() {
               <Link to="/party" className="umenu__item" onClick={() => setOpen(false)}>
                 <IParty /> Watch Party
               </Link>
+              {canHover && (
+                <button className="umenu__item" role="switch" aria-checked={trailers} onClick={() => setTrailers(!trailers)}>
+                  <I d={ICONS.trailer} /> Trailers on hover: {trailers ? 'On' : 'Off'}
+                </button>
+              )}
               <button className="umenu__item" onClick={() => setQc(true)}>
                 <I d={ICONS.qc} /> Quick Connect
               </button>

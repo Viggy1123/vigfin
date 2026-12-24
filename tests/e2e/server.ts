@@ -26,7 +26,7 @@ function library(): It[] {
     { Id: 'lib-movies', Name: 'Movies', Type: 'CollectionFolder', CollectionType: 'movies' },
     { Id: 'lib-shows', Name: 'Shows', Type: 'CollectionFolder', CollectionType: 'tvshows' },
   ];
-  for (let i = 0; i < 300; i++) all.push({ Id: `m${i}`, Name: `Movie ${String(i).padStart(3, '0')}`, Type: 'Movie', ProductionYear: 2000 + (i % 25), RunTimeTicks: LENGTH, Genres: i < 40 ? ['Comedy'] : ['Drama'], ProviderIds: { Tmdb: String(i + 1) }, ...(i ? {} : { People: [{ Id: 'person-1', Name: 'Pat Actor', Role: 'Lead', Type: 'Actor' }] }) });
+  for (let i = 0; i < 300; i++) all.push({ Id: `m${i}`, Name: `Movie ${String(i).padStart(3, '0')}`, Type: 'Movie', ProductionYear: 2000 + (i % 25), RunTimeTicks: LENGTH, Genres: i < 40 ? ['Comedy'] : ['Drama'], ProviderIds: { Tmdb: String(i + 1) }, RemoteTrailers: [{ Url: `https://www.youtube.com/watch?v=${i % 2 ? 'gone' : 'good'}${String(i).padStart(7, '0')}` }], Tags: i < 40 ? ['heist'] : ['romance', `tag ${i % 9}`], ...(i ? {} : { People: [{ Id: 'person-1', Name: 'Pat Actor', Role: 'Lead', Type: 'Actor' }] }) });
   all.push({ Id: 'spider', Name: "Spider-Man's Test", Type: 'Movie', RunTimeTicks: LENGTH });
   for (const s of ['a', 'b']) {
     all.push({ Id: `show-${s}`, Name: `Show ${s.toUpperCase()}`, Type: 'Series', ProductionYear: 2020, Status: 'Ended' });
@@ -79,11 +79,14 @@ export async function startServer() {
     }
     if (p === '/Items/Latest') return { json: items.filter((x) => x.Type === (q.get('parentId') === 'lib-shows' ? 'Series' : 'Movie')).slice(0, 24).map((x) => withUser(x, user)) };
     if (p === '/Items/Filters') return { json: { Genres: [...new Set(items.filter((x) => q.get('includeItemTypes')?.split(',').includes(x.Type)).flatMap((x) => x.Genres ?? []))] } };
+    if (p === '/Persons') return list('pat actor'.includes(q.get('searchTerm')!.toLowerCase()) ? [{ Id: 'person-1', Name: 'Pat Actor', Type: 'Person' }] : []);
+    if (p === '/Items' && q.get('ids')) return list(items.filter((x) => q.get('ids')!.split(',').includes(x.Id)));
+    if (p === '/Items' && q.get('personIds')) return list(items.filter((x) => x.People?.some((y: { Id: string }) => y.Id === q.get('personIds'))));
     if (p === '/Items') {
       const types = q.get('includeItemTypes')?.split(',');
       const word = q.get('searchTerm')?.toLowerCase().replace(/[^a-z0-9]/g, '');
       const l = items.filter((x) => types?.includes(x.Type) && (!q.get('genres') || x.Genres?.includes(q.get('genres')!)) && (!q.get('nameStartsWith') || x.Name.startsWith(q.get('nameStartsWith')!)) && (!q.get('nameLessThan') || x.Name < q.get('nameLessThan')!) && (!word || x.Name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(word)));
-      const found = l.filter((x) => (q.get('filters') !== 'Likes' || users[user]?.[x.Id]?.Likes) && (q.get('filters') !== 'IsFavorite' || users[user]?.[x.Id]?.IsFavorite));
+      const found = l.filter((x) => (q.get('filters') !== 'Likes' || users[user]?.[x.Id]?.Likes) && (q.get('filters') !== 'IsPlayed' || users[user]?.[x.Id]?.Played) && (q.get('filters') !== 'IsFavorite' || users[user]?.[x.Id]?.IsFavorite));
       const from = Number(q.get('startIndex') ?? 0);
       return { json: { Items: found.slice(from, from + Number(q.get('limit') ?? 1000)).map((x) => withUser(x, user)), TotalRecordCount: found.length } };
     }
