@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { reloadOnUpdate } from '../lib/appUpdate';
 import { AuthProvider } from '../lib/auth';
+import { retryQuery } from '../lib/retry';
 import { applyTheme } from '../lib/theme';
 import { App } from './App';
 import { installKeys } from './keys';
@@ -18,7 +19,7 @@ import '@fontsource/bebas-neue/latin-400.css';
 import './tv.css';
 
 const qc = new QueryClient({
-  defaultOptions: { queries: { staleTime: 60_000, gcTime: 30 * 60_000, refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: { queries: { staleTime: 60_000, gcTime: 30 * 60_000, refetchOnWindowFocus: false, retry: retryQuery } },
 });
 
 rememberPlatform();

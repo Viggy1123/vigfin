@@ -5,13 +5,21 @@ sub init()
     end for
     m.page = 84
     m.order = ["SortName&sortOrder=Ascending", "DateCreated,SortName&sortOrder=Descending", "PremiereDate,SortName&sortOrder=Descending", "CommunityRating,SortName&sortOrder=Descending"]
-    m.sorts.buttons = ["Name", "Date added", "Release date", "Rating"]
+    m.unwatched = false
+    showSorts()
     m.sorts.observeField("selected", "onSort")
     m.grid.observeField("itemFocused", "onItem")
     m.grid.observeField("itemSelected", "onPick")
     m.top.observeField("active", "onActive")
     m.version = 0
     m.started = false
+end sub
+
+' the four sort orders, then a switch that works together with any of them
+sub showSorts()
+    last = "Unwatched only"
+    if m.unwatched then last = "✓ Unwatched only"
+    m.sorts.buttons = ["Name", "Date added", "Release date", "Rating", last]
 end sub
 
 sub onActive()
@@ -43,8 +51,13 @@ sub more()
     m.loading = true
     p = m.top.params
     q = "/Items?recursive=true&imageTypeLimit=1&fields=ProductionYear&userId=" + m.global.userId + "&startIndex=" + n.ToStr() + "&limit=" + m.page.ToStr() + "&sortBy=" + m.order[m.sorts.current]
-    if p.watchlist = true
-        q = q + "&filters=Likes&includeItemTypes=Movie,Series"
+    filters = []
+    if p.watchlist = true then filters.push("Likes")
+    if p.favorites = true then filters.push("IsFavorite")
+    if m.unwatched then filters.push("IsUnplayed")
+    if filters.count() > 0 then q = q + "&filters=" + filters.Join(",")
+    if p.watchlist = true or p.favorites = true
+        q = q + "&includeItemTypes=Movie,Series"
     else
         q = q + "&parentId=" + p.parentId + "&includeItemTypes=" + p.itemType
     end if
@@ -69,7 +82,9 @@ sub onPage(event as object)
     m.grid.content.appendChildren(nodes)
     m.note.visible = m.total = 0
     m.note.text = "Nothing here yet."
+    if m.top.params.favorites = true then m.note.text = "No favorites yet. Add one from its page."
     if m.top.params.watchlist = true then m.note.text = "Your watchlist is empty. Add a movie or show from its page."
+    if m.unwatched then m.note.text = "You're all caught up."
     m.count.text = ""
     if m.total = 1 then m.count.text = "1 title"
     if m.total > 1 then m.count.text = m.total.ToStr() + " titles"
@@ -86,6 +101,12 @@ sub onPick()
 end sub
 
 sub onSort()
+    if m.sorts.selected = m.order.count()
+        m.unwatched = not m.unwatched
+        showSorts()
+        reload()
+        return
+    end if
     if m.sorts.selected = m.sorts.current then return
     m.sorts.current = m.sorts.selected
     reload()

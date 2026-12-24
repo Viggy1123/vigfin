@@ -6,6 +6,7 @@ import { App } from './App';
 import { reloadOnUpdate } from './lib/appUpdate';
 import { AuthProvider } from './lib/auth';
 import { installSpatialNav } from './lib/spatialNav';
+import { retryQuery } from './lib/retry';
 import { applyTheme } from './lib/theme';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource/bebas-neue/latin-400.css';
@@ -13,7 +14,7 @@ import './styles.css';
 
 const qc = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 60_000, gcTime: 30 * 60_000, refetchOnWindowFocus: false, retry: 1 },
+    queries: { staleTime: 60_000, gcTime: 30 * 60_000, refetchOnWindowFocus: false, retry: retryQuery },
   },
 });
 

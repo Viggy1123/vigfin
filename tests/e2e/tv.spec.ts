@@ -32,3 +32,27 @@ test('TV app: a library starts on its first poster, and a filter keeps focus on 
   await expect(page.locator('.grid .card').first()).toBeVisible();
   await expect(filter).toBeFocused();
 });
+
+test('TV app: a genre filter, and favorites next to the watchlist', async ({ page, server }) => {
+  server.setUserData('ann', 'm7', { IsFavorite: true });
+  await page.goto('/tv/library/lib-movies');
+  await page.getByRole('button', { name: 'Genre' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.head__n')).toHaveText('40');
+  await page.goto('/tv/watchlist');
+  await page.getByRole('button', { name: 'Favorites' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.grid .card')).toHaveCount(1);
+});
+
+test('TV app: a show can be requested one season at a time', async ({ page, server }) => {
+  await page.goto('/tv/discover/tv/5');
+  await expect(page.getByRole('button', { name: 'Request' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => server.calls('/request').find((c) => c.method === 'POST')?.body.seasons).toEqual([2]);
+});

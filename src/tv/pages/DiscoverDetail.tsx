@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MediaStatus, seerr, statusLabel, titleOf, tmdbImg, yearOf } from '../../api/seerr';
+import { seasonStates } from '../../components/SeasonPicker';
 import { useAutoFocus } from '../focus';
-import { Pic, Spinner } from '../ui';
+import { Menu, Pic, Spinner } from '../ui';
 
 export default function DiscoverDetail() {
   const { type = 'movie', id = '' } = useParams();
@@ -13,6 +14,7 @@ export default function DiscoverDetail() {
   const key = ['seerr', type, Number(id)];
   const q = useQuery({ queryKey: key, queryFn: () => (tv ? seerr.tvShow(id) : seerr.movie(id)) });
   const [msg, setMsg] = useState('');
+  const [picking, setPicking] = useState(false);
   const d = q.data;
   useAutoFocus(!!d);
   if (q.error) return <p className="note">Could not load this title.</p>;
@@ -22,10 +24,15 @@ export default function DiscoverDetail() {
   const have = (s === MediaStatus.AVAILABLE || s === MediaStatus.PARTIALLY_AVAILABLE) && jf;
   const canAsk = !s || s === MediaStatus.UNKNOWN || s === MediaStatus.DELETED;
   const on = d.watchProviders?.find((w) => w.iso_3166_1 === 'US')?.flatrate?.slice(0, 4).map((p) => p.name) ?? [];
-  const ask = async () => {
+  // shows: one season or everything that isn't here or asked for yet
+  const states = tv ? seasonStates(d) : null;
+  const open = (d.seasons ?? []).filter((x) => x.seasonNumber > 0 && !states?.has(x.seasonNumber)).map((x) => x.seasonNumber);
+  const partly = tv && !canAsk && open.length > 0;
+  const ask = async (seasons?: number[]) => {
+    setPicking(false);
     setMsg('Requesting…');
     try {
-      await seerr.request(tv ? 'tv' : 'movie', Number(id));
+      await seerr.request(tv ? 'tv' : 'movie', Number(id), seasons);
       setMsg('Requested');
       qc.invalidateQueries({ queryKey: key });
     } catch {
@@ -51,12 +58,12 @@ export default function DiscoverDetail() {
               Watch now
             </button>
           )}
-          {canAsk && (
-            <button className="btn btn--play" data-autofocus onClick={ask}>
-              {tv ? 'Request all seasons' : 'Request'}
+          {(canAsk || partly) && (
+            <button className={`btn ${have ? '' : 'btn--play'}`} data-autofocus={have ? undefined : ''} onClick={() => (tv && open.length ? setPicking(true) : ask())}>
+              {partly ? 'Request more seasons' : 'Request'}
             </button>
           )}
-          {!have && !canAsk && (
+          {!have && !canAsk && !partly && (
             <button className="btn btn--on" data-autofocus>
               {statusLabel(s)}
             </button>
@@ -64,6 +71,18 @@ export default function DiscoverDetail() {
           {msg && <span className="acts__msg">{msg}</span>}
         </div>
       </div>
+      {picking && (
+        <Menu
+          title="Request"
+          onClose={() => setPicking(false)}
+          options={[
+            ...(open.length > 1 ? [{ label: canAsk ? 'All seasons' : `All ${open.length} missing seasons`, pick: () => ask(open) }] : []),
+            ...(d.seasons ?? [])
+              .filter((x) => open.includes(x.seasonNumber))
+              .map((x) => ({ label: `Season ${x.seasonNumber}${x.episodeCount ? ` (${x.episodeCount} episodes)` : ''}`, pick: () => ask([x.seasonNumber]) })),
+          ]}
+        />
+      )}
     </div>
   );
 }

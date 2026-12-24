@@ -37,7 +37,7 @@ The packages are on the [tv-apps release page](https://github.com/Viggy1123/vigf
 
 A Roku holds one app installed this way at a time. It stays after a restart.
 
-The Roku app has Home, Movies, TV Shows, Live TV, Watchlist and Search. Requests and Discover are not in it.
+The Roku app has Home, Movies, TV Shows, Live TV, Watchlist, Favorites and Search. Requests and Discover are not in it.
 
 ## Samsung
 
