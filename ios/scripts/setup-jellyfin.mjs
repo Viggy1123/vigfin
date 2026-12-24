@@ -23,9 +23,15 @@ await call('/Startup/Complete', 'POST');
 token = (await call('/Users/AuthenticateByName', 'POST', { Username: 'ann', Pw: 'pw' })).AccessToken;
 for (const [name, type, folder] of [['Movies', 'movies', 'movies'], ['Shows', 'tvshows', 'shows']]) {
   const options = { PathInfos: [{ Path: `${media}/${folder}` }], EnableInternetProviders: false, TypeOptions: ['Movie', 'Series', 'Season', 'Episode'].map((Type) => ({ Type, MetadataFetchers: [], ImageFetchers: ['Screen Grabber'] })) };
-  await call(`/Library/VirtualFolders?name=${name}&collectionType=${type}&refreshLibrary=true`, 'POST', { LibraryOptions: options });
+  await call(`/Library/VirtualFolders?name=${name}&collectionType=${type}&refreshLibrary=false`, 'POST', { LibraryOptions: options });
 }
+let scanned = 0;
 const all = await until('the library', async () => {
+  // one scan for both, and again if the server dropped it
+  if (Date.now() - scanned > 30000) {
+    scanned = Date.now();
+    await call('/Library/Refresh', 'POST');
+  }
   const r = await call('/Items?recursive=true&includeItemTypes=Movie,Episode&fields=MediaSources');
   return r.Items.length === 6 && r.Items.every((i) => i.MediaSources?.[0]?.MediaStreams?.length) && r;
 });

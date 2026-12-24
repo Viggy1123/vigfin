@@ -4,6 +4,7 @@ struct DownloadsView: View {
     @Environment(AppModel.self) private var app
     @Environment(Downloads.self) private var downloads
 
+    private struct Key: Equatable { var changes: Int; var online: Bool }
     private var movies: [Download] { downloads.mine.filter { !$0.item.isEpisode } }
     private var shows: [(name: String, episodes: [Download])] {
         Dictionary(grouping: downloads.mine.filter(\.item.isEpisode), by: { $0.item.seriesName ?? "" })
@@ -23,6 +24,7 @@ struct DownloadsView: View {
             if downloads.mine.isEmpty { Notice(icon: "arrow.down.circle", title: "No downloads", text: "Press the download button on a movie or episode to watch it without a connection.") }
         }
         .navigationTitle("Downloads")
+        .task(id: Key(changes: app.changes, online: app.online)) { if app.online { await downloads.updateWatched() } }
     }
 }
 
@@ -33,7 +35,7 @@ private struct DownloadRow: View {
 
     var body: some View {
         let d = download
-        Button { if d.state == .done { app.play(d.item, from: start) } } label: {
+        Button { if d.state == .done { app.play(d.item) } } label: {
             HStack(spacing: 12) {
                 Picture(url: d.stillURL ?? d.posterURL).frame(width: 112, height: 63).clipShape(.rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 4) {
@@ -52,9 +54,6 @@ private struct DownloadRow: View {
         .accessibilityIdentifier("download-\(d.id)")
         .accessibilityValue(d.state.rawValue)
     }
-
-    /// Watched here without a connection counts before what the server knew when it was downloaded.
-    private var start: Double { OfflineProgress.spots[download.id]?.seconds ?? Double(download.item.resumeTicks) / ticksPerSecond }
 
     @ViewBuilder
     private var status: some View {

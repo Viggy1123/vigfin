@@ -169,6 +169,15 @@ final class Downloads: NSObject {
         }
     }
 
+    /// Where each one was watched to since it was downloaded, here or on another device.
+    func updateWatched() async {
+        let ids = mine.filter { $0.state == .done }.map(\.id)
+        for from in stride(from: 0, to: ids.count, by: 50) {
+            guard let l = try? await Jellyfin.list(["ids": ids[from..<min(from + 50, ids.count)].joined(separator: ",")]) else { return }
+            for it in l.items where entry(it.id)?.item.userData != it.userData { change(it.id) { $0.item.userData = it.userData } }
+        }
+    }
+
     /// Subtitles come after the video, one track at a time: the server reads the whole file to pull them out.
     func fetchSubtitles() async {
         guard !fetchingSubtitles, Server.shared.endpoint != nil else { return }

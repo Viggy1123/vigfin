@@ -72,7 +72,9 @@ jobs:
         if: always()
         run: |
           cd pictures
-          jq -r '.[].attachments[]|"\(.exportedFileName)|\(.suggestedHumanReadableName)"' manifest.json | grep -iE '\.(png|jpe?g|heic)' | tr ' ' '-' | while IFS='|' read -r f n; do
+          jq -r '.[].attachments[]|"\(.exportedFileName)|\(.suggestedHumanReadableName)"' manifest.json | tr ' ' '-' | while IFS='|' read -r f n; do
+            case "$n" in App-UI-hierarchy*) cat "$f"; continue ;; esac
+            file -b --mime-type "$f" | grep -q ^image/ || continue
             sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out x.jpg >/dev/null || continue
             echo "PIC $n $(base64 -i x.jpg | tr -d '\n')"
           done

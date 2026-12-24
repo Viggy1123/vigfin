@@ -65,14 +65,28 @@ final class AppModel {
     }
 
     private func afterConnect() async {
-        await OfflineProgress.send()
-        async let views = try? Jellyfin.views()
+        Task { await OfflineProgress.send() }
+        async let views = loadLibraries()
         async let live = try? Jellyfin.channels()
         async let user = try? Seerr.me()
-        libraries = await (views ?? []).filter { ["movies", "tvshows"].contains($0.collectionType) }
-        channels = await live ?? []
-        seerrUser = await user
+        await views
+        // an answer that didn't come leaves things as they were
+        if let c = await live { channels = c }
+        if let u = await user { seerrUser = u }
         await Downloads.shared.fetchSubtitles()
+    }
+
+    /// The tabs depend on these, so a busy server is asked again.
+    private func loadLibraries() async {
+        let who = session
+        for wait in [0, 2, 5, 15] {
+            try? await Task.sleep(for: .seconds(wait))
+            guard session == who, online else { return }
+            if let views = try? await Jellyfin.views(), session == who {
+                libraries = views.filter { ["movies", "tvshows"].contains($0.collectionType) }
+                return
+            }
+        }
     }
 
     func signIn(user: String, password: String) async throws {
@@ -84,9 +98,10 @@ final class AppModel {
         session = s
         Server.shared.session = s
         Keychain.set(try? JSONEncoder().encode(s), for: "session")
-        // the same sign-in for requests; not having it is no reason to stop
-        if let password { seerrUser = try? await Seerr.signIn(user: s.userName, password: password) }
+        // the same sign-in for requests; not having it is no reason to stop or wait
+        async let seerr = password == nil ? nil : try? Seerr.signIn(user: s.userName, password: password ?? "")
         await afterConnect()
+        if let u = await seerr, session == s { seerrUser = u }
     }
 
     func connectSeerr(password: String) async throws {

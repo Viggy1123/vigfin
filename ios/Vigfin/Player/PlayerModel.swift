@@ -91,7 +91,7 @@ final class PlayerModel: NSObject {
         channel = nil
         super.init()
         begin()
-        open(at: start ?? Double(item.resumeTicks) / ticksPerSecond)
+        open(at: start ?? Self.resume(item))
     }
 
     init(channel: Channel) {
@@ -144,6 +144,9 @@ final class PlayerModel: NSObject {
     }
 
     // MARK: Loading
+
+    /// Watched here without a connection counts before what the server knew.
+    static func resume(_ item: Item) -> Double { OfflineProgress.spots[item.id]?.seconds ?? Double(item.resumeTicks) / ticksPerSecond }
 
     private func open(at start: Double) {
         position = start
@@ -359,7 +362,7 @@ final class PlayerModel: NSObject {
         stalls = []
         error = nil
         buffered = 0
-        open(at: e.isPlayed ? 0 : Double(e.resumeTicks) / ticksPerSecond)
+        open(at: e.isPlayed ? 0 : Self.resume(e))
     }
 
     private func ended() {

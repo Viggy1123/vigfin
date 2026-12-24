@@ -48,7 +48,7 @@ final class AppTests: XCTestCase {
     private func open(movie: String) {
         app.tabBars.buttons["Movies"].tap()
         let card = app.buttons[movie].firstMatch
-        XCTAssert(card.waitForExistence(timeout: 20))
+        if !card.waitForExistence(timeout: 20) { XCTFail("No \(movie) in Movies: \(app.debugDescription)") }
         card.tap()
         XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 20))
     }
@@ -89,7 +89,7 @@ final class AppTests: XCTestCase {
         shot("2-movie")
         app.tabBars.buttons["TV"].tap()
         app.buttons["Glass Harbor"].firstMatch.tap()
-        XCTAssert(app.staticTexts["1. Glass Harbor S01E01"].waitForExistence(timeout: 20))
+        XCTAssert(app.staticTexts["1. Low Tide"].waitForExistence(timeout: 20))
         shot("3-show")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -184,7 +184,7 @@ final class AppTests: XCTestCase {
         launch(server: "http://127.0.0.1:9")
         XCTAssert(app.staticTexts["Can't reach the server. Downloads still play."].waitForExistence(timeout: 30))
         shot("10-offline")
-        app.staticTexts["Ember Station (2024)"].firstMatch.exists ? app.staticTexts["Ember Station (2024)"].firstMatch.tap() : app.staticTexts["Ember Station"].firstMatch.tap()
+        app.staticTexts["Ember Station"].firstMatch.tap()
         plays(past: 3)
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Foreign words'")).firstMatch.waitForExistence(timeout: 15))
         _ = seconds()

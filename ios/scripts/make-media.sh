@@ -26,6 +26,19 @@ movie() { # folder name, title, colors, then ffmpeg output options and the file 
   run -f lavfi -i "$(picture "$colors")" -f lavfi -i "sine=440:r=48000:d=180" -i /tmp/vigfin-en.srt -i /tmp/vigfin-forced.srt "$@" "$dir/$(basename "$dir").$ext"
   wait
 }
+nfo() { # file, kind, title, year, rating, genre, story, extra
+  mkdir -p "$(dirname "$1")"
+  echo "<$2><title>$3</title><year>$4</year><rating>$5</rating><genre>$6</genre><plot>$7</plot>${8:-}</$2>" > "$1"
+}
+nfo "$OUT/movies/Ember Station (2024)/movie.nfo" movie "Ember Station" 2024 7.8 Drama "The last night train leaves a mountain town that is about to disappear from the map. Eleven passengers are on it, and only ten tickets were sold." "<mpaa>PG-13</mpaa>"
+nfo "$OUT/movies/The Long Winter (2025)/movie.nfo" movie "The Long Winter" 2025 6.9 Adventure "A lighthouse keeper finds footprints in the snow that lead only one way." "<mpaa>PG</mpaa>"
+nfo "$OUT/movies/Northbound (2023)/movie.nfo" movie "Northbound" 2023 8.1 Thriller "Two sisters drive a stolen truck to the end of the northernmost road." "<mpaa>R</mpaa>"
+nfo "$OUT/shows/Glass Harbor (2023)/tvshow.nfo" tvshow "Glass Harbor" 2023 8.4 Mystery "Every tide brings something back to the harbor. This time it is a door."
+n=1
+for title in "Low Tide" "The Door" "Salt and Glass"; do
+  nfo "$OUT/shows/Glass Harbor (2023)/Season 01/Glass Harbor S01E0$n.nfo" episodedetails "$title" 2023 8.0 Mystery "Nora goes down to the water and finds that somebody was there before her." "<season>1</season><episode>$n</episode>"
+  n=$((n + 1))
+done
 FAST=(-preset ultrafast -g 48 -t 180)
 movie "Ember Station (2024)" "Ember Station" 0x4a1d6e:c1=0xe8875a mkv -map 0 -map 1 -map 1 -map 2 -map 3 -c:v libx265 -pix_fmt yuv420p -x265-params log-level=error "${FAST[@]}" -c:a:0 ac3 -c:a:1 aac -c:s srt \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre -metadata:s:s:0 language=eng -metadata:s:s:1 language=eng -metadata:s:s:1 title=Forced -disposition:s:0 0 -disposition:s:1 forced &
