@@ -1,28 +1,27 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { api, type Item } from '../api/jellyfin';
+import { api, FIELDS } from '../api/jellyfin';
 import { seerr, SeerrError } from '../api/seerr';
 import { PosterCard, SeerrCard, SeerrCollectionCard } from '../components/Cards';
 import { Row } from '../components/Row';
+import { closeMatches } from '../lib/search';
 import { useSeerrUser } from '../lib/useSeerr';
 
-const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-/** Jellyfin's search also matches loosely (any word, overviews), so keep only results whose name has every word typed. */
-function closeMatches(items: Item[] | undefined, q: string): Item[] {
-  const want = words(q);
-  return (items ?? []).filter((it) => {
-    const have = words(`${it.Name ?? ''} ${(it as { OriginalTitle?: string }).OriginalTitle ?? ''}`);
-    return want.every((w, i) => have.some((h) => (i === want.length - 1 ? h.startsWith(w) : h === w || h.startsWith(w))));
-  });
-}
-
 export default function Search() {
-  const [term, setTerm] = useState('');
-  const q = useDeferredValue(term.trim());
+  // the search is kept in the address, so Back from a result returns to it
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const [term, setTerm] = useState(q);
+  // look things up once typing pauses, not for every letter
+  useEffect(() => {
+    const t = window.setTimeout(() => term.trim() !== q && setParams(term.trim() ? { q: term.trim() } : {}, { replace: true }), 250);
+    return () => window.clearTimeout(t);
+  }, [term, q, setParams]);
   const me = useSeerrUser();
   const lib = useQuery({
     queryKey: ['search', q],
-    queryFn: ({ signal }) => api.items({ searchTerm: q, includeItemTypes: 'Movie,Series,BoxSet', recursive: true, limit: 40 }, signal),
+    queryFn: ({ signal }) => api.items({ searchTerm: q, includeItemTypes: 'Movie,Series,BoxSet', recursive: true, limit: 40, fields: `${FIELDS},OriginalTitle` }, signal),
     enabled: q.length > 1,
     staleTime: 5 * 60_000,
   });
@@ -50,7 +49,7 @@ export default function Search() {
   const collections = [...new Map(details.flatMap((d) => (d.data?.collection ? [[d.data.collection.id, d.data.collection] as const] : []))).values()];
   return (
     <div className="page">
-      <input className="search" autoFocus placeholder="Search movies, shows, people" value={term} onChange={(e) => setTerm(e.target.value)} type="search" />
+      <input className="search" autoFocus={!q} placeholder="Search movies, shows, people" value={term} onChange={(e) => setTerm(e.target.value)} type="search" />
       {q.length > 1 && (
         <>
           {(lib.isLoading || !!libItems.length) && (

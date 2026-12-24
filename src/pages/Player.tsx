@@ -6,7 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
-import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
+import { getPlayback, markUnplayable, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
 import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
 import { Captions, preferredSub } from '../components/Captions';
 import { Spinner } from '../components/Status';
@@ -14,6 +14,9 @@ import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
 import { hasAirPlay, TvPicker } from '../components/TvPicker';
 import { tvBase } from '../lib/config';
+import { useBack } from '../lib/back';
+import { recoverHls } from '../lib/hlsErrors';
+import { refreshUserData } from '../lib/refresh';
 import { useTheme } from '../lib/theme';
 
 type WebkitVideo = HTMLVideoElement & {
@@ -45,6 +48,7 @@ export default function Player() {
   const [params] = useSearchParams();
   const startTicks = Number(params.get('t') ?? 0);
   const nav = useNavigate();
+  const leave = useBack();
   const qc = useQueryClient();
   const video = useRef<WebkitVideo>(null);
   const hls = useRef<Hls | null>(null);
@@ -52,8 +56,13 @@ export default function Player() {
   /** The stream is made for a TV (AirPlay). Stays true while Safari briefly drops the TV during a stream change. */
   const wireless = useRef(false);
   const tv = useRef({ settled: false, timer: 0 });
-  /** Where the current stream was asked to start; the video clock reads 0 until it has loaded. */
-  const startedAt = useRef(0);
+  /**
+   * The real position in ticks. Not read from the video when needed, because its clock says 0 until a stream has
+   * loaded (which would erase the resume point), and React has already let go of the video when the page closes.
+   */
+  const pos = useRef(0);
+  /** Goes up with every load and when the page closes, so an answer that arrives late is dropped. */
+  const gen = useRef(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(true);
@@ -86,11 +95,6 @@ export default function Player() {
 
   const item = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
   const it = item.data;
-  const next = useQuery({
-    queryKey: ['nextup', 'after', id],
-    queryFn: () => api.nextUpFor(it!.SeriesId!),
-    enabled: it?.Type === 'Episode' && !!it.SeriesId && dur > 0 && time > dur - 60,
-  });
 
   // keep latest values for event handlers without re-binding
   const live = useRef({ audioIdx, subIdx, quality, autoBps });
@@ -100,16 +104,14 @@ export default function Player() {
     (extra: Partial<{ IsPaused: boolean }> = {}) => {
       const p = plan.current;
       const v = video.current;
-      if (!p || !v) return null;
+      if (!p) return null;
       return {
         ItemId: id,
         MediaSourceId: p.source.Id,
         PlaySessionId: p.playSessionId,
-        PositionTicks: Math.round((v.currentTime + p.offsetSeconds) * TICKS_PER_SEC),
-        IsPaused: v.paused,
+        PositionTicks: pos.current,
         CanSeek: true,
-        IsMuted: v.muted,
-        VolumeLevel: Math.round(v.volume * 100),
+        ...(v ? { IsPaused: v.paused, IsMuted: v.muted, VolumeLevel: Math.round(v.volume * 100) } : {}),
         PlayMethod: p.playMethod,
         AudioStreamIndex: live.current.audioIdx,
         SubtitleStreamIndex: live.current.subIdx,
@@ -124,6 +126,7 @@ export default function Player() {
     async (opts: { startTicks: number; audioIndex?: number; subtitleIndex?: number; maxBitrate?: number; autoplay?: boolean }) => {
       const v = video.current;
       if (!v) return;
+      const me = ++gen.current;
       setReady(false);
       // keep the current picture on screen while the new stream loads (quality/audio changes)
       if (v.readyState >= 2 && v.videoWidth) {
@@ -138,7 +141,7 @@ export default function Player() {
         }
       }
       setError('');
-      startedAt.current = opts.startTicks;
+      pos.current = opts.startTicks;
       const prev = plan.current;
       const airplay = wireless.current;
       try {
@@ -152,6 +155,10 @@ export default function Player() {
           base,
         });
         if (prev && prev.playMethod === 'Transcode') stopEncoding(prev.playSessionId);
+        if (me !== gen.current) {
+          if (p.playMethod === 'Transcode') stopEncoding(p.playSessionId);
+          return;
+        }
         plan.current = p;
         abr.current.maxUsed = opts.maxBitrate ?? 120_000_000;
         abr.current.loadedAt = performance.now();
@@ -174,14 +181,9 @@ export default function Player() {
         // Safari (Mac, iPhone, iPad) plays HLS natively, which is also what makes AirPlay work.
         if (p.isHls && !v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
+          if (me !== gen.current) return;
           const h = new HlsCtor({ startPosition: startAt, maxBufferLength: 30, backBufferLength: 30, enableWorker: true });
-          h.on(HlsCtor.Events.ERROR, (_e, data) => {
-            if (data.fatal) {
-              if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR) h.startLoad();
-              else if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR) h.recoverMediaError();
-              else setError('Playback failed');
-            }
-          });
+          recoverHls(h, HlsCtor, p.url, () => me === gen.current && setError('The video stopped loading. The server may be busy or out of reach.'));
           h.loadSource(p.url);
           h.attachMedia(v);
           hls.current = h;
@@ -206,21 +208,21 @@ export default function Player() {
         setReady(true);
         reportStart({ ...report()!, PositionTicks: opts.startTicks });
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Playback failed');
+        if (me === gen.current) setError(e instanceof Error ? e.message : 'Playback failed');
       }
     },
     [id, report],
   );
 
   const reloadHere = useCallback(
-    (o: { audioIndex?: number; subtitleIndex?: number; maxBitrate?: number } = {}) => {
+    (o: { audioIndex?: number; subtitleIndex?: number; maxBitrate?: number; autoplay?: boolean } = {}) => {
       const v = video.current!;
       load({
-        startTicks: v.readyState ? Math.round(v.currentTime * TICKS_PER_SEC) : startedAt.current,
+        startTicks: pos.current,
         audioIndex: o.audioIndex ?? live.current.audioIdx,
         subtitleIndex: o.subtitleIndex ?? live.current.subIdx,
         maxBitrate: 'maxBitrate' in o ? o.maxBitrate : (live.current.quality ?? live.current.autoBps),
-        autoplay: !v.paused,
+        autoplay: o.autoplay ?? !v.paused,
       });
     },
     [load],
@@ -228,6 +230,22 @@ export default function Player() {
 
   // initial load + cleanup
   useEffect(() => {
+    // a new episode in the same player: don't act on the clock of the one before
+    setTime(startTicks / TICKS_PER_SEC);
+    setDur(0);
+    setBuffered(0);
+    const stop = () => {
+      const r = report();
+      const p = plan.current;
+      if (p?.playMethod === 'Transcode') stopEncoding(p.playSessionId);
+      return r && reportStopped(r);
+    };
+    // closing or reloading the tab skips the clean-up below, which left the server encoding and the last seconds unsaved
+    const onHide = () => void stop();
+    // back from the browser's page cache, where the server has already dropped the stream
+    const onShow = (e: PageTransitionEvent) => e.persisted && reloadHere();
+    addEventListener('pagehide', onHide);
+    addEventListener('pageshow', onShow);
     const v = video.current;
     if (v) {
       v.setAttribute('x-webkit-airplay', 'allow');
@@ -237,19 +255,20 @@ export default function Player() {
     const subPref = localStorage.getItem('vigfin.subs');
     load({ startTicks, maxBitrate: quality ?? autoBps, subtitleIndex: subPref === 'off' ? -1 : undefined });
     return () => {
-      const r = report();
-      if (r) reportStopped(r);
-      const p = plan.current;
-      if (p?.playMethod === 'Transcode') stopEncoding(p.playSessionId);
+      gen.current++;
+      removeEventListener('pagehide', onHide);
+      removeEventListener('pageshow', onShow);
+      const saved = stop();
+      plan.current = null;
+      window.clearTimeout(abr.current.timer);
       hls.current?.destroy();
+      hls.current = null;
       if (v) {
         v.removeAttribute('src');
         v.load();
       }
-      qc.invalidateQueries({ queryKey: ['resume'] });
-      qc.invalidateQueries({ queryKey: ['nextup'] });
-      qc.invalidateQueries({ queryKey: ['item', id] });
-      qc.invalidateQueries({ queryKey: ['episodes'] });
+      // once the server has the final position, or Continue Watching would show the old one
+      Promise.resolve(saved).then(() => refreshUserData(qc));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -371,6 +390,7 @@ export default function Player() {
       if (!v) return;
       v.currentTime = Math.max(0, Math.min(v.duration || Infinity, t));
       setTime(v.currentTime);
+      pos.current = Math.round(v.currentTime * TICKS_PER_SEC);
       poke();
     },
     [poke],
@@ -423,6 +443,7 @@ export default function Player() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts like Ctrl+F and Ctrl+C
       const tag = (e.target as HTMLElement).tagName;
       if (e.key === ' ' || e.key === 'k' || e.key === 'MediaPlayPause') {
         e.preventDefault();
@@ -437,18 +458,19 @@ export default function Player() {
       else if (e.key === 'c') setMenu((m) => (m === 'subs' ? null : 'subs'));
       else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
         if (menu) setMenu(null);
-        else if (!document.fullscreenElement) nav(-1);
+        else if (!document.fullscreenElement) leave();
       }
       poke();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [toggle, seek, fullscreen, nav, poke, menu]);
+  }, [toggle, seek, fullscreen, leave, poke, menu]);
 
   // favorite / watchlist from the player
   const setUserData = (ud: UserData) => qc.setQueryData<Item>(['item', id], (old) => (old ? { ...old, UserData: { ...old.UserData, ...ud } } : old));
-  const toggleFav = () => it && api.setFavorite(id, !it.UserData?.IsFavorite).then(setUserData);
-  const toggleWatch = () => it && api.setLiked(id, !it.UserData?.Likes).then(setUserData);
+  const cantSave = () => showMessage(undefined, "That couldn't be saved. Try again in a moment.", 4000);
+  const toggleFav = () => it && api.setFavorite(id, !it.UserData?.IsFavorite).then(setUserData, cantSave);
+  const toggleWatch = () => it && api.setLiked(id, !it.UserData?.Likes).then(setUserData, cantSave);
 
   const chooseAudio = (idx: number) => {
     setMenu(null);
@@ -530,7 +552,6 @@ export default function Player() {
   // a forced track only shows during foreign-language parts, so the CC button doesn't light up for it
   const subsShown = subIdx !== -1 && !subs.find((x) => x.Index === subIdx)?.IsForced;
   const vstream = streams.find((s) => s.Type === 'Video');
-  const nextEp = next.data?.Items[0];
   const isEp = it?.Type === 'Episode';
   const seasonEps = useQuery({
     queryKey: ['episodes', it?.SeriesId, it?.SeasonId],
@@ -540,7 +561,14 @@ export default function Player() {
   });
   const eps = seasonEps.data?.Items ?? [];
   const epIdx = eps.findIndex((e) => e.Id === id);
-  const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? (nextEp && nextEp.Id !== id ? nextEp : undefined);
+  // last of the season: carry on with the next one
+  const nextSeason = useQuery({
+    queryKey: ['episodes', 'after', id],
+    queryFn: () => api.episodeAfter(it!.SeriesId!, id),
+    enabled: isEp && !!it?.SeriesId && seasonEps.isFetched && epIdx === eps.length - 1,
+    staleTime: 300_000,
+  });
+  const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? nextSeason.data ?? undefined;
   const similar = useQuery({ queryKey: ['similar', it?.SeriesId ?? id], queryFn: () => api.similar(it?.SeriesId ?? id), enabled: menu === 'ap-rec' && !!it });
   const goTo = (target: string) => nav(`/play/${target}`, { replace: true });
   const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
@@ -566,7 +594,7 @@ export default function Player() {
           v.play();
           break;
         case 'Stop':
-          nav(-1);
+          leave();
           break;
         case 'Seek':
           if (c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
@@ -762,7 +790,7 @@ export default function Player() {
     skinUi = (
       <>
         <div className="player__top nfp__top">
-          {btn('Back', <IBack />, () => nav(-1), 'nfp__back')}
+          {btn('Back', <IBack />, leave, 'nfp__back')}
           <div className="controls__spacer" />
           {airplayBtn}
         </div>
@@ -799,7 +827,7 @@ export default function Player() {
     skinUi = (
       <>
         <div className="player__top app__top">
-          {btn('Close', <IClose />, () => nav(-1), 'app__round')}
+          {btn('Close', <IClose />, leave, 'app__round')}
           <div className="controls__spacer" />
           {airplayBtn}
           <div className="volume app__vol">
@@ -882,7 +910,7 @@ export default function Player() {
             </div>
             {airplayBtn}
             {fullBtn()}
-            {btn('Close', <IClose />, () => nav(-1))}
+            {btn('Close', <IClose />, leave)}
           </div>
         </div>
         <div className="player__mid pvp__mid">
@@ -908,7 +936,7 @@ export default function Player() {
     skinUi = (
       <>
         <div className="player__top dsp__top">
-          {btn('Back', <IBack />, () => nav(-1), 'dsp__back')}
+          {btn('Back', <IBack />, leave, 'dsp__back')}
           <div className="dsp__title">
             <b>{showName}</b>
             {isEp && it && (
@@ -1082,16 +1110,27 @@ export default function Player() {
         }}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
-          setTime(v.currentTime);
+          // while a stream loads its clock reads 0, which must not be shown or saved as the position
+          if (v.readyState >= 2 && !v.seeking) {
+            pos.current = Math.round(v.currentTime * TICKS_PER_SEC);
+            setTime(v.currentTime);
+          }
           if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
         }}
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onEnded={() => {
           if (repeat) return;
           if (upNext) goTo(upNext.Id);
-          else nav(-1);
+          else leave();
         }}
-        onError={() => !hls.current && setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.')}
+        onError={(e) => {
+          const v = e.currentTarget;
+          if (hls.current || !v.getAttribute('src')) return; // hls.js handles its own, and emptying the player is not an error
+          // the browser said it plays this kind of file but can't: let the server convert it
+          const cantDecode = (v.error?.code ?? 0) >= 3; // MEDIA_ERR_DECODE or MEDIA_ERR_SRC_NOT_SUPPORTED
+          if (!wireless.current && cantDecode && plan.current?.playMethod === 'DirectPlay' && markUnplayable(id)) return reloadHere({ autoplay: true });
+          setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.');
+        }}
       />
       {!started && !error && <PlayerLoader item={it} />}
       <Captions video={video} index={subIdx} rev={ready} />
@@ -1099,7 +1138,7 @@ export default function Player() {
       {error && (
         <div className="player__error">
           <p>{error}</p>
-          <button className="btn" onClick={() => reloadHere()}>
+          <button className="btn" onClick={() => reloadHere({ autoplay: true })}>
             Retry
           </button>
         </div>
@@ -1108,7 +1147,7 @@ export default function Player() {
       {skin === 'vig' ? (
         <>
       <div className="player__top">
-        <button className="pbtn" onClick={() => nav(-1)} aria-label="Back">
+        <button className="pbtn" onClick={leave} aria-label="Back">
           <IBack />
         </button>
         <div className="player__title">{title}</div>
@@ -1266,7 +1305,7 @@ export default function Player() {
               onSent={(t) => {
                 // leave the player, so this browser stops saving its own (older) position over the TV's
                 showMessage(undefined, `Playing on ${t.DeviceName}`, 5000);
-                nav(-1);
+                leave();
               }}
             />
           )}

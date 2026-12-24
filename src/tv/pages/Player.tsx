@@ -6,6 +6,8 @@ import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped
 import { Captions, preferredSub } from '../../components/Captions';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
+import { refreshUserData } from '../../lib/refresh';
+import { markUnplayable } from '../../api/playback';
 import { setRemotePlayer } from '../../lib/remote';
 import { ensureFocus, focusEl } from '../focus';
 import { useBack, useKeys } from '../keys';
@@ -63,14 +65,14 @@ export default function Player() {
   });
   const list = eps.data?.Items ?? [];
   const at = list.findIndex((e) => e.Id === id);
-  // the next season's first episode comes from Next Up, asked for near the end
+  // last of the season: carry on with the next one
   const after = useQuery({
-    queryKey: ['nextup', 'after', id],
-    queryFn: () => api.nextUpFor(it!.SeriesId!),
-    enabled: isEp && !!it?.SeriesId && at === list.length - 1 && dur > 0 && time > dur - 60,
+    queryKey: ['episodes', 'after', id],
+    queryFn: () => api.episodeAfter(it!.SeriesId!, id),
+    enabled: isEp && !!it?.SeriesId && eps.isFetched && at === list.length - 1,
+    staleTime: 300_000,
   });
-  const afterEp = after.data?.Items[0];
-  const upNext = (at >= 0 ? list[at + 1] : undefined) ?? (afterEp && afterEp.Id !== id ? afterEp : undefined);
+  const upNext = (at >= 0 ? list[at + 1] : undefined) ?? after.data ?? undefined;
   const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
   const seg = segs.data?.find((x) => time >= x.start && time < x.end - 0.5 && SKIP[x.type]);
   const goNext = !!upNext && (seg?.type === 'Outro' || (!seg && dur > 60 && time > dur - 45));
@@ -100,6 +102,11 @@ export default function Player() {
 
   const net = useRef({ loadedAt: 0, seekAt: 0, cap: 0, stallTimer: 0, stalls: [] as number[], probing: false });
 
+  // the TV said it plays this kind of file but can't: let the server convert it, once
+  const failed = (m: string) => {
+    if (plan.current?.playMethod === 'DirectPlay' && markUnplayable(id)) load({ audio: cur.current.audio, sub: cur.current.sub });
+    else setErr(m);
+  };
   const load = useCallback(
     async (o: { audio?: number; sub?: number; cap?: number } = {}) => {
       const v = video.current;
@@ -142,7 +149,7 @@ export default function Player() {
           t.dataset.index = String(s.Index);
           v.appendChild(t);
         }
-        detach.current = attachStream(v, { url: p.url, isHls: p.isHls, startAt: from, onError: (m) => me === gen.current && setErr(m) });
+        detach.current = attachStream(v, { url: p.url, isHls: p.isHls, startAt: from, onError: (m) => me === gen.current && failed(m) });
         const r = report();
         if (r) reportStart(r);
       } catch (e) {
@@ -185,7 +192,7 @@ export default function Player() {
       keepScreenOn(false);
       // refresh once the server has the final position, or Continue Watching would show the old one
       Promise.resolve(saved).then(() => {
-        for (const k of ['resume', 'nextup', 'item', 'episodes']) qc.invalidateQueries({ queryKey: [k] });
+        refreshUserData(qc);
       });
     };
   }, [load, report, qc]);

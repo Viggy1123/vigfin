@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type LivePlan, type Program } from '../api/livetv';
+import { useBack } from '../lib/back';
+import { recoverHls } from '../lib/hlsErrors';
 import { IBack, IChevDown, IChevUp, IFull, IPause, IPlay } from '../components/Icons';
 import { Spinner } from '../components/Status';
 
@@ -14,11 +16,13 @@ const ms = (s: string) => new Date(s).getTime();
 export default function LiveTv() {
   const { id = '' } = useParams();
   const nav = useNavigate();
+  const leave = useBack('/guide');
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
   const plan = useRef<LivePlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [take, setTake] = useState(0); // goes up to tune in again
   // tune-in progress: each step (opening the channel, playlist ready, video buffered) raises the floor;
   // between steps the bar keeps creeping toward the next step so it never looks frozen
   const [tuning, setTuning] = useState(true);
@@ -88,6 +92,7 @@ export default function LiveTv() {
         reach(0.3, 0.6);
         if (!v.canPlayType('application/vnd.apple.mpegurl')) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
+          if (dead) return;
           const h = new HlsCtor({
             // Sit ~8s (4 x 2s segments) behind live so there is always video in hand. ErsatzTV works ahead
             // faster than real time when a channel starts, so this costs little extra tune-in time.
@@ -105,14 +110,7 @@ export default function LiveTv() {
             const b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0;
             reach(0.75 + 0.2 * Math.min(1, b / 8), 0.98);
           });
-          let retries = 0;
-          h.on(HlsCtor.Events.ERROR, (_e, data) => {
-            if (!data.fatal) return;
-            // the first segments can take a few seconds while the channel spins up
-            if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR && retries++ < 8) window.setTimeout(() => h.startLoad(), 1500);
-            else if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR) h.recoverMediaError();
-            else setError('This channel stopped playing.');
-          });
+          recoverHls(h, HlsCtor, p.url, () => !dead && setError('This channel stopped playing.'));
           h.loadSource(p.url);
           h.attachMedia(v);
           hls.current = h;
@@ -143,7 +141,7 @@ export default function LiveTv() {
       v.load();
       if (p) closeChannel(p, id);
     };
-  }, [id, poke]);
+  }, [id, poke, take]);
 
   const zap = useCallback(
     (dir: number) => {
@@ -169,17 +167,18 @@ export default function LiveTv() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       poke();
       // arrows follow the guide list (down = next channel); remote Channel +/- keep TV numbering
       if (e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'ChannelUp') (e.preventDefault(), zap(1));
       else if (e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'ChannelDown') (e.preventDefault(), zap(-1));
       else if (e.key === ' ' || e.key === 'k') (e.preventDefault(), toggle());
       else if (e.key === 'f') full();
-      else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'g') nav('/guide');
+      else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'g') leave();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [zap, nav, poke]);
+  }, [zap, leave, poke]);
 
   // swipe up/down on phones changes channel
   const touchY = useRef<number | null>(null);
@@ -209,6 +208,7 @@ export default function LiveTv() {
         onPause={() => setPaused(true)}
         onPlay={() => setPaused(false)}
         onDoubleClick={full}
+        onError={(e) => !hls.current && e.currentTarget.getAttribute('src') && setError('This channel stopped playing.')}
       />
       {loading && !error && !tuning && <Spinner full />}
       {tuning && !error && (
@@ -220,13 +220,16 @@ export default function LiveTv() {
       {error && (
         <div className="lplayer__msg">
           <p>{error}</p>
+          <button className="btn" onClick={() => setTake((n) => n + 1)}>
+            Try again
+          </button>
         </div>
       )}
       {flash && <div className="lplayer__flash">{flash}</div>}
 
       <div className="lplayer__ui">
         <div className="lplayer__top">
-          <button className="iconbtn iconbtn--lg" onClick={() => nav('/guide')} aria-label="Back to guide">
+          <button className="iconbtn iconbtn--lg" onClick={leave} aria-label="Back to guide">
             <IBack />
           </button>
           <div className="lplayer__ch">

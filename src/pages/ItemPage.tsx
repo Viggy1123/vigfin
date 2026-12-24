@@ -8,6 +8,8 @@ import { Img } from '../components/Img';
 import { LibraryProviders } from '../components/Providers';
 import { Row } from '../components/Row';
 import { ErrorState, Spinner } from '../components/Status';
+import { refreshUserData } from '../lib/refresh';
+import { showMessage } from '../lib/remote';
 import { useTheme } from '../lib/theme';
 import { StyledDetail } from './StyledDetail';
 
@@ -28,11 +30,9 @@ export function useUserDataToggle(item: Item) {
     },
     onSuccess: (ud: UserData) => {
       qc.setQueryData<Item>(['item', item.Id], (old) => (old ? { ...old, UserData: { ...old.UserData, ...ud } } : old));
-      qc.invalidateQueries({ queryKey: ['resume'] });
-      qc.invalidateQueries({ queryKey: ['nextup'] });
-      qc.invalidateQueries({ queryKey: ['favorites'] });
-      qc.invalidateQueries({ queryKey: ['watchlist'] });
+      refreshUserData(qc);
     },
+    onError: () => showMessage(undefined, "That couldn't be saved. Try again in a moment.", 4000),
   });
 }
 
@@ -221,7 +221,7 @@ export default function ItemPage() {
   const q = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
   const item = q.data;
   const isSeries = item?.Type === 'Series';
-  const nextUp = useQuery({ queryKey: ['nextup', 'series', id], queryFn: () => api.nextUpFor(id), enabled: isSeries });
+  const nextUp = useQuery({ queryKey: ['nextup', 'series', id], queryFn: () => api.startEpisode(id), enabled: isSeries });
   const [failedLogo, setFailedLogo] = useState('');
   const similar = useQuery({ queryKey: ['similar', id], queryFn: () => api.similar(id), enabled: item?.Type === 'Movie' || isSeries });
 
@@ -239,7 +239,7 @@ export default function ItemPage() {
   if (item.Type === 'CollectionFolder') return <Navigate to={`/library/${item.Id}`} replace />;
   if (item.Type === 'Person') return <PersonPage item={item} />;
 
-  const next = nextUp.data?.Items[0];
+  const next = nextUp.data ?? undefined;
   const playId = isSeries ? next?.Id : item.Id;
   const resumeTicks = isSeries ? next?.UserData?.PlaybackPositionTicks : item.UserData?.PlaybackPositionTicks;
   // Episodes: use the show's poster in the poster frame (an episode's own image is a wide still that
@@ -252,7 +252,7 @@ export default function ItemPage() {
   const logoFailed = failedLogo === id;
   const setLogoFailed = () => setFailedLogo(id);
   const lang = item.MediaSources?.[0]?.MediaStreams?.find((s) => s.Type === 'Audio' && s.IsDefault)?.Language;
-  if (theme !== 'vig' && theme !== 'disney') return <StyledDetail theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
+  if (theme !== 'vig' && theme !== 'disney') return <StyledDetail key={id} theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
 
   return (
     <div className="detail">
@@ -316,7 +316,7 @@ export default function ItemPage() {
         </div>
       </div>
       <div className="detail__rows">
-        {isSeries && <Seasons series={item} />}
+        {isSeries && <Seasons key={id} series={item} />}
         <Cast item={item} />
         {!!similar.data?.Items.length && (
           <Row title="More Like This" kind={isSeries ? 'land' : 'poster'}>

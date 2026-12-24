@@ -27,7 +27,11 @@ function useGenreIndex() {
     const none: Item[] = [];
     for (const it of q.data?.Items ?? []) {
       if (!it.Genres?.length) none.push(it);
-      for (const g of it.Genres ?? []) map.set(g, [...(map.get(g) ?? []), it]);
+      for (const g of it.Genres ?? []) {
+        const list = map.get(g);
+        if (list) list.push(it);
+        else map.set(g, [it]);
+      }
     }
     const genres = [...map.entries()].sort((a, b) => b[1].length - a[1].length);
     return { loading: q.isLoading, genres, none };
@@ -66,14 +70,13 @@ export function GenreTiles() {
 /** Movies in one genre, or the movies missing genres with a button to fetch their metadata again. */
 export default function Genre() {
   const { name = '' } = useParams();
-  const g = decodeURIComponent(name);
-  if (g === NONE) return <MissingGenres />;
+  if (name === NONE) return <MissingGenres />;
   return (
     <div className="page">
       <div className="page__head">
-        <h1>{g}</h1>
+        <h1>{name}</h1>
       </div>
-      <ItemGrid keyBase={['genre', g]} query={{ includeItemTypes: 'Movie', recursive: true, genres: g, sortBy: 'CommunityRating,SortName', sortOrder: 'Descending' }} />
+      <ItemGrid keyBase={['genre', name]} query={{ includeItemTypes: 'Movie', recursive: true, genres: name, sortBy: 'CommunityRating,SortName', sortOrder: 'Descending' }} />
     </div>
   );
 }

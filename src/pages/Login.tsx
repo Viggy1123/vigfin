@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { authenticate, publicInfo, quickConnectAuth, quickConnectEnabled, quickConnectInitiate, quickConnectState, setCurrentSession } from '../api/jellyfin';
+import { authenticate, HttpError, publicInfo, quickConnectAuth, quickConnectEnabled, quickConnectInitiate, quickConnectState, setCurrentSession } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
 import { useAuth } from '../lib/auth';
 
@@ -26,11 +26,12 @@ export function Login() {
       const r = await authenticate(user.trim(), pw);
       const s = { token: r.AccessToken, userId: r.User.Id, userName: r.User.Name, serverName: info.data?.ServerName };
       setCurrentSession(s);
-      // Sign in to Seerr with the same credentials so requests and discover just work. Failure is non-fatal.
-      await seerr.login(user.trim(), pw).catch(() => {});
+      // Sign in to Seerr with the same credentials so requests and discover just work. Failure is non-fatal
+      // and never holds up the sign-in for long.
+      await Promise.race([seerr.login(user.trim(), pw).catch(() => {}), new Promise((ok) => setTimeout(ok, 6000))]);
       signIn(s, remember);
-    } catch {
-      setErr('Wrong username or password.');
+    } catch (e) {
+      setErr(e instanceof HttpError && e.status === 401 ? 'Wrong username or password.' : "Can't reach the server right now. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -43,11 +44,17 @@ export function Login() {
       setQc({ code: r.Code, secret: r.Secret });
       window.clearInterval(poll.current);
       poll.current = window.setInterval(async () => {
-        const st = await quickConnectState(r.Secret).catch(() => null);
-        if (st?.Authenticated) {
+        try {
+          if (!(await quickConnectState(r.Secret)).Authenticated) return;
           window.clearInterval(poll.current);
           const a = await quickConnectAuth(r.Secret);
           signIn({ token: a.AccessToken, userId: a.User.Id, userName: a.User.Name, serverName: info.data?.ServerName }, true);
+        } catch (e) {
+          if (!(e instanceof HttpError)) return; // a dropped connection: keep asking
+          // the server forgets a code after a while
+          window.clearInterval(poll.current);
+          setQc(null);
+          setErr('That code expired. Get a new one.');
         }
       }, 2500);
     } catch {

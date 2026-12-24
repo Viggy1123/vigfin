@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { PosterCard } from '../components/Cards';
@@ -7,6 +7,8 @@ import { ErrorState, Spinner } from '../components/Status';
 import { VirtualGrid } from '../components/VirtualGrid';
 
 const PAGE = 120;
+/** Random order comes in one go: the server shuffles again for every request, so pages would repeat and miss titles. */
+const RANDOM = 500;
 const SORTS: Record<string, { label: string; by: string; order: 'Ascending' | 'Descending' }> = {
   name: { label: 'Name', by: 'SortName', order: 'Ascending' },
   added: { label: 'Date added', by: 'DateCreated,SortName', order: 'Descending' },
@@ -16,17 +18,22 @@ const SORTS: Record<string, { label: string; by: string; order: 'Ascending' | 'D
 };
 
 export function ItemGrid({ query, keyBase }: { query: Record<string, string | boolean | number>; keyBase: unknown[] }) {
+  const random = query.sortBy === 'Random';
   const q = useInfiniteQuery({
-    queryKey: [...keyBase, query],
-    queryFn: ({ pageParam, signal }) => api.items({ ...query, startIndex: pageParam, limit: PAGE }, signal),
+    // apart from the other lists, so marking something watched doesn't shuffle the page again
+    queryKey: [...(random ? ['random'] : []), ...keyBase, query],
+    queryFn: ({ pageParam, signal }) => api.items({ ...query, startIndex: pageParam, limit: random ? RANDOM : PAGE }, signal),
+    staleTime: random ? Infinity : undefined,
     initialPageParam: 0,
     getNextPageParam: (last, all) => {
+      if (random || !last.Items.length) return undefined;
       const n = all.reduce((s, p) => s + p.Items.length, 0);
       return n < last.TotalRecordCount ? n : undefined;
     },
   });
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.Items) ?? [], [q.data]);
-  const total = q.data?.pages[0]?.TotalRecordCount ?? 0;
+  // once everything has loaded, count what really came
+  const total = q.hasNextPage ? (q.data?.pages[0]?.TotalRecordCount ?? 0) : items.length;
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!total) return <p className="empty">Nothing here yet.</p>;
@@ -47,9 +54,21 @@ export function ItemGrid({ query, keyBase }: { query: Record<string, string | bo
 export default function Library() {
   const { id = '' } = useParams();
   const lib = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
-  const [sort, setSort] = useState('name');
-  const [unplayed, setUnplayed] = useState(false);
-  const type = lib.data?.CollectionType === 'tvshows' ? 'Series' : lib.data?.CollectionType === 'boxsets' ? 'BoxSet' : 'Movie';
+  // kept in the address, so Back from a movie returns to the same list
+  const [params, setParams] = useSearchParams();
+  const sort = SORTS[params.get('sort') ?? ''] ? params.get('sort')! : 'name';
+  const unplayed = params.has('unwatched');
+  const set = (k: string, v: string | null) =>
+    setParams(
+      (p) => {
+        if (v === null) p.delete(k);
+        else p.set(k, v);
+        return p;
+      },
+      { replace: true },
+    );
+  // a library made for both kinds has no type of its own
+  const type = lib.data?.CollectionType === 'tvshows' ? 'Series' : lib.data?.CollectionType === 'boxsets' ? 'BoxSet' : lib.data?.CollectionType ? 'Movie' : 'Movie,Series';
   const s = SORTS[sort];
   const query = { parentId: id, includeItemTypes: type, recursive: true, sortBy: s.by, sortOrder: s.order, ...(unplayed ? { filters: 'IsUnplayed' } : {}) };
 
@@ -58,18 +77,19 @@ export default function Library() {
       <div className="page__head">
         <h1>{lib.data?.Name ?? ''}</h1>
         <div className="toolbar">
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+          <select value={sort} onChange={(e) => set('sort', e.target.value === 'name' ? null : e.target.value)} aria-label="Sort">
             {Object.entries(SORTS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.label}
               </option>
             ))}
           </select>
-          <button className={`chip ${unplayed ? 'chip--on' : ''}`} onClick={() => setUnplayed((u) => !u)}>
+          <button className={`chip ${unplayed ? 'chip--on' : ''}`} onClick={() => set('unwatched', unplayed ? null : '1')}>
             Unwatched
           </button>
         </div>
       </div>
+      {lib.error && <ErrorState error={lib.error} retry={() => lib.refetch()} />}
       {lib.data && <ItemGrid query={query} keyBase={['library', id]} />}
     </div>
   );

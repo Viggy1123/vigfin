@@ -63,6 +63,9 @@ export function session() {
   return current;
 }
 
+/** The session, or null after signing out. For clean-up that also runs then. */
+export const maybeSession = () => current;
+
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -163,6 +166,7 @@ export interface Segment {
 export interface Item {
   Id: string;
   Name: string;
+  OriginalTitle?: string;
   Type: string;
   CollectionType?: string;
   ProductionYear?: number;
@@ -280,6 +284,18 @@ export const api = {
     jf<ItemsResult>('/Items', {
       query: { userId: uid(), includeItemTypes: 'Movie,Series', recursive: true, sortBy: 'Random', limit, imageTypes: 'Backdrop,Logo', fields: `${FIELDS},Overview,Genres,OfficialRating,RunTimeTicks`, imageTypeLimit: 1 },
     }),
+  /** The episode after this one, across seasons, watched or not. */
+  episodeAfter: async (seriesId: string, episodeId: string): Promise<Item | null> => {
+    const r = await jf<ItemsResult>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), startItemId: episodeId, limit: 2, fields: 'PrimaryImageAspectRatio' } });
+    return r.Items.find((e) => e.Id !== episodeId) ?? null;
+  },
+  /** Where watching starts: the next unwatched episode, or the first one when a show is new or finished. */
+  startEpisode: async (seriesId: string): Promise<Item | null> => {
+    const next = (await api.nextUpFor(seriesId)).Items[0];
+    if (next) return next;
+    const all = await jf<ItemsResult>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), limit: 60 } });
+    return all.Items.find((e) => (e.ParentIndexNumber ?? 0) > 0) ?? all.Items[0] ?? null;
+  },
   nextUpFor: (seriesId: string) => jf<ItemsResult>('/Shows/NextUp', { query: { userId: uid(), seriesId, limit: 1, enableResumable: true } }),
   personItems: (personId: string) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), personIds: personId, recursive: true, includeItemTypes: 'Movie,Series', sortBy: 'PremiereDate', sortOrder: 'Descending', fields: FIELDS, imageTypeLimit: 1 } }),
@@ -297,7 +313,6 @@ export const api = {
   },
   rowItems: (query: Query) => jf<ItemsResult>('/Items', { query: { userId: uid(), recursive: true, fields: ROW_FIELDS, imageTypeLimit: 1, limit: 24, ...query } }),
   quickConnectAuthorize: (code: string) => jf<boolean>('/QuickConnect/Authorize', { method: 'POST', query: { code, userId: uid() } }),
-  /** Trickplay sheet info, asked for explicitly (some servers leave it off the full item). */
   /** Skippable parts (intro, recap, credits...): Jellyfin media segments, filled by the Intro Skipper plugin. */
   segments: async (id: string): Promise<Segment[]> => {
     try {
@@ -316,6 +331,7 @@ export const api = {
       return [];
     }
   },
+  /** Trickplay sheet info, asked for explicitly (some servers leave it off the full item). */
   trickplay: (id: string) =>
     jf<ItemsResult>('/Items', { query: { userId: uid(), ids: id, fields: 'Trickplay,MediaSources' } }).then((r) => r.Items[0]?.Trickplay ?? null),
   me: () => jf<{ Id: string; Name: string; Policy?: { IsAdministrator?: boolean; EnableContentDeletion?: boolean } }>('/Users/Me'),

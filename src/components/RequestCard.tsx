@@ -3,25 +3,28 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, landscapeArt } from '../api/jellyfin';
 import { seerr, tmdbImg, titleOf, yearOf, requestStatusLabel, MediaStatus, type SeerrRequest } from '../api/seerr';
+import { useNear } from '../lib/useNear';
 import { Img } from './Img';
 import { IStar } from './Icons';
 
 /** A request only carries the TMDB id, so each card fetches (and caches) its own details. */
 export const RequestCard = memo(function RequestCard({ req, showUser }: { req: SeerrRequest; showUser?: boolean }) {
+  const [ref, near] = useNear<HTMLAnchorElement>(false, '400px');
   const type = req.media.mediaType ?? req.type;
   const d = useQuery({
     queryKey: ['seerr', type, req.media.tmdbId],
     queryFn: () => (type === 'tv' ? seerr.tvShow(req.media.tmdbId) : seerr.movie(req.media.tmdbId)),
     staleTime: 60 * 60_000,
+    enabled: near,
   });
   // Items already in Jellyfin use the same title-art thumbs as the rest of the app.
   const jfId = req.media.jellyfinMediaId ?? undefined;
-  const jf = useQuery({ queryKey: ['item', jfId], queryFn: () => api.item(jfId!), enabled: !!jfId, staleTime: 10 * 60_000, retry: false });
+  const jf = useQuery({ queryKey: ['item', jfId], queryFn: () => api.item(jfId!), enabled: near && !!jfId, staleTime: 10 * 60_000, retry: false });
   const art = jf.data ? landscapeArt(jf.data, 560) : null;
   const available = req.media.status === MediaStatus.AVAILABLE || req.media.status === MediaStatus.PARTIALLY_AVAILABLE;
   const href = available && req.media.jellyfinMediaId ? `/item/${req.media.jellyfinMediaId}` : `/discover/${type}/${req.media.tmdbId}`;
   return (
-    <Link to={href} className="card card--land">
+    <Link ref={ref} to={href} className="card card--land">
       <div className="card__art">
         {art?.src ? (
           <>

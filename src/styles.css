@@ -153,6 +153,7 @@ select { height: 34px; border-radius: 999px; padding: 0 14px; background: var(--
 /* ---------- Rows ---------- */
 .row { margin: 0 calc(var(--pad) * -1) 30px; content-visibility: auto; contain-intrinsic-size: auto 340px; }
 .row--land { contain-intrinsic-size: auto 280px; }
+.row--waiting { height: 280px; }
 .row__head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); margin-bottom: 12px; }
 .row__head h2 { border-left: 4px solid var(--rowbar); padding-left: 10px; line-height: 1.1; }
 .row__more { color: var(--muted); margin-left: 4px; }
@@ -1763,6 +1764,8 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 .lplayer__tunebar i { display: block; height: 100%; background: var(--rowbar, #3b82f6); transform-origin: left; transition: transform 0.1s linear; }
 .lplayer__chbtn small { font-size: 10px; color: #bbb; font-weight: 700; letter-spacing: 0.05em; }
 .lplayer__msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #ddd; pointer-events: none; }
+.lplayer__msg { gap: 14px; align-content: center; }
+.lplayer__msg .btn { position: relative; z-index: 5; pointer-events: auto; }
 .lplayer__flash { position: absolute; top: 18%; right: var(--pad); font: 800 44px/1 'Inter Variable', sans-serif; color: #fff; text-shadow: 0 2px 12px #000; pointer-events: none; }
 .guide__artname { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: clamp(16px, 2vw, 26px); font-weight: 750; color: #d4d4dc; text-align: center; padding: 0 12px; }
 .guide__artname b { font-size: 0.8em; color: var(--muted); font-variant-numeric: tabular-nums; }

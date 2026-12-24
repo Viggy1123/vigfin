@@ -1,0 +1,101 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+const S = 10_000_000;
+const clock = (page: Page) => page.evaluate(() => document.querySelector('video')?.currentTime ?? -1);
+const playing = (page: Page, from = 0) => expect.poll(() => clock(page), { timeout: 15_000 }).toBeGreaterThan(from + 0.5);
+
+test('plays, and saves the position when leaving the page', async ({ page, server }) => {
+  await page.goto('/item/m1');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await playing(page);
+  await page.evaluate(() => (document.querySelector('video')!.currentTime = 60));
+  await playing(page, 60);
+  await page.goBack();
+  await expect.poll(() => server.calls('/Sessions/Playing/Stopped').length).toBe(1);
+  expect(server.calls('/Sessions/Playing/Stopped')[0].body.PositionTicks).toBeGreaterThan(60 * S);
+  // and the page it returns to knows about it
+  await expect(page.getByRole('button', { name: 'Resume 1m' })).toBeVisible();
+});
+
+test('saves the position when the tab closes', async ({ page, server }) => {
+  await page.goto(`/play/m1?t=${40 * S}`);
+  await playing(page, 40);
+  await page.goto('about:blank');
+  await expect.poll(() => server.calls('/Sessions/Playing/Stopped').length).toBe(1);
+  expect(server.calls('/Sessions/Playing/Stopped')[0].body.PositionTicks).toBeGreaterThan(40 * S);
+});
+
+test('never reports position 0 while a resumed video is still loading', async ({ page, server }) => {
+  await page.goto(`/play/m1?t=${50 * S}`);
+  await playing(page, 50);
+  await page.goBack();
+  await expect.poll(() => server.calls(/^\/Sessions\/Playing/).length).toBeGreaterThan(1);
+  for (const c of server.calls(/^\/Sessions\/Playing/)) expect(c.body.PositionTicks).toBeGreaterThanOrEqual(50 * S);
+});
+
+test('going back before the video has loaded leaves nothing playing', async ({ page, server }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { played: HTMLMediaElement[] };
+    w.played = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      w.played.push(this);
+      return play.call(this);
+    };
+  });
+  await page.goto('/item/m1');
+  server.options.playbackDelay = 800;
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => server.calls(/PlaybackInfo/).length).toBe(1);
+  await page.goBack();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as unknown as { played: HTMLMediaElement[] }).played.filter((v) => !v.paused).length)).toBe(0);
+});
+
+test('switching the audio track asks the server for that track', async ({ page, server }) => {
+  await page.goto('/play/m1');
+  await playing(page);
+  server.forget();
+  await page.mouse.move(400, 400);
+  await page.getByRole('button', { name: 'Audio track' }).click();
+  await page.getByRole('button', { name: 'French' }).click();
+  await expect.poll(() => server.calls('/hls/stream.m3u8').length).toBe(1);
+  expect(server.calls('/hls/stream.m3u8')[0].query.get('AudioStreamIndex')).toBe('2');
+  await playing(page, 1);
+});
+
+test('a file the browser cannot decode is converted instead', async ({ page, server }) => {
+  server.options.brokenFile = true;
+  await page.goto('/play/m1');
+  await playing(page);
+  expect(server.calls(/PlaybackInfo/).map((c) => c.body.AllowVideoStreamCopy)).toEqual([true, false]);
+  await expect(page.locator('.player__error')).toHaveCount(0);
+});
+
+test('the last episode of a season continues with the next season', async ({ page, server }) => {
+  server.setUserData('ann', 'a-s2e1', { Played: true }); // seen before: still the next one
+  await page.goto('/play/a-s1e2');
+  await playing(page);
+  await page.evaluate(() => (document.querySelector('video')!.currentTime = 118));
+  await expect(page).toHaveURL(/\/play\/a-s2e1/, { timeout: 15_000 });
+  await playing(page);
+  await expect.poll(() => server.calls('/Sessions/Playing/Stopped').map((c) => c.body.ItemId)).toEqual(['a-s1e2']);
+});
+
+test('an unreachable server shows an error, and Retry recovers', async ({ page, server }) => {
+  server.options.status = { PlaybackInfo: 500 };
+  await page.goto('/play/m1');
+  await expect(page.locator('.player__error')).toBeVisible();
+  server.options.status = {};
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await playing(page);
+});
+
+test('Back on a player opened from a link goes Home', async ({ page }) => {
+  await page.goto('/play/m1');
+  await playing(page);
+  await page.mouse.move(400, 400);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+});

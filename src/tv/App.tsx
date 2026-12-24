@@ -5,6 +5,7 @@ import { api } from '../api/jellyfin';
 import { live } from '../api/livetv';
 import { useAuth } from '../lib/auth';
 import { useRemoteControl } from '../lib/remote';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { RemoteMessage } from '../components/RemoteMessage';
 import { useTheme, type ThemeId } from '../lib/theme';
 import { focusEl, useFocusMemory } from './focus';
@@ -92,6 +93,7 @@ export function App() {
         <>
           {!full && <Nav />}
           <main>
+            <ErrorBoundary at={pathname}>
             <Suspense fallback={<Spinner />}>
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -109,6 +111,7 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            </ErrorBoundary>
           </main>
           <RemoteMessage />
         </>

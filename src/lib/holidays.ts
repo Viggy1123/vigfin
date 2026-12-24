@@ -57,13 +57,11 @@ function useKeywordIds(h: Holiday | undefined, enabled = true) {
     staleTime: 7 * 24 * 3600_000,
     gcTime: 7 * 24 * 3600_000,
     queryFn: async () => {
-      const ids: number[] = [];
-      for (const name of h!.keywords) {
-        const res = await seerr.searchKeyword(name).catch(() => null);
-        const hit = res?.results.find((k) => k.name.toLowerCase() === name);
-        if (hit && !ids.includes(hit.id)) ids.push(hit.id);
-      }
-      return ids;
+      const found = await Promise.all(h!.keywords.map((name) => seerr.searchKeyword(name).catch(() => null)));
+      // an outage is not "no such keyword", which would be remembered for a week
+      if (found.every((r) => !r)) throw new Error("Seerr isn't answering");
+      const ids = found.map((r, i) => r?.results.find((k) => k.name.toLowerCase() === h!.keywords[i])?.id);
+      return [...new Set(ids.filter((x) => x !== undefined))];
     },
   });
 }
@@ -87,6 +85,7 @@ export function useHoliday(h: Holiday | undefined, enabled = true) {
         Array.from({ length: PER_LOAD }, (_, i) => seerr.discoverFiltered('movies', { keywords: ids.join('|'), sortBy: 'vote_count.desc', voteCountGte: 150 }, pageParam + i).catch(() => null)),
       );
       const ok = pages.filter((p) => !!p);
+      if (!ok.length) throw new Error("Seerr isn't answering");
       const last = ok[ok.length - 1];
       return { results: ok.flatMap((p) => p.results), next: last && last.page < last.totalPages ? last.page + 1 : undefined };
     },
@@ -104,6 +103,8 @@ export function useHoliday(h: Holiday | undefined, enabled = true) {
   const onServer = (r: SeerrResult) => r.mediaInfo?.status === MediaStatus.AVAILABLE || r.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE;
   return {
     loading: kw.isLoading || q.isLoading,
+    error: kw.error ?? (q.data ? null : q.error),
+    retry: () => (kw.error ? kw.refetch() : q.refetch()),
     noKeywords: kw.isSuccess && !ids.length,
     have: all.filter(onServer),
     missing: all.filter((r) => !onServer(r)),

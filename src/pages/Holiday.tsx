@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { SeerrCard } from '../components/Cards';
-import { Spinner } from '../components/Status';
+import { ErrorState, Spinner } from '../components/Status';
 import { HOLIDAYS, nextHoliday, useHoliday } from '../lib/holidays';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
 
@@ -22,6 +22,8 @@ export function Holiday() {
       </div>
       {d.loading ? (
         <Spinner />
+      ) : d.error ? (
+        <ErrorState error={d.error} retry={d.retry} />
       ) : d.noKeywords ? (
         <p className="search__none">Seerr couldn't find this theme on TMDB.</p>
       ) : (

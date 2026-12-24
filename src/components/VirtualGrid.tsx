@@ -36,6 +36,7 @@ export function VirtualGrid<T>({
       setOffset(el.getBoundingClientRect().top + window.scrollY);
     });
     ro.observe(el);
+    ro.observe(document.body); // something above the grid grew: it moved without changing size
     return () => ro.disconnect();
   }, []);
 

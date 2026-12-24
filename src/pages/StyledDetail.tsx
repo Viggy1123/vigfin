@@ -1,3 +1,4 @@
+import { useBack } from '../lib/back';
 import { useDragScroll } from '../lib/dragScroll';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -81,6 +82,7 @@ export function StyledDetail(p: Props) {
 // =====================================================================
 function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
   const nav = useNavigate();
+  const leave = useBack();
   const toggle = useUserDataToggle(item);
   const u = item.UserData ?? {};
   const isSeries = item.Type === 'Series';
@@ -95,7 +97,7 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
   return (
     <div className="nf-detail">
       <div className="nf-modal">
-        <button className="nf-close" onClick={() => nav(-1)} aria-label="Close">
+        <button className="nf-close" onClick={leave} aria-label="Close">
           ✕
         </button>
         <div className="nf-hero">

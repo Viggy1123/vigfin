@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, backdropImage, logoImage, runtime, yearRange, type Item } from '../api/jellyfin';
 import { IChevL, IChevR, IPlay, IStar } from './Icons';
+import { refreshUserData } from '../lib/refresh';
 import { useTheme } from '../lib/theme';
 
 const INTERVAL = 8000;
@@ -14,14 +15,16 @@ const INTERVAL = 8000;
  */
 export function MediaBar() {
   const q = useQuery({ queryKey: ['featured'], queryFn: () => api.featured(10), staleTime: 15 * 60_000 });
-  const items = (q.data?.Items ?? []).filter((it) => it.BackdropImageTags?.length);
-  const [idx, setIdx] = useState(0);
+  const items = useMemo(() => (q.data?.Items ?? []).filter((it) => it.BackdropImageTags?.length), [q.data]);
+  const [at, setIdx] = useState(0);
+  const idx = at < items.length ? at : 0; // a refresh can bring fewer titles
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [prev, setPrev] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
+  const qc = useQueryClient();
   const theme = useTheme();
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const width = Math.min(1920, Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)));
@@ -82,7 +85,10 @@ export function MediaBar() {
     const toggleList = () => {
       const next = !(liked[it.Id] ?? it.UserData?.Likes);
       setLiked((l) => ({ ...l, [it.Id]: next }));
-      api.setLiked(it.Id, next).catch(() => {});
+      api.setLiked(it.Id, next).then(
+        () => refreshUserData(qc),
+        () => setLiked((l) => ({ ...l, [it.Id]: !next })),
+      );
     };
     return (
       <div key={it.Id + state} className={`mb-slide mb-slide--${state}`}>

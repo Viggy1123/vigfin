@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
 import { ensureFocus, move } from './focus';
 
 // One place that turns every remote's key codes into the same few actions.
@@ -33,11 +32,7 @@ export function useKeys(fn: KeyHandler) {
   }, []);
 }
 
-/** Previous page of the app, or Home when this is the first one (going further back would leave the app). */
-export function useBack() {
-  const nav = useNavigate();
-  return useCallback(() => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })), [nav]);
-}
+export { useBack } from '../lib/back';
 
 export function installKeys() {
   document.addEventListener('keydown', (e) => {

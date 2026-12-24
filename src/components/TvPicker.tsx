@@ -1,26 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { copyText } from '../lib/clipboard';
 import { castTargets, playOn, type CastTarget } from '../api/playback';
 
 /** Safari only: Apple gives no other browser a way to start AirPlay. */
 export const hasAirPlay = 'webkitShowPlaybackTargetPicker' in HTMLVideoElement.prototype;
 const isMac = /Macintosh/.test(navigator.userAgent);
-
-/** navigator.clipboard only exists on HTTPS pages, and at home this app is plain HTTP. */
-async function copyText(text: string) {
-  if (navigator.clipboard) {
-    await navigator.clipboard.writeText(text);
-    return true;
-  }
-  const t = document.createElement('textarea');
-  t.value = text;
-  t.style.cssText = 'position:fixed;opacity:0';
-  document.body.appendChild(t);
-  t.select();
-  const ok = document.execCommand('copy');
-  t.remove();
-  return ok;
-}
 
 /** "Play on a TV" menu for browsers without AirPlay: TVs with Vigfin open, plus a way over to Safari. */
 export function TvPicker({ itemId, ticks, onSent }: { itemId: string; ticks: () => number; onSent: (t: CastTarget) => void }) {
@@ -43,7 +28,7 @@ export function TvPicker({ itemId, ticks, onSent }: { itemId: string; ticks: () 
   const copy = async () => {
     const u = new URL(`/play/${itemId}`, location.origin);
     u.searchParams.set('t', String(ticks()));
-    const ok = await copyText(u.href).catch(() => false);
+    const ok = await copyText(u.href);
     if (ok) setCopied(true);
     else setError("The link couldn't be copied. Copy it from the address bar instead.");
   };

@@ -1,5 +1,5 @@
-import type Hls from 'hls.js';
 import type { HlsConfig } from 'hls.js';
+import { recoverHls } from '../lib/hlsErrors';
 import { nativeHls } from './platform';
 
 /**
@@ -11,7 +11,6 @@ export function attachStream(
   o: { url: string; isHls: boolean; startAt?: number; config?: Partial<HlsConfig>; onError: (msg: string) => void },
 ) {
   let dead = false;
-  let hls: Hls | null = null;
   let undo = () => {};
   const mse = 'MediaSource' in window;
   const native = !!v.canPlayType('application/vnd.apple.mpegurl');
@@ -47,31 +46,9 @@ export function attachStream(
   const playJs = async () => {
     const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
     if (dead) return;
-    let retries = 0;
-    let recovered = 0;
-    let buffered = false;
     const h = new HlsCtor({ startPosition: o.startAt || -1, maxBufferLength: 30, backBufferLength: 10, enableWorker: true, ...o.config });
-    hls = h;
-    undo = () => {
-      h.destroy();
-      hls = null;
-    };
-    h.on(HlsCtor.Events.FRAG_BUFFERED, () => {
-      buffered = true;
-      retries = 0;
-    });
-    h.on(HlsCtor.Events.ERROR, (_e, d) => {
-      if (!d.fatal) return;
-      // a stream that is just starting on the server can take a few seconds to answer
-      if (d.type === HlsCtor.ErrorTypes.NETWORK_ERROR && retries++ < 6)
-        window.setTimeout(() => {
-          if (hls !== h) return;
-          if (/^manifest/.test(d.details)) h.loadSource(o.url); // startLoad() alone never asks for the playlist again
-          else h.startLoad();
-        }, 1500);
-      else if (d.type === HlsCtor.ErrorTypes.MEDIA_ERROR && recovered++ < 2) h.recoverMediaError();
-      else fail('Playback stopped.', buffered);
-    });
+    undo = () => h.destroy();
+    recoverHls(h, HlsCtor, o.url, (played) => fail('Playback stopped.', played));
     h.loadSource(o.url);
     h.attachMedia(v);
     v.play().catch(() => {});
