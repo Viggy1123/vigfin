@@ -8,7 +8,13 @@ test('Home shows its rows and leaves the ones further down for later', async ({ 
   expect(server.calls(/^\/(movie|tv)\/\d+$/)).toHaveLength(0);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect(page.getByRole('heading', { name: /My Requests/ })).toBeVisible();
-  await expect.poll(() => server.calls(/^\/movie\/\d+$/).length).toBeGreaterThan(0);
+  // rows that fill in above can push it out of sight again, so go to the row itself
+  await expect
+    .poll(async () => {
+      await page.getByRole('heading', { name: /My Requests/ }).scrollIntoViewIfNeeded();
+      return server.calls(/^\/movie\/\d+$/).length;
+    })
+    .toBeGreaterThan(0);
 });
 
 test('Back returns to the same spot, sort order and filter in a library', async ({ page }) => {
