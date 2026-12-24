@@ -14,15 +14,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
-          - { device: iPhone, skip: '' }
-          - { device: iPad, skip: -skip-testing:VigfinTests -skip-testing:VigfinUITests/AppTests/testPlayMKV -skip-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit -skip-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -skip-testing:VigfinUITests/AppTests/testNextEpisode -skip-testing:VigfinUITests/AppTests/testThemes }
+          - { device: iPhone, mac: macos-26, skip: '' }
+          # the oldest Xcode the app is meant to build with, and an older iOS
+          - { device: iPhone, mac: macos-15, skip: '' }
+          - { device: iPad, mac: macos-26, skip: -skip-testing:VigfinTests -skip-testing:VigfinUITests/AppTests/testPlayMKV -skip-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit -skip-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -skip-testing:VigfinUITests/AppTests/testNextEpisode -skip-testing:VigfinUITests/AppTests/testThemes }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -64,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.device }}
+          name: pictures-${{ matrix.device }}-${{ matrix.mac }}
           path: pictures/
       # not signed: the installer signs it with the owner's own Apple account
       - name: Package for real devices
