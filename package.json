@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.tv.config.ts && vite build --config vite.party.config.ts",
+    "build": "tsc -b && vite build && vite build --config vite.tv.config.ts && vite build --config vite.party.config.ts && vite build --config vite.smart.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "dev:party": "vite build --config vite.party.config.ts && node dist-party/server.mjs",
+    "dev:smart": "vite build --config vite.smart.config.ts && node dist-smart/server.mjs",
     "dev:tv": "vite --config vite.tv.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"

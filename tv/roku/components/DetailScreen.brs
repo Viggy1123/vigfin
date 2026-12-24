@@ -7,6 +7,7 @@ sub init()
     m.rows.observeField("rowItemSelected", "onCard")
     m.top.observeField("active", "onActive")
     m.play = invalid
+    m.fromRows = false ' what was opened last, to return to it
     m.seasonList = []
     m.main = invalid
     m.cast = invalid
@@ -52,7 +53,7 @@ sub onItem(event as object)
         api("GET", "/Items/" + m.item.Id + "/Similar?limit=18&fields=ProductionYear&userId=" + m.global.userId, "onSimilar")
     end if
     if not first
-        if m.rows.isInFocusChain() then m.rows.setFocus(true) else m.acts.setFocus(true)
+        if m.fromRows or m.rows.isInFocusChain() then m.rows.setFocus(true) else m.acts.setFocus(true)
     end if
 end sub
 
@@ -84,6 +85,11 @@ sub buttons()
         list.push("Watch party")
         m.does.push("party")
     end if
+    ' only trailers kept with the movie: Roku has no way to play YouTube's
+    if num0(m.item.LocalTrailerCount) > 0
+        list.push("Trailer")
+        m.does.push("trailer")
+    end if
     if u.Likes = true then list.push("✓ Watchlist") else list.push("+ Watchlist")
     m.does.push("list")
     if u.IsFavorite = true then list.push("✓ Favorite") else list.push("+ Favorite")
@@ -99,6 +105,7 @@ function startOf(it as object) as string
 end function
 
 sub onAct()
+    m.fromRows = false
     what = m.does[m.acts.selected]
     uid = "?userId=" + m.global.userId
     if what = "resume"
@@ -107,6 +114,8 @@ sub onAct()
         openScreen("PlayerScreen", { id: m.play.Id, start: "0" })
     else if what = "party"
         openScreen("PlayerScreen", { id: m.play.Id, start: "0", party: true })
+    else if what = "trailer"
+        api("GET", "/Items/" + m.item.Id + "/LocalTrailers" + uid, "onTrailers")
     else if what = "list"
         if m.item.UserData.Likes = true
             api("DELETE", "/UserItems/" + m.item.Id + "/Rating" + uid, "onToggled")
@@ -122,6 +131,11 @@ sub onAct()
         if m.item.UserData.Played = true then verb = "DELETE"
         api(verb, "/UserPlayedItems/" + m.item.Id + uid, "onToggled")
     end if
+end sub
+
+sub onTrailers(event as object)
+    r = event.getData()
+    if r.ok and type(r.json) = "roArray" and r.json.count() > 0 then openScreen("PlayerScreen", { id: r.json[0].Id, start: "0" })
 end sub
 
 sub onToggled(event as object)
@@ -235,6 +249,7 @@ function castRow() as object
 end function
 
 sub onCard()
+    m.fromRows = true
     at = m.rows.rowItemSelected
     c = m.rows.content.getChild(at[0]).getChild(at[1])
     if c = invalid then return

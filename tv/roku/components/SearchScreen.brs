@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["kb", "note", "grid", "wait"]
+    for each id in ["kb", "note", "grid", "wait", "fits"]
         m[id] = m.top.findNode(id)
     end for
     m.kb.observeField("text", "onText")
@@ -24,8 +24,19 @@ sub search()
     if Len(q) < 2 then return
     api("GET", "/Items?recursive=true&limit=40&includeItemTypes=Movie,Series,BoxSet&fields=ProductionYear&searchTerm=" + esc(q) + "&userId=" + m.global.userId, "onFound", invalid, { q: q })
     m.found = invalid
+    m.fit = invalid
     m.extra = []
+    api("GET", "smart/search?q=" + esc(q), "onFit", invalid, { q: q })
     if m.global.seerr <> "" then api("GET", "seerr/api/v1/search?page=1&query=" + esc(q), "onExtra", invalid, { q: q })
+end sub
+
+' The words may be a description, like "90s heist movies"
+sub onFit(event as object)
+    r = event.getData()
+    if event.getRoSGNode().context.q <> m.kb.text.Trim() or not r.ok or not has(r.json, "active") then return
+    if r.json.active <> true then return
+    m.fit = r.json
+    if m.found <> invalid then showResults()
 end sub
 
 ' Titles from Seerr come after the library's own
@@ -50,8 +61,19 @@ sub onFound(event as object)
 end sub
 
 sub showResults()
-    row = toRow("", m.found, "poster")
-    for each x in m.extra
+    found = m.found
+    extra = m.extra
+    m.fits.text = ""
+    if m.fit <> invalid
+        ' Jellyfin's own search matches any one word, which for a description is mostly noise
+        found = []
+        found.append(m.fit.titles)
+        found.append(m.fit.items)
+        extra = m.fit.wanted
+        m.fits.text = m.fit.labels.Join("  ·  ")
+    end if
+    row = toRow("", found, "poster")
+    for each x in extra
         n = askNode(x)
         if n.subtitle = "" or Len(n.subtitle) = 4 then n.subtitle = (n.subtitle + "  Request").Trim()
         row.appendChild(n)

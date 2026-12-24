@@ -92,6 +92,12 @@ server {
     proxy_read_timeout 60s; # the apps ping every 3 s
   }
 
+  # ---- Picks and search by description for the TV apps: another small service in this container (smart/) ----
+  location /smart/ {
+    proxy_pass http://127.0.0.1:8791;
+    proxy_read_timeout 30s;
+  }
+
   # ---- Vig's Server app pages (lowercase routes; Jellyfin's own API paths are capitalized) ----
   # no-cache: the page names the current build's files, so an old copy of it breaks after an update
   location = / { add_header Cache-Control "no-cache"; try_files /index.html =404; }

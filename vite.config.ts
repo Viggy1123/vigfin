@@ -24,6 +24,7 @@ export default defineConfig({
     proxy: {
       '/jf': { target: JELLYFIN, changeOrigin: true, ws: true, rewrite: (p) => p.replace(/^\/jf/, '') },
       '/watch-party': { target: process.env.PARTY_URL ?? 'http://127.0.0.1:8790', ws: true }, // npm run dev:party
+      '/smart': { target: process.env.SMART_URL ?? 'http://127.0.0.1:8791' }, // npm run dev:smart
       '/seerr': { target: SEERR, changeOrigin: true, rewrite: (p) => p.replace(/^\/seerr/, '') },
     },
   },

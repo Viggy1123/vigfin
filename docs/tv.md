@@ -91,6 +91,12 @@ It finds the TV and the first time asks for the PIN the TV shows. If it finds no
 
 If the page doesn't open or video doesn't play, use AirPlay to the Vizio from Vigfin in Safari on an iPhone.
 
+## Picks, descriptions and trailers
+
+- **Because you watched** rows on Home, in every TV app. A small service in the Vigfin container (`smart/`, passed on by nginx at `/smart/`) picks them with your own sign-in, because a TV is too slow to go through a whole library.
+- **Search by description:** "90s heist movies", "funny shows under 30 minutes". Shows what fits in the library and what can be requested.
+- **Trailers** (YouTube, not on Roku): play without sound behind the title when you stay on a card, and with sound from the Trailer button. Settings has an off switch. Roku can't play YouTube inside another app, so there the Trailer button only shows for movies with a trailer file next to them.
+
 ## Remote buttons
 
 | Button | What it does |

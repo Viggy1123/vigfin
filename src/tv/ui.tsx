@@ -1,9 +1,9 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { episodeLabel, landscapeArt, posterImage, yearRange, type Item } from '../api/jellyfin';
 import { MediaStatus, titleOf, tmdbImg, yearOf, type SeerrResult } from '../api/seerr';
 import { BCheck, ICheck } from '../components/Icons';
-import { focusEl, savedFid, useAutoFocus } from './focus';
+import { focusEl, savedFid, settle, useAutoFocus } from './focus';
 import { useKeys } from './keys';
 
 export const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -104,6 +104,8 @@ export function Row({ id, title, kind, loading, children }: { id: string; title:
     io.observe(el);
     return () => io.disconnect();
   }, [near]);
+  // a row above the focused one gets a little taller when its cards come
+  useLayoutEffect(settle, [near, loading]);
   // focus landed on the placeholder: hand it to the first real card
   const handOver = useRef(false);
   useEffect(() => {

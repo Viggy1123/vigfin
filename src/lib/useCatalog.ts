@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
-import { describe, matchDescription, tmdbFilters, type Description } from './describe';
-import { picksFor, related, seedsFrom, tmdbKey } from './related';
+import { describe, tmdbFilters, type Description } from './describe';
+import { describedItems, inTurn, isDescription, keywordLists } from './described';
+import { picksFor, seedsFrom, tmdbKey } from './related';
 import { plain } from './search';
 import { useSeerrUser } from './useSeerr';
 
@@ -46,8 +47,7 @@ export function useBecause(n: number, enabled = true): { seed?: Item; items?: It
  */
 export function useDescribed(q: string, titleFound: boolean | undefined) {
   const d = useMemo<Description>(() => describe(q), [q]);
-  const sentence = !d.understood && d.words.length > 2;
-  const active = q.length > 1 && (d.understood || sentence) && (!d.words.length || titleFound === false);
+  const active = q.length > 1 && isDescription(d, titleFound);
   const catalog = useCatalog(active);
   const person = useQuery({
     queryKey: ['search', 'cast', d.who],
@@ -60,19 +60,12 @@ export function useDescribed(q: string, titleFound: boolean | undefined) {
   });
   const items = useMemo(() => {
     if (!active || !catalog.data || (d.who && !person.data)) return undefined;
-    let from = catalog.data;
-    if (d.like) {
-      const seed = from.find((i) => plain(i.Name) === plain(d.like!)) ?? from.find((i) => plain(i.Name).startsWith(plain(d.like!)));
-      from = seed ? related(from, seed).slice(0, 60) : [];
-    }
-    const fit = matchDescription(from, d, d.who ? new Set(person.data) : undefined);
-    // closest first; a plain description has its own order
-    return (d.like ? from.filter((i) => fit.includes(i)) : fit).slice(0, 60);
+    return describedItems(catalog.data, d, d.who ? person.data : undefined);
   }, [active, catalog.data, person.data, d]);
 
-  // the same thing on TMDB, for titles to request. Leftover words count when together they are a keyword there ("surfing")
+  // the same thing on TMDB, for titles to request
   const me = useSeerrUser();
-  const lists = useMemo(() => [...d.themes.map((x) => x.keywords), ...(d.words.length ? [[d.words.join(' ')]] : [])], [d]);
+  const lists = useMemo(() => keywordLists(d), [d]);
   const ask = active && d.understood && !d.who && !d.like && !!me.data;
   const keywords = useQuery({
     queryKey: ['seerr', 'keywords', 'described', lists],
@@ -95,8 +88,7 @@ export function useDescribed(q: string, titleFound: boolean | undefined) {
           return f ? (await seerr.discoverFiltered(type === 'Movie' ? 'movies' : 'tv', f)).results : [];
         }),
       );
-      // one of each in turn, so neither crowds out the other
-      return Array.from({ length: Math.max(movies.length, shows.length) }, (_, i) => [movies[i], shows[i]]).flat().filter((r) => !!r);
+      return inTurn(movies, shows);
     },
     enabled: ask && !!kw,
     staleTime: 30 * 60_000,
