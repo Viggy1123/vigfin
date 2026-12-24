@@ -6,7 +6,7 @@ final class AppTests: XCTestCase {
     private let app = XCUIApplication()
 
     override func setUp() { continueAfterFailure = false }
-    override func tearDown() { if testRun?.hasSucceeded == false { shot("failed") } }
+    override func tearDown() { if testRun?.failureCount ?? 0 > 0 { shot("failed") } }
 
     /// Below on an iPhone, on top on an iPad.
     private func tab(_ name: String) -> XCUIElement {

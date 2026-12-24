@@ -35,8 +35,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     static func turn(watching on: Bool) {
         watching = on
-        guard UIDevice.current.userInterfaceIdiom == .phone, let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
-        scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: on ? .landscapeRight : .portrait))
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        Task { @MainActor in
+            // iOS says no while the player is still sliding in, so ask again after that
+            for wait in [0, 400, 800] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                guard watching == on, let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene, scene.interfaceOrientation.isLandscape != on else { return }
+                var top = scene.keyWindow?.rootViewController
+                while let c = top {
+                    c.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    top = c.presentedViewController
+                }
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: on ? .landscapeRight : .portrait))
+            }
+        }
     }
 }

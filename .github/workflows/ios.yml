@@ -13,33 +13,16 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  package:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build for iPhone and iPad
-        run: |
-          set -o pipefail
-          xcodebuild -version
-          xcodebuild build -project ios/Vigfin.xcodeproj -scheme Vigfin -configuration Release -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD" | sort -u
-      # not signed: the installer signs it with the owner's own Apple account
-      - run: mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vigfin.app Payload/ && zip -qry vigfin-ios.ipa Payload && ls -la vigfin-ios.ipa
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vigfin-ios
-          path: vigfin-ios.ipa
   test:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: browse, device: iPhone, tests: '-only-testing:VigfinTests -only-testing:VigfinUITests/AppTests/testBrowse -only-testing:VigfinUITests/AppTests/testThemes' }
-          - { name: play, device: iPhone, tests: '-only-testing:VigfinUITests/AppTests/testPlayMKV -only-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit' }
-          - { name: download, device: iPhone, tests: '-only-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -only-testing:VigfinUITests/AppTests/testNextEpisode' }
-          - { name: ipad, device: iPad, tests: '-only-testing:VigfinUITests/AppTests/testBrowse' }
+          # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
+          - { device: iPhone, skip: '' }
+          - { device: iPad, skip: -skip-testing:VigfinTests -skip-testing:VigfinUITests/AppTests/testPlayMKV -skip-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit -skip-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -skip-testing:VigfinUITests/AppTests/testNextEpisode -skip-testing:VigfinUITests/AppTests/testThemes }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -64,7 +47,7 @@ jobs:
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
           xcrun simctl list devices available | grep "$ID"
-          xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme Vigfin -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult ${{ matrix.tests }} | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -150
+          xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme Vigfin -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult ${{ matrix.skip }} | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -250
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
@@ -81,11 +64,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.name }}
+          name: pictures-${{ matrix.device }}
           path: pictures/
+      # not signed: the installer signs it with the owner's own Apple account
+      - name: Package for real devices
+        if: matrix.device == 'iPad'
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/Vigfin.xcodeproj -scheme Vigfin -configuration Release -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD" | sort -u
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vigfin.app Payload/ && zip -qry vigfin-ios.ipa Payload && ls -la vigfin-ios.ipa
+      - uses: actions/upload-artifact@v4
+        if: matrix.device == 'iPad'
+        with:
+          name: vigfin-ios
+          path: vigfin-ios.ipa
   release:
     if: github.event_name == 'push'
-    needs: [package, test]
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write

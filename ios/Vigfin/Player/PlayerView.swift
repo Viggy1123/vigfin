@@ -151,11 +151,11 @@ struct PlayerView: View {
             } else {
                 SeekBar(model: model, scrub: $scrub) { poke() }
                 HStack(spacing: 22) {
-                    Button { showTracks = true } label: { Label("Audio & Subtitles", systemImage: "captions.bubble") }
+                    Button { showTracks = true } label: { Label("Audio & Subtitles", systemImage: "captions.bubble") }.accessibilityLabel("Audio & Subtitles")
                     if !model.isOffline { qualityMenu }
                     speedMenu
-                    if model.episodes.count > 1 { Button { showEpisodes = true } label: { Label("Episodes", systemImage: "rectangle.stack") } }
-                    if let n = model.next { Button { model.go(to: n) } label: { Label("Next", systemImage: "forward.end") } }
+                    if model.episodes.count > 1 { Button { showEpisodes = true } label: { Label("Episodes", systemImage: "rectangle.stack") }.accessibilityLabel("Episodes") }
+                    if let n = model.next { Button { model.go(to: n) } label: { Label("Next", systemImage: "forward.end") }.accessibilityLabel("Next episode") }
                     Spacer()
                 }
                 .labelStyle(PlayerLabel())
@@ -172,7 +172,7 @@ struct PlayerView: View {
                 Text(model.autoCap == Playback.original ? "Auto" : "Auto (\(Quality.label(model.autoCap)))").tag(Int?.none)
                 ForEach(Quality.ladder, id: \.bps) { Text($0.label).tag(Optional($0.bps)) }
             }
-        } label: { Label("Quality", systemImage: "gearshape") }
+        } label: { Label("Quality", systemImage: "gearshape") }.accessibilityLabel("Quality")
     }
 
     private var speedMenu: some View {
@@ -180,7 +180,7 @@ struct PlayerView: View {
             Picker("Speed", selection: Binding { model.speed } set: { model.speed = $0 }) {
                 ForEach([0.5, 0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text($0 == 1 ? "Normal" : "\($0.formatted())x").tag($0) }
             }
-        } label: { Label("Speed", systemImage: "speedometer") }
+        } label: { Label("Speed", systemImage: "speedometer") }.accessibilityLabel("Speed")
     }
 
     @ViewBuilder
