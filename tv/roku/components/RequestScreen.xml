@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A title that is not (fully) on the server, with a button to request it. -->
+<component name="RequestScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="RequestScreen.brs" />
+  <children>
+    <Backdrop id="bg" />
+    <Label id="title" translation="[90,120]" width="1500" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <Label id="meta" translation="[90,200]" width="1500" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+    <Label id="over" translation="[90,255]" width="1150" wrap="true" maxLines="7" font="font:SmallSystemFont" color="#E4E4EA" />
+    <Label id="streaming" translation="[90,560]" width="1150" font="font:SmallSystemFont" color="#A9A9B6" />
+    <ButtonRow id="acts" translation="[90,630]" />
+    <Label id="note" translation="[90,720]" width="1150" font="font:SmallBoldSystemFont" color="#D5D5DE" />
+    <Menu id="menu" visible="false" />
+  </children>
+</component>

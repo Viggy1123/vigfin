@@ -2,6 +2,11 @@
 
 sub init()
     m.stack = m.top.findNode("stack")
+    ' pictures from an https address need this, and every screen inherits it
+    agent = CreateObject("roHttpAgent")
+    agent.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    agent.InitClientCertificates()
+    m.top.setHttpAgent(agent)
     reg = CreateObject("roRegistrySection", "vigfin")
     id = reg.Read("deviceId")
     if id = ""
@@ -11,7 +16,7 @@ sub init()
     end if
     server = reg.Read("server")
     if server = "" then server = "http://192.168.86.27:8097"
-    m.global.addFields({ server: server, token: reg.Read("token"), userId: reg.Read("userId"), userName: reg.Read("userName"), deviceId: id })
+    m.global.addFields({ server: server, token: reg.Read("token"), userId: reg.Read("userId"), userName: reg.Read("userName"), seerr: reg.Read("seerr"), deviceId: id })
     m.global.addField("party", "node", false)
     m.global.party = CreateObject("roSGNode", "Party")
     m.global.addField("session", "assocarray", true)
@@ -29,9 +34,10 @@ end sub
 ' Any screen can sign in, sign out or change the server by setting m.global.session
 sub onSession()
     s = m.global.session
+    if s.token = "" then s.seerr = "" ' signed out of one, signed out of both
     m.global.party.ask = { act: "leave" }
     reg = CreateObject("roRegistrySection", "vigfin")
-    for each key in ["server", "token", "userId", "userName"]
+    for each key in ["server", "token", "userId", "userName", "seerr"]
         if s[key] <> invalid
             m.global.setField(key, s[key])
             reg.Write(key, s[key])

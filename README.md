@@ -73,7 +73,7 @@ Friends with an account on the server watch the same thing in step, wherever the
 - When someone buffers, the others wait for them, for 12 seconds at most and only a few times in 5 minutes. After that they catch up by themselves.
 - Lost connections and server restarts don't end a party: the movie keeps playing and everyone falls back into step.
 - For friends outside your home the link needs a public address. Open Vigfin at that address, or set `PUBLIC_ORIGIN` in `.env` if it leads to Vigfin.
-- Not in the Roku app yet, and not for Live TV.
+- In the Roku app the chat can be read, and answered with reactions. Not for Live TV.
 
 How it works: a small service in the same container (`party/`, passed on by nginx at `/watch-party/`) holds the position of each party and asks Jellyfin who
 people are. Each player measures the difference between its clock and the server's, then corrects its own drift: slightly faster or slower when it is a little

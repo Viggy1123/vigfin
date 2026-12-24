@@ -8,6 +8,9 @@ sub init()
     m.top.observeField("active", "onActive")
     m.play = invalid
     m.seasonList = []
+    m.main = invalid
+    m.cast = invalid
+    m.similar = invalid
 end sub
 
 ' Also runs after playback ends, so Resume and the watched marks are current
@@ -42,7 +45,10 @@ sub onItem(event as object)
         api("GET", "/Shows/" + m.series + "/Seasons?userId=" + m.global.userId, "onSeasons")
     else if m.series <> ""
         loadEpisodes()
-    else if first
+    end if
+    if first
+        m.cast = castRow()
+        showRows()
         api("GET", "/Items/" + m.item.Id + "/Similar?limit=18&fields=ProductionYear&userId=" + m.global.userId, "onSimilar")
     end if
     if not first
@@ -176,17 +182,57 @@ end sub
 
 sub onSimilar(event as object)
     r = event.getData()
-    if r.ok and has(r.json, "Items") and r.json.Items.count() > 0 then showRow(toRow("More Like This", r.json.Items, "poster"), [180, 346], 400, 0)
+    if r.ok and has(r.json, "Items") and r.json.Items.count() > 0 then m.similar = { row: toRow("More Like This", r.json.Items, "poster"), size: [180, 346], height: 400 }
+    showRows()
 end sub
 
 sub showRow(row as object, size as object, height as integer, at as integer)
-    root = CreateObject("roSGNode", "ContentNode")
-    root.appendChild(row)
-    m.rows.rowItemSize = [size]
-    m.rows.rowHeights = [height]
-    m.rows.content = root
-    if at > 0 then m.rows.jumpToRowItem = [0, at]
+    m.main = { row: row, size: size, height: height, at: at }
+    showRows()
 end sub
+
+' Episodes first, then the cast, then similar titles
+sub showRows()
+    if m.item = invalid then return
+    root = CreateObject("roSGNode", "ContentNode")
+    sizes = []
+    heights = []
+    for each r in [m.main, m.cast, m.similar]
+        if r <> invalid
+            root.appendChild(r.row)
+            sizes.push(r.size)
+            heights.push(r.height)
+        end if
+    end for
+    if sizes.count() = 0 then return
+    had = m.rows.isInFocusChain()
+    was = m.rows.rowItemFocused
+    m.rows.rowItemSize = sizes
+    m.rows.rowHeights = heights
+    m.rows.content = root
+    if had and was <> invalid and was.count() = 2 and was[0] < sizes.count()
+        m.rows.jumpToRowItem = was
+    else if m.main <> invalid and m.main.at > 0
+        m.rows.jumpToRowItem = [0, m.main.at]
+    end if
+end sub
+
+function castRow() as object
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = "Cast"
+    if not has(m.item, "People") then return invalid
+    for each p in m.item.People
+        if (p.Type = "Actor" or p.Type = "GuestStar") and row.getChildCount() < 20
+            n = CreateObject("roSGNode", "ContentNode")
+            n.addFields({ itemId: p.Id, itemType: "Person", subtitle: str0(p.Role), progress: 0, played: false, unplayed: 0, startTicks: "0", backdrop: "", meta: "" })
+            n.title = str0(p.Name)
+            if str0(p.PrimaryImageTag) <> "" then n.HDPosterUrl = image(p.Id, "Primary", p.PrimaryImageTag, 300, 450)
+            row.appendChild(n)
+        end if
+    end for
+    if row.getChildCount() = 0 then return invalid
+    return { row: row, size: [180, 346], height: 400 }
+end function
 
 sub onCard()
     at = m.rows.rowItemSelected
@@ -195,7 +241,7 @@ sub onCard()
     if c.itemType = "Episode"
         openScreen("PlayerScreen", { id: c.itemId, start: c.startTicks })
     else
-        openScreen("DetailScreen", { id: c.itemId })
+        openCard(c)
     end if
 end sub
 

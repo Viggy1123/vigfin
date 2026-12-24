@@ -510,8 +510,8 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not m.live
-        if press and m.seg <> invalid and m.skip.hasFocus() and key <> "play" and key <> "options"
-            closeSkip(true) ' any other key means "keep watching"
+        if press and m.seg <> invalid and m.skip.hasFocus() and key = "back"
+            closeSkip(true) ' "keep watching"
             return true
         end if
         return movieKey(key, press)
