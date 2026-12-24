@@ -2,14 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, FIELDS } from '../api/jellyfin';
-import { seerr, SeerrError } from '../api/seerr';
+import { seerr, SeerrError, titleOf, MediaStatus, type SeerrResult } from '../api/seerr';
 import { PosterCard, SeerrCard, SeerrCollectionCard } from '../components/Cards';
 import { Row } from '../components/Row';
 import { IClose, ISearch } from '../components/Icons';
 import { Empty } from '../components/Status';
 import { clearSearches, recentSearches, rememberSearch } from '../lib/recentSearches';
-import { closeMatches } from '../lib/search';
+import { closeMatches, closeNames } from '../lib/search';
+import { useDescribed } from '../lib/useCatalog';
 import { useSeerrUser } from '../lib/useSeerr';
+
+const isHere = (r: SeerrResult) => r.mediaInfo?.status === MediaStatus.AVAILABLE || r.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE;
+const EXAMPLES = ['90s heist movies', 'Funny shows under 30 minutes', "Space movies I haven't seen", 'Best thrillers with a twist'];
 
 export default function Search() {
   // the search is kept in the address, so Back from a result returns to it
@@ -35,7 +39,7 @@ export default function Search() {
   // people get their own row, so a famous cast never crowds out the titles
   const people = useQuery({
     queryKey: ['search', 'people', q],
-    queryFn: ({ signal }) => api.items({ searchTerm: q, includeItemTypes: 'Person', recursive: true, limit: 30 }, signal),
+    queryFn: ({ signal }) => api.people(q, signal),
     enabled: q.length > 1,
     staleTime: 5 * 60_000,
   });
@@ -45,8 +49,12 @@ export default function Search() {
     enabled: q.length > 1 && !!me.data,
     staleTime: 5 * 60_000,
   });
-  const extList = (ext.data?.results ?? []).filter((r) => r.mediaType !== 'person');
   const libItems = useMemo(() => closeMatches(lib.data?.Items, q), [lib.data, q]);
+  const described = useDescribed(q, lib.isSuccess ? !!libItems.length : lib.isError ? false : undefined);
+  const fits = described.items?.filter((it) => !libItems.some((l) => l.Id === it.Id));
+  const wanted = described.wanted?.filter((r) => !isHere(r));
+  // for a description, TMDB's title search finds unrelated names; keep only titles that really say it
+  const extList = (ext.data?.results ?? []).filter((r) => r.mediaType !== 'person' && (!described.active || closeNames([titleOf(r)], q)));
   const peopleItems = people.data?.Items ?? [];
   // TMDB search has no collections, so look up which franchise the top movie results belong to
   const topMovies = extList.filter((r) => r.mediaType === 'movie').slice(0, 4);
@@ -54,6 +62,7 @@ export default function Search() {
     queries: topMovies.map((r) => ({ queryKey: ['seerr', 'movie', r.id], queryFn: () => seerr.movie(r.id), staleTime: 10 * 60_000 })),
   });
   const collections = [...new Map(details.flatMap((d) => (d.data?.collection ? [[d.data.collection.id, d.data.collection] as const] : []))).values()];
+  const fitTitle = described.labels.length ? `In your library: ${described.labels.join(' · ')}` : 'Sounds like';
   return (
     <div className="page">
       <form
@@ -65,7 +74,7 @@ export default function Search() {
         }}
       >
         <ISearch />
-        <input ref={box} className="search" autoFocus={!q} placeholder="Movies, shows, people" aria-label="Search" value={term} onChange={(e) => setTerm(e.target.value)} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" />
+        <input ref={box} className="search" autoFocus={!q} placeholder="Title, person or description" aria-label="Search" value={term} onChange={(e) => setTerm(e.target.value)} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" />
         {term && (
           <button type="button" className="iconbtn searchbox__x" aria-label="Clear" onClick={() => (setTerm(''), setRecent(recentSearches()), box.current?.focus())}>
             <IClose />
@@ -91,6 +100,18 @@ export default function Search() {
               </div>
             </section>
           )}
+          <section className="recent">
+            <div className="recent__head">
+              <h2>Or describe it</h2>
+            </div>
+            <div className="chips">
+              {EXAMPLES.map((x) => (
+                <button key={x} className="chip" onClick={() => setTerm(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+          </section>
           {!!ideas.data?.Items.length && (
             <Row title="Something to watch">
               {ideas.data.Items.map((it) => <PosterCard key={it.Id} it={it} />)}
@@ -101,12 +122,25 @@ export default function Search() {
       {q.length > 1 && term.trim().length > 1 && (
         // opening a result is what makes a search worth remembering
         <div onClickCapture={(e) => (e.target as HTMLElement).closest('a') && rememberSearch(q)}>
-          {(lib.isLoading || !!libItems.length) && (
+          {((lib.isLoading && !described.active) || !!libItems.length) && (
             <Row title="In your library" loading={lib.isLoading}>
               {libItems.map((it) => <PosterCard key={it.Id} it={it} />)}
             </Row>
           )}
-          {me.data && (
+          {described.active && (described.loading || !!fits?.length) && (
+            <Row title={fitTitle} loading={described.loading}>
+              {fits?.map((it) => <PosterCard key={it.Id} it={it} />)}
+            </Row>
+          )}
+          {described.active && !described.loading && !!described.labels.length && !fits?.length && !libItems.length && <p className="search__none">Nothing in your library fits {described.labels.join(' · ')}.</p>}
+          {me.data && (described.wantedLoading || !!wanted?.length) && (
+            <Row title="Request something that fits" loading={described.wantedLoading}>
+              {wanted?.map((r) => (
+                <SeerrCard key={`${r.mediaType}${r.id}`} r={r} mixed />
+              ))}
+            </Row>
+          )}
+          {me.data && (!described.active || !!extList.length) && (
             <Row title="Request something new" loading={ext.isLoading}>
               {collections.map((c) => (
                 <SeerrCollectionCard key={`c${c.id}`} c={c} />
@@ -117,13 +151,13 @@ export default function Search() {
             </Row>
           )}
           {me.data && ext.isError && <p className="search__none">Couldn't search Seerr ({ext.error instanceof SeerrError ? `error ${ext.error.status}` : ext.error.message}). <button className="pm__link" onClick={() => ext.refetch()}>Try again</button></p>}
-          {me.data && ext.isSuccess && !extList.length && <p className="search__none">Nothing to request for "{q}".</p>}
+          {me.data && ext.isSuccess && !extList.length && !described.active && <p className="search__none">Nothing to request for "{q}".</p>}
           {!!peopleItems.length && (
             <Row title="People">
               {peopleItems.map((it) => <PosterCard key={it.Id} it={it} />)}
             </Row>
           )}
-          {lib.isSuccess && people.isSuccess && !libItems.length && !peopleItems.length && !me.data && <Empty icon={<ISearch />} title={`Nothing found for "${q}"`} text="Check the spelling, or try part of the title." />}
+          {lib.isSuccess && people.isSuccess && !libItems.length && !peopleItems.length && !me.data && !described.labels.length && !fits?.length && <Empty icon={<ISearch />} title={`Nothing found for "${q}"`} text="Check the spelling, or try part of the title." />}
         </div>
       )}
     </div>

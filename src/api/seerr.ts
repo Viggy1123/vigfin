@@ -123,6 +123,7 @@ export const seerr = {
   movie: (id: number | string) => call<SeerrDetails>(`/movie/${id}`),
   collection: (id: number | string) => call<SeerrCollection>(`/collection/${id}`),
   tvShow: (id: number | string) => call<SeerrDetails>(`/tv/${id}`),
+  recommendations: (type: 'movie' | 'tv', id: number | string) => call<Paged<SeerrResult>>(`/${type}/${id}/recommendations`, { query: { page: 1 } }),
   requests: (userId?: number, take = 40) =>
     call<{ results: SeerrRequest[] }>('/request', { query: { take, skip: 0, sort: 'added', filter: 'all', requestedBy: userId } }),
   request: (mediaType: 'movie' | 'tv', mediaId: number, seasons?: number[] | 'all') =>

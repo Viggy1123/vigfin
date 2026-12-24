@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, landscapeArt, runtime, yearRange, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
 import { hidePreview, previewKeep, previewLeave, usePreview } from '../lib/hoverPreview';
@@ -8,8 +9,17 @@ import { beginDrag } from '../lib/dragScroll';
 import { refreshUserData } from '../lib/refresh';
 import { showMessage } from '../lib/remote';
 import { useTheme } from '../lib/theme';
+import { useTrailersOn } from '../lib/trailers';
 import { BCheck, IStar } from './Icons';
 import { Logo } from './Logo';
+
+// a trailer is an extra: when it can't load, the picture is all there is
+const LazyTrailer = lazy(() => import('./Trailer').catch(() => ({ default: () => null })));
+const Trailer = ({ item }: { item: Item }) => (
+  <Suspense fallback={null}>
+    <LazyTrailer item={item} />
+  </Suspense>
+);
 
 const Circle = ({ children, title, onClick, solid }: { children: React.ReactNode; title: string; onClick: () => void; solid?: boolean }) => (
   <button className={`hp__circle ${solid ? 'hp__circle--solid' : ''}`} title={title} aria-label={title} onClick={onClick}>
@@ -21,6 +31,9 @@ const svg = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke:
 export function HoverPreview() {
   const p = usePreview();
   const theme = useTheme();
+  const { pathname } = useLocation();
+  useEffect(hidePreview, [pathname]); // a card that is gone never reports the mouse leaving
+  if (p?.inline) return createPortal(<Trailer key={p.item.Id} item={p.item} />, p.inline);
   if (!p || (theme !== 'netflix' && theme !== 'prime')) return null;
   return <PreviewBody key={p.item.Id} item={p.item} rect={p.rect} track={p.track} prime={theme === 'prime'} />;
 }
@@ -30,6 +43,13 @@ function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; 
   const qc = useQueryClient();
   const [ud, setUd] = useState<UserData>(item.UserData ?? {});
   const [shown, setShown] = useState(false);
+  // the trailer starts once the pop-up has settled and the mouse is still there
+  const trailers = useTrailersOn();
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(true), 700);
+    return () => window.clearTimeout(t);
+  }, []);
   useEffect(() => {
     const r = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(r);
@@ -81,6 +101,7 @@ function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; 
       <div className="hp__art" onClick={play} role="button" title={playable ? "Play" : "Open"}>
         {art.src && <img src={art.src} alt="" decoding="async" />}
         <Logo className="card__logo" src={art.logo}>{!!art.src && !/\/Images\/Thumb/.test(art.src) && <span className="card__titleart">{title}</span>}</Logo>
+        {trailers && settled && <Trailer item={item} />}
         {!!pct && !ud.Played && (
           <div className="progress">
             <div style={{ transform: `scaleX(${pct / 100})` }} />
