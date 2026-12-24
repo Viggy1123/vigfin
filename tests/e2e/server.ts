@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { createHub } from '../../party/hub';
 
 // A small stand-in for Jellyfin, Seerr and nginx, so the built app can be tested without a real server.
 // It answers only what the app asks for, and remembers every request.
@@ -151,6 +152,7 @@ export async function startServer() {
       res.writeHead(r.status ?? 200, { 'Content-Type': 'application/json' });
       return res.end(r.json === undefined ? '' : JSON.stringify(r.json));
     }
+    if (hub.handle(req, res)) return;
     if (url.pathname === '/config.json') return res.end('{}');
     const tv = url.pathname.startsWith('/tv/');
     const file = join(DIST, url.pathname);
@@ -160,21 +162,34 @@ export async function startServer() {
     res.end(readFileSync(join(DIST, tv ? 'tv/index.html' : 'index.html')));
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const port = (server.address() as { port: number }).port;
+  // the real watch party service, asking this stand-in who people are
+  const hub = createHub({ jellyfin: `http://127.0.0.1:${port}/jf` });
+  let reachable = true;
+  server.on('upgrade', (req, socket, head) => (reachable ? hub.upgrade(req, socket, head) : socket.destroy()));
 
   return {
-    url: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
+    url: `http://127.0.0.1:${port}`,
+    /** The watch party with this code, as the service sees it. */
+    party: (code: string) => hub.rooms.get(code),
+    /** Break every party connection, and keep it broken until called with false. */
+    cutParty(broken: boolean) {
+      reachable = !broken;
+      if (broken) hub.cut();
+    },
     options,
     calls: (path?: string | RegExp) => calls.filter((c) => !path || (typeof path === 'string' ? c.path === path : path.test(c.path))),
     forget: () => void (calls = []),
     userData: (user: string, id: string) => users[user]?.[id],
     setUserData: (user: string, id: string, d: object) => void ((users[user] ??= {})[id] = d),
     reset() {
+      reachable = true;
       items = library();
       calls = [];
       users = {};
       Object.assign(options, { playbackDelay: 0, brokenFile: false, seerr: true, status: {} });
     },
-    close: () => new Promise((ok) => (server.closeAllConnections(), server.close(ok))),
+    close: () => new Promise((ok) => (hub.stop(), server.closeAllConnections(), server.close(ok))),
   };
 }
 export type TestServer = Awaited<ReturnType<typeof startServer>>;

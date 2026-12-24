@@ -17,6 +17,8 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     volumes:
       - vigfin-cache:/var/cache/nginx/jfimg
+      - vigfin-party:/data # watch parties in progress, so an update doesn't end them
 
 volumes:
   vigfin-cache:
+  vigfin-party:

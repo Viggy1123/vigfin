@@ -23,3 +23,8 @@ jobs:
           name: browser-test-results
           path: test-results/
       - run: docker build -t vigfin:ci .
+      # the container starts, and nginx reaches the watch party service in it
+      - run: |
+          docker run -d --name vigfin -p 8097:80 vigfin:ci
+          for i in $(seq 15); do curl -sf localhost:8097/watch-party/health && exit 0; sleep 1; done
+          docker logs vigfin; exit 1

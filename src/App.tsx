@@ -12,6 +12,7 @@ import { Spinner } from './components/Status';
 import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
 import { Intro } from './components/Intro';
+import { PartyBar } from './components/PartyBar';
 import { RemoteMessage } from './components/RemoteMessage';
 import { useRemoteControl } from './lib/remote';
 import { Login } from './pages/Login';
@@ -33,6 +34,7 @@ const Holidays = lazy(() => import('./pages/Holiday').then((m) => ({ default: m.
 const DiscoverCollection = lazy(() => import('./pages/DiscoverCollection'));
 const Search = lazy(() => import('./pages/Search'));
 const Player = lazy(() => import('./pages/Player'));
+const Party = lazy(() => import('./pages/Party'));
 const Guide = lazy(() => import('./pages/Guide'));
 const LiveTv = lazy(() => import('./pages/LiveTv'));
 
@@ -73,6 +75,8 @@ export function App() {
             <Route path="/explore/:key" element={<Explore />} />
             <Route path="/search" element={<Search />} />
             <Route path="/play/:id" element={<Player />} />
+            <Route path="/party" element={<Party />} />
+            <Route path="/party/:code" element={<Party />} />
             <Route path="/guide" element={<Guide />} />
             <Route path="/live/:id" element={<LiveTv />} />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -84,6 +88,7 @@ export function App() {
       <HoverPreview />
       <ItemMenu />
       <Intro />
+      <PartyBar />
       <RemoteMessage />
     </>
   );

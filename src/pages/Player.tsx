@@ -5,17 +5,21 @@ import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, spee
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type Hls from 'hls.js';
-import { api, episodeLabel, imageUrl, landscapeArt, JF, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
+import { api, episodeLabel, imageUrl, landscapeArt, JF, session, TICKS_PER_SEC, type Item, type MediaStream, type UserData } from '../api/jellyfin';
 import { getPlayback, markUnplayable, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../api/playback';
-import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
+import { IAirPlay, IBack, IBookmark, ICC, IFull, IFwd, IGear, IHeart, IPause, IPip, IPlay, IRedo, IRew, IStar, IUndo, IVol, IAudio, IClose, INextEp, IEpisodes, IParty, ISubsBubble, ISpeed, ISkip10 } from '../components/Icons';
 import { Captions } from '../components/Captions';
 import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../lib/subtitles';
 import { Spinner } from '../components/Status';
 import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
+import { PartyOverlay } from '../components/PartyOverlay';
+import { PartyPanel } from '../components/PartyPanel';
 import { hasAirPlay, TvPicker } from '../components/TvPicker';
 import { tvBase } from '../lib/config';
 import { useBack } from '../lib/back';
+import { control, createParty } from '../lib/party';
+import { usePartyPlayer } from '../lib/usePartyPlayer';
 import { recoverHls } from '../lib/hlsErrors';
 import { refreshUserData } from '../lib/refresh';
 import { hasKeys } from '../lib/input';
@@ -31,7 +35,7 @@ type WebkitVideo = HTMLVideoElement & {
 };
 
 type Menu =
-  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'keys' | 'tv'
+  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'keys' | 'tv' | 'party'
   // themed panels
   | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
 const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
@@ -86,7 +90,7 @@ export default function Player() {
   const [streams, setStreams] = useState<MediaStream[]>([]);
   const [volume, setVolume] = useState(() => Number(localStorage.getItem('vigfin.volume') ?? 1));
   const [muted, setMuted] = useState(false);
-  const [speed, setSpeed] = useState(1);
+  const [speed, applySpeed] = useState(1);
   const [aspect, setAspect] = useState<keyof typeof ASPECTS>('contain');
   const [repeat, setRepeat] = useState(false);
   const [quality, setQuality] = useState<number | undefined>(() => Number(localStorage.getItem('vigfin.quality')) || undefined);
@@ -109,6 +113,13 @@ export default function Player() {
   // keep latest values for event handlers without re-binding
   const live = useRef({ audioIdx, subIdx, quality, autoBps });
   live.current = { audioIdx, subIdx, quality, autoBps };
+
+  const party = usePartyPlayer(video, id, { canNudge: () => !wireless.current, onRate: applySpeed });
+  const { toggle: partyToggle, seek: partySeek, loadAt: partyLoadAt } = party;
+  const setSpeed = (x: number) => void (party.rate(x) || applySpeed(x));
+  const [chat, setChat] = useState(true);
+  const [unread, setUnread] = useState(0);
+  const chatOpen = party.active && chat;
 
   const report = useCallback(
     (extra: Partial<{ IsPaused: boolean }> = {}) => {
@@ -137,6 +148,9 @@ export default function Player() {
       const v = video.current;
       if (!v) return;
       const me = ++gen.current;
+      // in a watch party: open it where the others are, and let the party decide when it plays
+      const joinAt = partyLoadAt();
+      if (joinAt !== undefined) opts = { ...opts, startTicks: joinAt ?? opts.startTicks, autoplay: false };
       setReady(false);
       // keep the current picture on screen while the new stream loads (quality/audio changes)
       if (v.readyState >= 2 && v.videoWidth) {
@@ -215,7 +229,7 @@ export default function Player() {
         if (me === gen.current) setError(e instanceof Error ? e.message : 'Playback failed');
       }
     },
-    [id, report],
+    [id, report, partyLoadAt],
   );
 
   const reloadHere = useCallback(
@@ -357,8 +371,8 @@ export default function Player() {
     if (video.current) video.current.playbackRate = speed;
   }, [speed, ready]);
   useEffect(() => {
-    if (video.current) video.current.loop = repeat;
-  }, [repeat]);
+    if (video.current) video.current.loop = repeat && !party.active;
+  }, [repeat, party.active]);
 
   const poke = useCallback(() => {
     setUi(true);
@@ -382,22 +396,23 @@ export default function Player() {
   const toggle = useCallback(() => {
     const v = video.current;
     if (!v) return;
+    if (partyToggle()) return poke();
     if (v.paused) v.play();
     else v.pause();
     poke();
-  }, [poke]);
+  }, [poke, partyToggle]);
 
   const totalRef = useRef(0);
   const seekTo = useCallback(
     (t: number) => {
       const v = video.current;
       if (!v) return;
-      v.currentTime = Math.max(0, Math.min(v.duration || Infinity, t));
+      if (!partySeek(t)) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, t));
       setTime(v.currentTime);
       pos.current = Math.round(v.currentTime * TICKS_PER_SEC);
       poke();
     },
-    [poke],
+    [poke, partySeek],
   );
   const seek = useCallback((d: number) => seekTo((video.current?.currentTime ?? 0) + d), [seekTo]);
 
@@ -578,7 +593,7 @@ export default function Player() {
   });
   const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? nextSeason.data ?? undefined;
   const similar = useQuery({ queryKey: ['similar', it?.SeriesId ?? id], queryFn: () => api.similar(it?.SeriesId ?? id), enabled: menu === 'ap-rec' && !!it });
-  const goTo = (target: string) => nav(`/play/${target}`, { replace: true });
+  const goTo = (target: string) => void (party.next(target) || nav(`/play/${target}`, { replace: true }));
   const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
   const seg = segs.data?.find((x) => time >= x.start && time < x.end - 0.5);
   const SKIP_LABEL: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap', Preview: 'Skip Preview', Commercial: 'Skip Ad', Outro: 'Skip Credits' };
@@ -596,10 +611,10 @@ export default function Player() {
           toggle();
           break;
         case 'Pause':
-          v.pause();
+          if (!party.pause()) v.pause();
           break;
         case 'Unpause':
-          v.play();
+          if (!party.play()) v.play();
           break;
         case 'Stop':
           leave();
@@ -715,9 +730,38 @@ export default function Player() {
   // always offered, like the real apps; lists "Off" when the file has no subtitles
   const hasLang = true;
   const canPip = !!(document.pictureInPictureEnabled || video.current?.webkitSupportsPresentationMode);
-  const airplayBtn = hasAirPlay
+  const lastMsg = party.party.log[party.party.log.length - 1];
+  useEffect(() => {
+    if (chatOpen) setUnread(0);
+    else if (lastMsg?.text !== undefined && lastMsg.user !== session().userId) setUnread((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastMsg?.id, chatOpen]);
+  const startParty = () => {
+    setMenu(null);
+    video.current?.pause();
+    setChat(true);
+    createParty(id, pos.current / TICKS_PER_SEC).catch((e: Error) => showMessage(undefined, e.message || "The watch party couldn't start.", 5000));
+  };
+  const partyBtn = (
+    <button
+      className={`pbtn pbtn--party ${chatOpen ? 'pbtn--on' : ''}`}
+      onClick={() => (party.active ? setChat((x) => !x) : flip('party'))}
+      aria-label={party.active ? (chat ? 'Hide party chat' : 'Show party chat') : 'Watch party'}
+      title="Watch party"
+    >
+      <IParty />
+      {party.active && !chatOpen && unread > 0 && <i>{unread > 9 ? '9+' : unread}</i>}
+    </button>
+  );
+  const tvBtn = hasAirPlay
     ? btn('AirPlay', <IAirPlay />, () => video.current?.webkitShowPlaybackTargetPicker?.(), airplayOn ? 'pbtn--on' : '')
     : btn('Play on a TV', <IAirPlay />, () => flip('tv'), menu === 'tv' ? 'pbtn--on' : '');
+  const airplayBtn = (
+    <>
+      {partyBtn}
+      {tvBtn}
+    </>
+  );
   const settingsBtn = (extra = '') => btn('Settings', <IGear />, () => setMenu(menu ? null : 'settings'), `${extra} ${menu === 'settings' ? 'pbtn--on' : ''}`);
   const fullBtn = (extra = '') => btn(isFull ? 'Exit fullscreen' : 'Fullscreen', <IFull on={isFull} />, fullscreen, extra);
   const LangCol = ({ title, kind }: { title: string; kind: 'audio' | 'subs' }) => (
@@ -1061,7 +1105,7 @@ export default function Player() {
 
 
   return (
-    <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''}`} data-player-root onMouseMove={poke} onTouchStart={(e) => e.target !== video.current && poke()}>
+    <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''} ${chatOpen ? 'player--party' : ''}`} data-player-root onMouseMove={poke} onTouchStart={(e) => e.target !== video.current && poke()}>
       <video
         ref={video}
         className="player__video"
@@ -1128,8 +1172,9 @@ export default function Player() {
         }}
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onEnded={() => {
-          if (repeat) return;
+          if (repeat && !party.active) return;
           if (upNext) goTo(upNext.Id);
+          else if (party.ended()) setChat(true); // stay to talk about it
           else leave();
         }}
         onError={(e) => {
@@ -1142,6 +1187,12 @@ export default function Player() {
         }}
       />
       {!started && !error && <PlayerLoader item={it} />}
+      {party.active && <PartyOverlay player={party} chat={!chatOpen} />}
+      {party.blocked && (
+        <button className="btn btn--grad ptap" onClick={party.unblock}>
+          <IPlay /> Tap to join in
+        </button>
+      )}
       <Captions video={video} index={subIdx} rev={ready} quiet={subsOff} />
       {started && !ready && !error && !airplayOn && <Spinner full />}
       {error && (
@@ -1268,7 +1319,7 @@ export default function Player() {
       )}
       {panels}
       {menu && !PANELS.has(menu) && (
-        <div className={`pmenu ${menu === 'tv' ? 'pmenu--tv' : ''}`} onMouseMove={(e) => e.stopPropagation()}>
+        <div className={`pmenu ${menu === 'tv' || menu === 'party' ? 'pmenu--tv' : ''}`} onMouseMove={(e) => e.stopPropagation()}>
           {menu === 'settings' && (
             <>
               <button className="pm__row" onClick={() => setMenu('subs')}>
@@ -1308,10 +1359,36 @@ export default function Player() {
               )}
             </>
           )}
-          {menu !== 'settings' && menu !== 'subs' && menu !== 'audio' && menu !== 'tv' && (
+          {menu !== 'settings' && menu !== 'subs' && menu !== 'audio' && menu !== 'tv' && menu !== 'party' && (
             <button className="pm__back" onClick={() => setMenu('settings')}>
               <IBack /> Back
             </button>
+          )}
+          {menu === 'party' && (
+            <>
+              <h3>Watch party</h3>
+              {party.party.status === 'off' ? (
+                <>
+                  <p className="pm__none">Watch this in step with friends, wherever they are, with chat and reactions.</p>
+                  <button className="pm__opt" onClick={startParty}>
+                    Start a party from here
+                  </button>
+                  <button className="pm__opt" onClick={() => nav('/party')}>
+                    Join with a code
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="pm__none">Your party is watching something else.</p>
+                  <button className="pm__opt" onClick={() => nav(`/play/${party.party.state.item}`, { replace: true })}>
+                    Back to the party
+                  </button>
+                  <button className="pm__opt" onClick={() => (setMenu(null), control({ t: 'item', item: id, from: party.party.state.item, pos: pos.current / TICKS_PER_SEC }))}>
+                    Play this for everyone
+                  </button>
+                </>
+              )}
+            </>
           )}
           {menu === 'tv' && (
             <TvPicker
@@ -1402,6 +1479,7 @@ export default function Player() {
           )}
         </div>
       )}
+      {chatOpen && <PartyPanel party={party.party} onClose={() => setChat(false)} />}
     </div>
   );
 }

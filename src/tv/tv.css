@@ -222,3 +222,11 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 
 /* message sent from the Jellyfin dashboard */
 .rmsg { position: fixed; z-index: 40; right: 3rem; top: 3rem; max-width: 34rem; padding: 1.2rem 1.6rem; border-radius: 0.9rem; background: var(--bg3); }
+
+/* ---------- watch party ---------- */
+.player .pov { font-size: 1.25rem; z-index: 2; }
+.pinvite { position: absolute; right: 4.5rem; top: 7rem; z-index: 3; width: 25rem; padding: 1.8rem 2rem; border-radius: var(--radius); background: #000c; text-align: center; }
+.pinvite p { color: #d4d4dc; font-size: 1.15rem; }
+.pinvite b { display: block; margin: 0.7rem 0; font-size: 3.6rem; line-height: 1; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.pcode { margin: 1.6rem 0 1rem; text-align: left; }
+.pkb { width: 17rem; margin: 0; }

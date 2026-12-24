@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, episodeLabel, imageUrl, landscapeArt, logoImage, runtime, yearRange, TICKS_PER_SEC, type Item } from '../api/jellyfin';
 import { seerr, tmdbImg } from '../api/seerr';
 import { LandscapeCard, PosterCard } from '../components/Cards';
+import { PartyStart } from '../components/PartyStart';
 import { BCheck, ICheck, IClose, IEye, IHeart, IMore, IPlay, IPlus, IStar } from '../components/Icons';
 import { Img } from '../components/Img';
 import { Logo } from '../components/Logo';
@@ -113,6 +114,7 @@ function NetflixDetail({ item, next, playId, resumeTicks, similar }: Props) {
                   <IPlay /> {resumeTicks ? 'Resume' : 'Play'}
                 </button>
               )}
+              <PartyStart item={playId} className="hp__circle" />
               <button className="hp__circle" title={u.Likes ? 'Remove from My List' : 'Add to My List'} onClick={() => toggle.mutate('watch')}>
                 {u.Likes ? <ICheck /> : <IPlus />}
               </button>
@@ -326,6 +328,7 @@ function AppleDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 <IPlay /> {resumeTicks ? 'Resume' : isSeries && next ? `Play ${episodeLabel(next).replace(':', ', ')}` : 'Play'}
               </button>
             )}
+            <PartyStart item={playId} className="mb-circle" />
             <button className="mb-circle" title={u.Likes ? 'Remove from Up Next' : 'Add to Up Next'} onClick={() => toggle.mutate('watch')}>
               {u.Likes ? <ICheck /> : <IPlus />}
             </button>
@@ -519,6 +522,7 @@ function PrimeDetail({ item, next, playId, resumeTicks, similar }: Props) {
                 </span>
               </button>
             )}
+            <PartyStart item={playId} className="mb-circle" />
             <button className="mb-circle" title={u.Likes ? 'Remove from My Stuff' : 'Add to My Stuff'} onClick={() => toggle.mutate('watch')}>
               {u.Likes ? <ICheck /> : <IPlus />}
             </button>

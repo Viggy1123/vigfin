@@ -8,8 +8,12 @@ RUN npm run build
 
 # ---- serve ----
 FROM nginx:1.27-alpine
+RUN apk add --no-cache nodejs
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
+# watch parties: started next to nginx by its entrypoint
+COPY --from=build /app/dist-party/server.mjs /opt/party/server.mjs
+COPY --chmod=755 deploy/40-watch-party.sh /docker-entrypoint.d/40-watch-party.sh
 ENV JELLYFIN_URL=http://192.168.86.27:8096 \
     SEERR_URL=http://192.168.86.27:5055 \
     LAN_ORIGIN=http://192.168.86.27:8097 \

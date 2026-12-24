@@ -1,0 +1,300 @@
+import { positionAt, type Command, type PartyState, type Status } from '../../party/protocol';
+
+type Video = HTMLVideoElement & { webkitDisplayingFullscreen?: boolean; webkitCurrentPlaybackTargetIsWireless?: boolean; webkitPresentationMode?: string };
+
+export interface SyncDeps {
+  video(): Video | null;
+  /** The party's state while this video is what the party watches, else null. */
+  state(): PartyState | null;
+  /** Server time in ms. */
+  now(): number;
+  /** False while the connection is down; the last known state then keeps counting. */
+  online(): boolean;
+  mayControl(): boolean;
+  report(s: Status, epoch: number, pos: number): void;
+  control(c: Command): void;
+  /** The browser refuses to play until the person taps something. */
+  onBlocked(b: boolean): void;
+  /** Changing the speed slightly to catch up doesn't work on TV sets' own players and over AirPlay. */
+  canNudge(): boolean;
+  /** Browser tabs may keep playing out of sight. A TV app must not. */
+  inBackground(): boolean;
+}
+
+/** In step: people in different rooms can't tell. Speed correction starts above the first and stops below the second. */
+const DRIFT_START = 0.12;
+const DRIFT_STOP = 0.04;
+/** Out of video for this long counts as buffering. Shorter hiccups are caught up without bothering anyone. */
+const STALL = 1100;
+
+const isBuffered = (v: HTMLVideoElement, t: number) => {
+  for (let i = 0; i < v.buffered.length; i++) if (t >= v.buffered.start(i) && t + 1 < v.buffered.end(i)) return true;
+  return false;
+};
+const ahead = (v: HTMLVideoElement) => {
+  for (let i = 0; i < v.buffered.length; i++) if (v.currentTime >= v.buffered.start(i) - 0.1 && v.currentTime <= v.buffered.end(i)) return v.buffered.end(i) - v.currentTime;
+  return 0;
+};
+
+/**
+ * Keeps one <video> where the party is. Call tick() about four times a second, and pass on the video's play,
+ * pause and seeking events, so that using the phone's own full-screen buttons counts as using ours.
+ */
+export class PartySync {
+  /** Paused by the person while offline: leave it alone until the party is back. */
+  private solo = false;
+  private wantPaused = true;
+  private epoch = NaN;
+  private epochSince = 0;
+  private fixes = 0;
+  private fixAt = -Infinity;
+  private stalledSince = 0;
+  private catching = true;
+  private nudging = false;
+  private seekSent = 0;
+  /** Seconds a jump takes, learned as it goes: to video already loaded, and to video that has to be fetched. */
+  private lag = { near: 0.05, far: 0.4 };
+  private jumpKind: 'near' | 'far' = 'far';
+  private backoff = 0;
+  private calmSince = 0;
+  private playTried = -Infinity;
+  private blocked = false;
+  private ownSeek = -Infinity;
+  private startTimer: ReturnType<typeof setTimeout> | undefined;
+  private rebuffer = false;
+  /** The device itself stopped the video, because the phone was locked or the app was left. */
+  private suspended = false;
+
+  constructor(private d: SyncDeps, private t: () => number = () => performance.now()) {}
+
+  stop() {
+    clearTimeout(this.startTimer);
+    const v = this.d.video();
+    if (v) v.playbackRate = this.d.state()?.rate ?? 1;
+  }
+
+  /** Where the group is, for loading a stream at the right place. */
+  target() {
+    const s = this.d.state();
+    return s ? positionAt(s, this.d.now()) : undefined;
+  }
+
+  /** A new stream is loading (other quality or audio track, next episode). */
+  loading() {
+    this.catching = true;
+    this.stalledSince = 0;
+  }
+
+  // ---------- what the person does ----------
+  play() {
+    const v = this.d.video();
+    const s = this.d.state();
+    if (!v || !s) return;
+    this.setBlocked(false);
+    this.solo = false;
+    if (!this.d.online()) return this.tick();
+    if (s.phase === 'paused') this.d.control({ t: 'play' });
+    else this.playTried = -Infinity;
+    // inside the tap, or phones won't allow it later when everyone is ready
+    if (v.paused) this.unlock(v);
+    this.tick();
+  }
+  pause() {
+    const v = this.d.video();
+    if (!v) return;
+    this.halt(v);
+    if (this.d.online()) this.d.control({ t: 'pause', pos: v.currentTime });
+    else this.solo = true;
+  }
+  seek(to: number) {
+    const v = this.d.video();
+    if (!v) return;
+    this.jump(v, to);
+    if (this.d.online()) this.d.control({ t: 'seek', pos: Math.max(0, to) });
+    else this.solo = true;
+  }
+  /** A first play() during a tap gives the page permission for the later ones that the party starts. */
+  private unlock(v: Video) {
+    this.wantPaused = false;
+    v.play().then(
+      () => this.tick(),
+      (e: DOMException) => e.name === 'NotAllowedError' && this.setBlocked(true),
+    );
+  }
+
+  // ---------- video events ----------
+  /** The phone's own full-screen player, picture-in-picture or the TV's remote: these bypass our buttons. */
+  private native(v: Video) {
+    return !!v.webkitDisplayingFullscreen || !!v.webkitCurrentPlaybackTargetIsWireless || v.webkitPresentationMode === 'picture-in-picture' || document.pictureInPictureElement === v;
+  }
+  onPause() {
+    const v = this.d.video();
+    const s = this.d.state();
+    if (!v || !s || this.wantPaused || v.ended || v.seeking || v.readyState < 2) return;
+    if (s.phase === 'playing' && this.native(v)) {
+      if (this.d.mayControl()) this.pause();
+    } else if (document.hidden) {
+      this.suspended = true;
+      this.report('away', s, v);
+    }
+  }
+  onPlay() {
+    const v = this.d.video();
+    const s = this.d.state();
+    if (!v || !s || !this.wantPaused) return;
+    if (s.phase === 'paused' && this.native(v) && this.d.mayControl()) this.play();
+    else if (!this.solo) this.halt(v);
+  }
+  onSeeking() {
+    const v = this.d.video();
+    const s = this.d.state();
+    if (!v || !s || this.t() - this.ownSeek < 1500 || !this.native(v) || v.readyState < 1) return;
+    if (Math.abs(v.currentTime - positionAt(s, this.d.now())) > 2 && this.d.mayControl()) this.seek(v.currentTime);
+  }
+
+  // ---------- keeping in step ----------
+  private halt(v: Video) {
+    this.wantPaused = true;
+    if (!v.paused) v.pause();
+  }
+  private jump(v: Video, to: number) {
+    this.ownSeek = this.t();
+    const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
+    v.currentTime = Math.max(0, Math.min(end, to));
+  }
+  private rate(v: Video, r: number) {
+    if (Math.abs(v.playbackRate - r) > 0.004) v.playbackRate = r;
+  }
+  private setBlocked(b: boolean) {
+    if (this.blocked === b) return;
+    this.blocked = b;
+    this.d.onBlocked(b);
+  }
+  private report(status: Status, s: PartyState, v: Video) {
+    this.d.report(status, s.epoch, v.currentTime);
+  }
+
+  tick() {
+    const v = this.d.video();
+    const s = this.d.state();
+    if (!v || !s) return;
+    if (this.d.online() && this.solo) this.solo = false;
+    if (this.solo) return;
+    const t = this.t();
+    if (s.epoch !== this.epoch) {
+      this.epoch = s.epoch;
+      this.epochSince = t;
+      this.fixes = 0;
+      this.stalledSince = 0;
+    }
+    if (v.readyState < 1) return this.report('loading', s, v);
+    const now = this.d.now();
+    clearTimeout(this.startTimer);
+    if (s.phase === 'playing' && now >= s.at) this.follow(v, s, now, t);
+    else {
+      this.stand(v, s, t);
+      if (s.phase === 'playing') this.startTimer = setTimeout(() => this.tick(), s.at - now);
+    }
+  }
+
+  /** Paused, or waiting for the others: be stopped at exactly the right spot. */
+  private stand(v: Video, s: PartyState, t: number) {
+    this.halt(v);
+    this.nudging = false;
+    this.rate(v, s.rate);
+    const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
+    const off = Math.abs(v.currentTime - Math.min(s.pos, end));
+    // a few tries only: over AirPlay the position is never exact
+    if (off > 0.2 && !v.seeking && this.fixes < 3 && t - this.fixAt > 700) {
+      this.fixes++;
+      this.fixAt = t;
+      this.jump(v, s.pos);
+      return this.report('loading', s, v);
+    }
+    if (v.seeking) return this.report('loading', s, v);
+    const waited = t - this.epochSince;
+    // iPhones load nothing more while paused, so don't insist
+    const enough = v.readyState >= 3 || waited > 4000;
+    // after running dry, collect a few seconds first or it happens again right away
+    const cushion = !this.rebuffer || ahead(v) > 4 || waited > 6000 || v.currentTime + ahead(v) > end - 1;
+    if (enough && cushion) {
+      this.catching = false;
+      if (s.phase === 'playing') this.rebuffer = false;
+      this.report(this.blocked ? 'blocked' : 'ready', s, v);
+    } else this.report('loading', s, v);
+  }
+
+  private follow(v: Video, s: PartyState, now: number, t: number) {
+    const end = isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
+    const target = positionAt(s, now);
+    if (v.ended || target >= end) return; // the end of the video is the player's business
+    this.wantPaused = false;
+    if (!document.hidden) this.suspended = false;
+    if (document.hidden && v.paused && (this.suspended || !this.d.inBackground())) return this.report('away', s, v);
+    if (v.paused) {
+      if (t - this.playTried < 1000) return;
+      this.playTried = t;
+      v.play().then(
+        () => this.setBlocked(false),
+        (e: DOMException) => {
+          if (e.name !== 'NotAllowedError') return;
+          this.setBlocked(true);
+          this.report('blocked', s, v);
+        },
+      );
+    }
+    if (this.blocked) return this.report('blocked', s, v);
+
+    if (v.readyState < 3 || v.seeking) {
+      this.stalledSince ||= t;
+      if (this.catching) return this.report('loading', s, v);
+      if (t - this.stalledSince > STALL) {
+        this.rebuffer = true;
+        this.catching = true; // say it once; from here on it is catching up
+        this.report('buffering', s, v);
+      }
+      return;
+    }
+    if (this.seekSent) {
+      // how long a jump takes on this device and connection, to aim ahead next time
+      const took = Math.min(6, (t - this.seekSent) / 1000);
+      this.lag[this.jumpKind] = this.lag[this.jumpKind] * 0.4 + took * 0.6;
+      this.seekSent = 0;
+    }
+    this.stalledSince = 0;
+
+    const drift = target - v.currentTime; // above 0: behind
+    const size = Math.abs(drift);
+    if (size < 1.5) {
+      this.catching = false;
+      this.rebuffer = false;
+      this.report('ready', s, v);
+      this.calmSince ||= t;
+      if (t - this.calmSince > 10_000) this.backoff = 0;
+    } else {
+      this.calmSince = 0;
+      this.report('loading', s, v);
+    }
+
+    const nudge = this.d.canNudge();
+    const kind = isBuffered(v, target) ? 'near' : 'far';
+    if (size > (!nudge ? 0.8 : kind === 'near' && this.lag.near < 0.5 ? 1 : 2.5)) {
+      this.nudging = false;
+      this.rate(v, s.rate);
+      // back off when jumping doesn't help, or a slow connection would never get to play at all
+      if (t - this.fixAt < Math.min(30_000, 2500 * 2 ** this.backoff)) return;
+      this.fixAt = t;
+      this.backoff++;
+      this.catching = true;
+      this.seekSent = t;
+      this.jumpKind = kind;
+      return this.jump(v, target + this.lag[kind] * s.rate);
+    }
+    if (!nudge) return this.rate(v, s.rate);
+    if (size > DRIFT_START) this.nudging = true;
+    else if (size < DRIFT_STOP) this.nudging = false;
+    // up to 6% faster or slower is not noticeable; use more only when far off
+    const max = size > 0.8 ? 0.15 : 0.06;
+    this.rate(v, this.nudging ? s.rate * (1 + Math.max(-max, Math.min(max, drift * 0.4))) : s.rate);
+  }
+}
