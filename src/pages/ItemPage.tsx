@@ -3,12 +3,13 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, backdropImage, endsAt, episodeLabel, imageUrl, logoImage, posterImage, runtime, yearRange, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
 import { LandscapeCard, PosterCard } from '../components/Cards';
-import { IBookmark, ICheck, IHeart, IPlay, IStar } from '../components/Icons';
+import { BCheck, IBookmark, ICheck, IHeart, IPlay, IStar } from '../components/Icons';
 import { Img } from '../components/Img';
 import { LibraryProviders } from '../components/Providers';
 import { Row } from '../components/Row';
 import { ErrorState, Spinner } from '../components/Status';
 import { refreshUserData } from '../lib/refresh';
+import { hasKeys } from '../lib/input';
 import { showMessage } from '../lib/remote';
 import { useTheme } from '../lib/theme';
 import { StyledDetail } from './StyledDetail';
@@ -44,7 +45,7 @@ function Actions({ item, playId, resumeTicks }: { item: Item; playId?: string; r
   return (
     <div className="actions">
       {playId && (
-        <button className="btn btn--play" onClick={() => nav(`/play/${playId}${resume ? `?t=${resumeTicks}` : ''}`)} autoFocus>
+        <button className="btn btn--play" onClick={() => nav(`/play/${playId}${resume ? `?t=${resumeTicks}` : ''}`)} autoFocus={hasKeys}>
           <IPlay /> {resume ? `Resume ${Math.floor(resumeTicks! / TICKS_PER_SEC / 60)}m` : 'Play'}
         </button>
       )}
@@ -132,7 +133,7 @@ export function Cast({ item }: { item: Item }) {
       {cast.map((p) => (
         <Link key={p.Id + p.Role} to={`/item/${p.Id}`} className="card card--person">
           <div className="card__art">
-            <Img src={p.PrimaryImageTag ? imageUrl(p.Id, 'Primary', { tag: p.PrimaryImageTag, width: 240 }) : undefined} />
+            <Img src={p.PrimaryImageTag ? imageUrl(p.Id, 'Primary', { tag: p.PrimaryImageTag, width: 240 }) : undefined} name={p.Name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')} />
           </div>
           <div className="card__title">{p.Name}</div>
           <div className="card__sub">{p.Role}</div>
@@ -166,7 +167,7 @@ function Seasons({ series }: { series: Item }) {
             <Link key={e.Id} to={`/play/${e.Id}${e.UserData?.PlaybackPositionTicks ? `?t=${e.UserData.PlaybackPositionTicks}` : ''}`} className="episode">
               <div className="episode__art">
                 <Img src={e.ImageTags?.Primary ? imageUrl(e.Id, 'Primary', { tag: e.ImageTags.Primary, width: 420 }) : undefined} />
-                {e.UserData?.Played && <span className="badge badge--tl badge--played">✓</span>}
+                {e.UserData?.Played && <span className="badge badge--tl badge--played"><BCheck /></span>}
                 {!!e.UserData?.PlayedPercentage && !e.UserData.Played && (
                   <div className="progress">
                     <div style={{ transform: `scaleX(${e.UserData.PlayedPercentage / 100})` }} />
@@ -191,6 +192,20 @@ function Seasons({ series }: { series: Item }) {
   );
 }
 
+function Bio({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className={`overview person__bio ${open ? 'open' : ''}`}>{text}</p>
+      {text.length > 280 && (
+        <button className="pm__link" onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  );
+}
+
 function PersonPage({ item }: { item: Item }) {
   const credits = useQuery({ queryKey: ['person', item.Id], queryFn: () => api.personItems(item.Id) });
   return (
@@ -199,9 +214,9 @@ function PersonPage({ item }: { item: Item }) {
         <div className="person__img">
           <Img src={posterImage(item, 400)} />
         </div>
-        <div>
+        <div className="person__info">
           <h1>{item.Name}</h1>
-          <p className="overview">{item.Overview}</p>
+          {item.Overview && <Bio text={item.Overview} />}
         </div>
       </div>
       {!!credits.data?.Items.length && (
@@ -255,18 +270,13 @@ export default function ItemPage() {
   if (theme !== 'vig' && theme !== 'disney') return <StyledDetail key={id} theme={theme} item={item} next={next} playId={playId} resumeTicks={resumeTicks} similar={similar.data?.Items ?? []} />;
 
   return (
-    <div className="detail">
+    <div className={`detail ${backdrop ? 'detail--art' : ''}`}>
       <div className="detail__backdrop" aria-hidden>
         {backdrop && <Img src={backdrop} eager />}
       </div>
       <div className="detail__body">
         <div className={`detail__poster ${epStill ? 'detail__poster--still' : ''}`}>
-          <Img src={epPoster ?? posterImage(item, 500)} eager />
-          {item.CommunityRating ? (
-            <span className="badge badge--br">
-              <IStar /> {item.CommunityRating.toFixed(1)}
-            </span>
-          ) : null}
+          <Img src={epPoster ?? posterImage(item, 500)} eager name={item.Name} />
         </div>
         <div className="detail__info">
           {item.Type === 'Episode' ? (

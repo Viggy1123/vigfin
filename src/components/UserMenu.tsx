@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
 import { useAuth } from '../lib/auth';
 import { classicUrl } from '../lib/classic';
+import { useTheme } from '../lib/theme';
+import { IBookmark, IDownload, IEpisodes, IHeart } from './Icons';
 
 const I = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -10,6 +13,7 @@ const I = ({ d }: { d: string }) => (
   </svg>
 );
 const ICONS = {
+  discover: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm-5-3 6.5-3.5L17 7l-6 3L7 17Z',
   profile: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 14a8 8 0 0 1-6.2-2.9c.9-1.8 3.4-3.1 6.2-3.1s5.3 1.3 6.2 3.1A8 8 0 0 1 12 20Z',
   settings: 'M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z',
   tune: 'M3 17v2h6v-2H3ZM3 5v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z',
@@ -20,8 +24,18 @@ const ICONS = {
   classic: 'M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z',
 };
 
+/** Pages that don't fit in the tab bar on phones. */
+const PHONE_LINKS: [string, string, ReactNode][] = [
+  ['/discover/movie', 'Discover', <I key="d" d={ICONS.discover} />],
+  ['/watchlist', 'Watchlist', <IBookmark key="w" />],
+  ['/favorites', 'Favorites', <IHeart key="f" />],
+  ['/collections', 'Collections', <IEpisodes key="c" />],
+  ['/requests', 'Requests', <IDownload key="r" />],
+];
+
 export function UserMenu() {
   const { session, signOut } = useAuth();
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [qc, setQc] = useState(false);
   const [code, setCode] = useState('');
@@ -83,6 +97,17 @@ export function UserMenu() {
             </form>
           ) : (
             <>
+              {theme !== 'vig' && (
+                <div className="phone-only">
+                  {/* pages that don't fit in the tab bar */}
+                  {PHONE_LINKS.map(([to, label, icon]) => (
+                    <Link key={to} to={to} className="umenu__item" onClick={() => setOpen(false)}>
+                      {icon} {label}
+                    </Link>
+                  ))}
+                  <div className="umenu__sep" />
+                </div>
+              )}
               <button className="umenu__item" onClick={() => go(`/userprofile?userId=${session?.userId}`)}>
                 <I d={ICONS.profile} /> Profile
               </button>

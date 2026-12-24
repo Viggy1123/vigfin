@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Full-screen art behind Home and title pages. Fades to the next picture once it has loaded. -->
+<component name="Backdrop" extends="Group">
+  <script type="text/brightscript" uri="Backdrop.brs" />
+  <interface>
+    <field id="uri" type="string" onChange="onUri" />
+  </interface>
+  <children>
+    <Poster id="a" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0" />
+    <Poster id="b" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0" />
+    <Poster width="1920" height="1080" uri="pkg:/images/shade.png" loadDisplayMode="scaleToFill" />
+    <Animation id="fade" duration="0.35" easeFunction="linear">
+      <FloatFieldInterpolator id="fadeA" key="[0,1]" keyValue="[0,0]" fieldToInterp="a.opacity" />
+      <FloatFieldInterpolator id="fadeB" key="[0,1]" keyValue="[0,0]" fieldToInterp="b.opacity" />
+    </Animation>
+    <Timer id="rest" duration="0.25" />
+  </children>
+</component>

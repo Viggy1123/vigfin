@@ -39,7 +39,7 @@ export default function DiscoverDetail() {
       <div className="detail__top detail__top--solo" data-row>
         <h1>{titleOf(d)}</h1>
         <p className="meta">
-          {[d.voteAverage && `★ ${d.voteAverage.toFixed(1)}`, yearOf(d), d.runtime && `${d.runtime} min`, tv && d.numberOfSeasons && `${d.numberOfSeasons} seasons`, d.genres?.slice(0, 3).map((g) => g.name).join(', ')]
+          {[d.voteAverage && `★ ${d.voteAverage.toFixed(1)}`, yearOf(d), d.runtime && `${d.runtime} min`, tv && d.numberOfSeasons && `${d.numberOfSeasons} season${d.numberOfSeasons > 1 ? 's' : ''}`, d.genres?.slice(0, 3).map((g) => g.name).join(', ')]
             .filter(Boolean)
             .join('  ·  ')}
         </p>

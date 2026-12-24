@@ -7,6 +7,7 @@ import { Img } from '../components/Img';
 import { ProvidersBox } from '../components/Providers';
 import { ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
+import { hasKeys } from '../lib/input';
 import { SeasonPicker, seasonStates } from '../components/SeasonPicker';
 
 export default function DiscoverDetail() {
@@ -45,20 +46,20 @@ export default function DiscoverDetail() {
   const trailer = d.relatedVideos?.find((v) => v.site === 'YouTube' && v.type === 'Trailer');
 
   return (
-    <div className="detail">
+    <div className={`detail ${d.backdropPath ? 'detail--art' : ''}`}>
       <div className="detail__backdrop" aria-hidden>
         <Img src={tmdbImg(d.backdropPath, 'w1280')} eager />
       </div>
       <div className="detail__body">
         <div className="detail__poster">
-          <Img src={tmdbImg(d.posterPath, 'w500')} eager />
+          <Img src={tmdbImg(d.posterPath, 'w500')} eager name={titleOf(d)} />
         </div>
         <div className="detail__info">
           <h1 className="detail__title">{titleOf(d)}</h1>
           <div className="meta">
             {yearOf(d) && <span>{yearOf(d)}</span>}
             {d.runtime ? <span>{Math.floor(d.runtime / 60) ? `${Math.floor(d.runtime / 60)}h ` : ''}{d.runtime % 60}m</span> : null}
-            {tv && d.numberOfSeasons ? <span>{d.numberOfSeasons} seasons</span> : null}
+            {tv && d.numberOfSeasons ? <span>{d.numberOfSeasons} season{d.numberOfSeasons > 1 ? 's' : ''}</span> : null}
             {d.voteAverage ? (
               <span className="meta__star">
                 <IStar /> {d.voteAverage.toFixed(1)}
@@ -69,7 +70,7 @@ export default function DiscoverDetail() {
           </div>
           <div className="actions">
             {available && jfId ? (
-              <button className="btn btn--play" onClick={() => nav(`/item/${jfId}`)} autoFocus>
+              <button className="btn btn--play" onClick={() => nav(`/item/${jfId}`)} autoFocus={hasKeys}>
                 <IPlay /> Watch now
               </button>
             ) : (pending || req.isSuccess) && !moreSeasons ? (
@@ -77,12 +78,12 @@ export default function DiscoverDetail() {
                 Requested
               </button>
             ) : tv ? null : (
-              <button className="btn btn--grad" onClick={() => req.mutate(undefined)} disabled={req.isPending} autoFocus>
+              <button className="btn btn--grad" onClick={() => req.mutate(undefined)} disabled={req.isPending} autoFocus={hasKeys}>
                 {req.isPending ? 'Requesting...' : 'Request'}
               </button>
             )}
             {tv && moreSeasons && (
-              <button className="btn btn--grad" onClick={() => setPicking(true)} autoFocus={!(available && jfId)}>
+              <button className="btn btn--grad" onClick={() => setPicking(true)} autoFocus={hasKeys && !(available && jfId)}>
                 {states.size ? 'Request more seasons' : 'Request'}
               </button>
             )}

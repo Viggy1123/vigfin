@@ -1,17 +1,26 @@
 sub init()
-    for each id in ["bg", "menu", "title", "meta", "over", "rows", "note"]
+    for each id in ["bg", "menu", "title", "meta", "over", "rows", "note", "clock", "tick"]
         m[id] = m.top.findNode(id)
     end for
     m.menu.observeField("selected", "onMenu")
     m.rows.observeField("rowItemFocused", "onCard")
     m.rows.observeField("rowItemSelected", "onPick")
     m.top.observeField("active", "onActive")
+    m.tick.observeField("fire", "showTime")
+    m.tick.control = "start"
+    showTime()
     m.links = [{ label: "Home" }]
     m.menu.buttons = ["Home"]
     m.menu.current = 0
     m.libs = []
     m.where = [0, 0]
     m.menu.setFocus(true)
+end sub
+
+sub showTime()
+    now = CreateObject("roDateTime")
+    now.ToLocalTime()
+    m.clock.text = timeText(now)
 end sub
 
 ' Runs every time Home comes back on top, so Continue Watching is always current

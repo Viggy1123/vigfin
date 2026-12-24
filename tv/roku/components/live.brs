@@ -45,14 +45,7 @@ function clockOf(iso as string) as string
     d = CreateObject("roDateTime")
     d.FromISO8601String(iso)
     d.ToLocalTime()
-    h = d.GetHours()
-    half = " AM"
-    if h >= 12 then half = " PM"
-    h = h mod 12
-    if h = 0 then h = 12
-    mm = d.GetMinutes().ToStr()
-    if Len(mm) = 1 then mm = "0" + mm
-    return h.ToStr() + ":" + mm + half
+    return timeText(d)
 end function
 
 function programName(p as object) as string

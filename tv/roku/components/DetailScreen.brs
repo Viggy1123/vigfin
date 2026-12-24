@@ -76,6 +76,8 @@ sub buttons()
     end if
     if u.Likes = true then list.push("✓ Watchlist") else list.push("+ Watchlist")
     m.does.push("list")
+    if u.IsFavorite = true then list.push("✓ Favorite") else list.push("+ Favorite")
+    m.does.push("fav")
     if u.Played = true then list.push("✓ Watched") else list.push("Mark watched")
     m.does.push("played")
     m.acts.buttons = list
@@ -99,6 +101,10 @@ sub onAct()
         else
             api("POST", "/UserItems/" + m.item.Id + "/Rating" + uid + "&likes=true", "onToggled")
         end if
+    else if what = "fav"
+        verb = "POST"
+        if m.item.UserData.IsFavorite = true then verb = "DELETE"
+        api(verb, "/UserFavoriteItems/" + m.item.Id + uid, "onToggled")
     else if what = "played"
         verb = "POST"
         if m.item.UserData.Played = true then verb = "DELETE"

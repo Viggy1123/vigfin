@@ -49,7 +49,7 @@ export default function Explore() {
         total={total}
         minColWidth={150}
         aspect={1.5}
-        render={(r) => (r ? <SeerrCard r={r} /> : <div className="card card--poster card--skeleton"><div className="card__art" /></div>)}
+        render={(r) => (r ? <SeerrCard r={r} mixed={key === 'trending'} /> : <div className="card card--poster card--skeleton"><div className="card__art" /></div>)}
         onNeedMore={() => {
           if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage();
         }}

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, backdropImage, logoImage, runtime, yearRange, type Item } from '../api/jellyfin';
-import { IChevL, IChevR, IPlay, IStar } from './Icons';
+import { BCheck, IChevL, IChevR, ICheck, IInfo, IPlay, IPlus, IStar } from './Icons';
+import { Logo } from './Logo';
 import { refreshUserData } from '../lib/refresh';
 import { useTheme } from '../lib/theme';
 
@@ -95,8 +96,8 @@ export function MediaBar() {
         <img className="mb-slide__bg" src={backdropImage(it, width)} alt="" decoding="async" />
         <div className="mb-slide__shade" />
         <div className="mb-slide__content">
-          {logo ? <img className="mb-slide__logo" src={logo} alt={it.Name} decoding="async" /> : <h2 className="mb-slide__title">{it.Name}</h2>}
-          {theme === 'prime' && <div className="mb-included">✓ In your library</div>}
+          <Logo className="mb-slide__logo" src={logo} alt={it.Name}><h2 className="mb-slide__title">{it.Name}</h2></Logo>
+          {theme === 'prime' && <div className="mb-included"><BCheck /> In your library</div>}
           <div className="meta">
             {theme === 'apple' ? (
               <span className="mb-appleline">{[it.Genres?.[0], it.ProductionYear, it.OfficialRating, it.Type === 'Movie' ? runtime(it.RunTimeTicks) : null].filter(Boolean).join(' · ')}</span>
@@ -126,10 +127,10 @@ export function MediaBar() {
                   {resume ? 'Resume' : it.Type === 'Movie' ? 'Play' : 'Watch now'}
                 </button>
                 <button className="mb-circle" onClick={toggleList} aria-label="Watchlist" title="Watchlist">
-                  {liked[it.Id] ?? it.UserData?.Likes ? '✓' : '+'}
+                  {liked[it.Id] ?? it.UserData?.Likes ? <ICheck /> : <IPlus />}
                 </button>
                 <Link className="mb-circle" to={`/item/${it.Id}`} aria-label="Details" title="Details">
-                  i
+                  <IInfo />
                 </Link>
               </>
             ) : theme === 'apple' ? (
@@ -138,7 +139,7 @@ export function MediaBar() {
                   <IPlay /> {resume ? 'Resume' : 'Play'}
                 </button>
                 <button className="mb-circle" onClick={toggleList} aria-label="Add to Up Next" title="Add to Up Next">
-                  {liked[it.Id] ?? it.UserData?.Likes ? '✓' : '+'}
+                  {liked[it.Id] ?? it.UserData?.Likes ? <ICheck /> : <IPlus />}
                 </button>
               </>
             ) : (

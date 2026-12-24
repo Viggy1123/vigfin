@@ -7,6 +7,7 @@ import { SeerrCard } from '../components/Cards';
 import { Img } from '../components/Img';
 import { ErrorState, Spinner } from '../components/Status';
 import { SeerrConnect, useSeerrUser } from '../lib/useSeerr';
+import { hasKeys } from '../lib/input';
 
 /** Statuses that mean a movie is already on the server or on its way. */
 const HANDLED: number[] = [MediaStatus.AVAILABLE, MediaStatus.PARTIALLY_AVAILABLE, MediaStatus.PENDING, MediaStatus.PROCESSING];
@@ -56,13 +57,13 @@ export default function DiscoverCollection() {
   };
 
   return (
-    <div className="detail">
+    <div className={`detail ${c.backdropPath ? 'detail--art' : ''}`}>
       <div className="detail__backdrop" aria-hidden>
         <Img src={tmdbImg(c.backdropPath, 'w1280')} eager />
       </div>
       <div className="detail__body">
         <div className="detail__poster">
-          <Img src={tmdbImg(c.posterPath, 'w500')} eager />
+          <Img src={tmdbImg(c.posterPath, 'w500')} eager name={c.name} />
         </div>
         <div className="detail__info">
           <h1 className="detail__title">{c.name}</h1>
@@ -72,7 +73,7 @@ export default function DiscoverCollection() {
           </div>
           <div className="actions">
             {missing.length > 0 && !done ? (
-              <button className="btn btn--grad" onClick={requestAll} disabled={busy} autoFocus>
+              <button className="btn btn--grad" onClick={requestAll} disabled={busy} autoFocus={hasKeys}>
                 {busy ? 'Requesting...' : missing.length === parts.length ? `Request all ${missing.length} movies` : `Request ${missing.length} missing movie${missing.length > 1 ? 's' : ''}`}
               </button>
             ) : (
@@ -91,6 +92,7 @@ export default function DiscoverCollection() {
         </div>
       </div>
       <div className="page collection__parts">
+        <h2 className="hol__h">Movies in this collection</h2>
         <div className="cgrid">
           {parts.map((p) => (
             <SeerrCard key={p.id} r={{ ...p, mediaType: 'movie' }} toServer />

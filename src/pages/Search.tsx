@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, FIELDS } from '../api/jellyfin';
 import { seerr, SeerrError } from '../api/seerr';
 import { PosterCard, SeerrCard, SeerrCollectionCard } from '../components/Cards';
 import { Row } from '../components/Row';
+import { IClose, ISearch } from '../components/Icons';
+import { Empty } from '../components/Status';
+import { clearSearches, recentSearches, rememberSearch } from '../lib/recentSearches';
 import { closeMatches } from '../lib/search';
 import { useSeerrUser } from '../lib/useSeerr';
 
@@ -18,7 +21,11 @@ export default function Search() {
     const t = window.setTimeout(() => term.trim() !== q && setParams(term.trim() ? { q: term.trim() } : {}, { replace: true }), 250);
     return () => window.clearTimeout(t);
   }, [term, q, setParams]);
+  const box = useRef<HTMLInputElement>(null);
+  const [recent, setRecent] = useState(recentSearches);
   const me = useSeerrUser();
+  // shared with the slideshow on Home, so it is usually there already
+  const ideas = useQuery({ queryKey: ['featured'], queryFn: () => api.featured(10), staleTime: 15 * 60_000 });
   const lib = useQuery({
     queryKey: ['search', q],
     queryFn: ({ signal }) => api.items({ searchTerm: q, includeItemTypes: 'Movie,Series,BoxSet', recursive: true, limit: 40, fields: `${FIELDS},OriginalTitle` }, signal),
@@ -49,9 +56,51 @@ export default function Search() {
   const collections = [...new Map(details.flatMap((d) => (d.data?.collection ? [[d.data.collection.id, d.data.collection] as const] : []))).values()];
   return (
     <div className="page">
-      <input className="search" autoFocus={!q} placeholder="Search movies, shows, people" value={term} onChange={(e) => setTerm(e.target.value)} type="search" />
-      {q.length > 1 && (
+      <form
+        className="searchbox"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          box.current?.blur(); // puts the phone's keyboard away
+        }}
+      >
+        <ISearch />
+        <input ref={box} className="search" autoFocus={!q} placeholder="Movies, shows, people" aria-label="Search" value={term} onChange={(e) => setTerm(e.target.value)} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" />
+        {term && (
+          <button type="button" className="iconbtn searchbox__x" aria-label="Clear" onClick={() => (setTerm(''), setRecent(recentSearches()), box.current?.focus())}>
+            <IClose />
+          </button>
+        )}
+      </form>
+      {term.trim().length < 2 && (
         <>
+          {!!recent.length && (
+            <section className="recent">
+              <div className="recent__head">
+                <h2>Recent searches</h2>
+                <button className="pm__link" onClick={() => (clearSearches(), setRecent([]))}>
+                  Clear
+                </button>
+              </div>
+              <div className="chips">
+                {recent.map((r) => (
+                  <button key={r} className="chip" onClick={() => setTerm(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {!!ideas.data?.Items.length && (
+            <Row title="Something to watch">
+              {ideas.data.Items.map((it) => <PosterCard key={it.Id} it={it} />)}
+            </Row>
+          )}
+        </>
+      )}
+      {q.length > 1 && term.trim().length > 1 && (
+        // opening a result is what makes a search worth remembering
+        <div onClickCapture={(e) => (e.target as HTMLElement).closest('a') && rememberSearch(q)}>
           {(lib.isLoading || !!libItems.length) && (
             <Row title="In your library" loading={lib.isLoading}>
               {libItems.map((it) => <PosterCard key={it.Id} it={it} />)}
@@ -63,7 +112,7 @@ export default function Search() {
                 <SeerrCollectionCard key={`c${c.id}`} c={c} />
               ))}
               {extList.map((r) => (
-                <SeerrCard key={`${r.mediaType}${r.id}`} r={r} />
+                <SeerrCard key={`${r.mediaType}${r.id}`} r={r} mixed />
               ))}
             </Row>
           )}
@@ -74,8 +123,8 @@ export default function Search() {
               {peopleItems.map((it) => <PosterCard key={it.Id} it={it} />)}
             </Row>
           )}
-          {lib.isSuccess && people.isSuccess && !libItems.length && !peopleItems.length && !me.data && <p className="search__none">Nothing found for "{q}".</p>}
-        </>
+          {lib.isSuccess && people.isSuccess && !libItems.length && !peopleItems.length && !me.data && <Empty icon={<ISearch />} title={`Nothing found for "${q}"`} text="Check the spelling, or try part of the title." />}
+        </div>
       )}
     </div>
   );

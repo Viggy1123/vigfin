@@ -8,7 +8,8 @@ import { beginDrag } from '../lib/dragScroll';
 import { refreshUserData } from '../lib/refresh';
 import { showMessage } from '../lib/remote';
 import { useTheme } from '../lib/theme';
-import { IStar } from './Icons';
+import { BCheck, IStar } from './Icons';
+import { Logo } from './Logo';
 
 const Circle = ({ children, title, onClick, solid }: { children: React.ReactNode; title: string; onClick: () => void; solid?: boolean }) => (
   <button className={`hp__circle ${solid ? 'hp__circle--solid' : ''}`} title={title} aria-label={title} onClick={onClick}>
@@ -79,7 +80,7 @@ function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; 
     >
       <div className="hp__art" onClick={play} role="button" title={playable ? "Play" : "Open"}>
         {art.src && <img src={art.src} alt="" decoding="async" />}
-        {art.logo && <img className="card__logo" src={art.logo} alt="" decoding="async" />}
+        <Logo className="card__logo" src={art.logo}>{!!art.src && !/\/Images\/Thumb/.test(art.src) && <span className="card__titleart">{title}</span>}</Logo>
         {!!pct && !ud.Played && (
           <div className="progress">
             <div style={{ transform: `scaleX(${pct / 100})` }} />
@@ -137,7 +138,7 @@ function PreviewBody({ item, rect, track, prime }: { item: Item; rect: DOMRect; 
           {yearRange(item) && <span>{yearRange(item)}</span>}
           {ud.Played && <span className="hp__watched">Watched</span>}
         </div>
-        {prime && <div className="hp__included">✓ In your library</div>}
+        {prime && <div className="hp__included"><BCheck /> In your library</div>}
         {prime && item.Overview && <p className="hp__overview">{item.Overview}</p>}
         {!prime && !!genres.length && (
           <div className="hp__genres">

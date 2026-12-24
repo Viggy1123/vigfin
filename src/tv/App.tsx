@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
@@ -11,7 +11,7 @@ import { useTheme, type ThemeId } from '../lib/theme';
 import { focusEl, useFocusMemory } from './focus';
 import { useBack, useKeys } from './keys';
 import { exitApp } from './platform';
-import { Menu, Spinner } from './ui';
+import { clock, Menu, Spinner } from './ui';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 
@@ -26,6 +26,15 @@ const Player = lazy(() => import('./pages/Player'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "Vig's Server", disney: "Vig's+" };
+
+function Clock() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <time className="nav__clock">{clock(now)}</time>;
+}
 
 function Nav() {
   const nav = useNavigate();
@@ -61,6 +70,7 @@ function Nav() {
           </button>
         );
       })}
+      <Clock />
     </header>
   );
 }

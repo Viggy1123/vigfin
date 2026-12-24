@@ -20,3 +20,15 @@ test('TV app: a file the TV cannot decode is converted instead', async ({ page, 
   await expect.poll(() => page.evaluate(() => document.querySelector('video')?.currentTime ?? 0), { timeout: 15_000 }).toBeGreaterThan(0.5);
   expect(server.calls(/PlaybackInfo/).map((c) => c.body.AllowVideoStreamCopy)).toEqual([true, false]);
 });
+
+test('TV app: a library starts on its first poster, and a filter keeps focus on its button', async ({ page }) => {
+  await page.goto('/tv/library/lib-movies');
+  await expect(page.locator('.grid .card').first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  const filter = page.getByRole('button', { name: 'Unwatched only' });
+  await filter.focus();
+  await page.keyboard.press('Enter');
+  await expect(filter).toHaveClass(/btn--on/);
+  await expect(page.locator('.grid .card').first()).toBeVisible();
+  await expect(filter).toBeFocused();
+});

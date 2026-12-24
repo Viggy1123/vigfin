@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { episodeLabel, landscapeArt, posterImage, yearRange, type Item } from '../api/jellyfin';
 import { tmdbImg, titleOf, yearOf, MediaStatus, type SeerrResult } from '../api/seerr';
 import { Img } from './Img';
+import { Logo } from './Logo';
 import { openItemMenu } from '../lib/itemMenu';
 import { previewEnter, previewLeave } from '../lib/hoverPreview';
-import { IStar } from './Icons';
+import { BCheck, BClock, IStar } from './Icons';
 
 export function itemHref(it: Item) {
   if (it.Type === 'CollectionFolder' || it.Type === 'UserView') return `/library/${it.Id}`;
@@ -33,20 +34,38 @@ function More({ it, context }: { it: Item; context?: 'resume' }) {
   );
 }
 
-function Badges({ it }: { it: Item }) {
+/** `quiet`: ratings are written under the card instead. */
+function Badges({ it, quiet }: { it: Item; quiet?: boolean }) {
   const unplayed = it.UserData?.UnplayedItemCount;
   return (
     <>
-      {it.UserData?.Played ? <span className="badge badge--tl badge--played">✓</span> : unplayed ? <span className="badge badge--tr">{unplayed > 99 ? '99+' : unplayed}</span> : null}
-      <div className="badges-br">
-        {it.CriticRating ? <span className="badge">🍅 {it.CriticRating}%</span> : null}
-        {it.CommunityRating ? (
-          <span className="badge">
-            <IStar /> {it.CommunityRating.toFixed(1)}
-          </span>
-        ) : null}
-      </div>
+      {it.UserData?.Played ? <span className="badge badge--tl badge--played badge--dot"><BCheck /></span> : unplayed ? <span className="badge badge--tr">{unplayed > 99 ? '99+' : unplayed}</span> : null}
+      {!quiet && (
+        <div className="badges-br">
+          {it.CriticRating ? <span className="badge">🍅 {it.CriticRating}%</span> : null}
+          {it.CommunityRating ? (
+            <span className="badge">
+              <IStar /> {it.CommunityRating.toFixed(1)}
+            </span>
+          ) : null}
+        </div>
+      )}
     </>
+  );
+}
+
+/** Ratings on the line under a poster, where they can't cover the title printed on it. */
+function Ratings({ critic, stars }: { critic?: number; stars?: number }) {
+  if (!critic && !stars) return null;
+  return (
+    <span className="card__ratings">
+      {critic ? <span className="card__critic">🍅 {critic}%</span> : null}
+      {stars ? (
+        <span>
+          <IStar /> {stars.toFixed(1)}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -71,13 +90,16 @@ export const PosterCard = memo(function PosterCard({ it }: { it: Item }) {
       onMouseLeave={previewLeave}
     >
       <div className="card__art">
-        <Img src={posterImage(it, 360)} alt="" />
+        <Img src={posterImage(it, 360)} alt="" name={it.Name} />
         <More it={it} />
-        <Badges it={it} />
+        <Badges it={it} quiet />
         <Progress it={it} />
       </div>
       <div className="card__title">{it.Name}</div>
-      <div className="card__sub">{sub}</div>
+      <div className="card__sub card__sub--split">
+        <span>{sub}</span>
+        <Ratings critic={it.CriticRating} stars={it.CommunityRating} />
+      </div>
     </Link>
   );
 });
@@ -87,6 +109,8 @@ export const LandscapeCard = memo(function LandscapeCard({ it, context }: { it: 
   const left = it.UserData?.PlaybackPositionTicks && it.RunTimeTicks ? Math.max(1, Math.round((it.RunTimeTicks - it.UserData.PlaybackPositionTicks) / 600_000_000)) : 0;
   const sub = it.Type === 'Episode' ? `${episodeLabel(it)} · ${it.Name}` : left ? `${left} min left` : yearRange(it);
   const art = landscapeArt(it, 560);
+  // a plain still says nothing about what it is; themes that hide the text under cards show this instead
+  const bare = !art.src || !/\/Images\/Thumb/.test(art.src);
   return (
     <Link
       to={itemHref(it)}
@@ -98,7 +122,9 @@ export const LandscapeCard = memo(function LandscapeCard({ it, context }: { it: 
       <div className="card__art">
         <Img src={art.src} alt="" />
         <More it={it} context={context} />
-        {art.logo && <img className="card__logo" src={art.logo} alt="" loading="lazy" decoding="async" />}
+        <Logo className="card__logo" src={art.logo} lazy>
+          {bare && <span className="card__titleart card__titleart--spare">{title}</span>}
+        </Logo>
         <Badges it={it} />
         <Progress it={it} />
       </div>
@@ -108,7 +134,7 @@ export const LandscapeCard = memo(function LandscapeCard({ it, context }: { it: 
   );
 });
 
-export const SeerrCard = memo(function SeerrCard({ r, landscape = false, toServer = false }: { r: SeerrResult; landscape?: boolean; toServer?: boolean }) {
+export const SeerrCard = memo(function SeerrCard({ r, landscape = false, toServer = false, mixed = false }: { r: SeerrResult; landscape?: boolean; toServer?: boolean; /** movies and shows side by side: say which is which */ mixed?: boolean }) {
   const status = r.mediaInfo?.status;
   const available = status === MediaStatus.AVAILABLE || status === MediaStatus.PARTIALLY_AVAILABLE;
   const requested = status === MediaStatus.PENDING || status === MediaStatus.PROCESSING;
@@ -117,18 +143,21 @@ export const SeerrCard = memo(function SeerrCard({ r, landscape = false, toServe
   return (
     <Link to={jf ? `/item/${jf}` : `/discover/${r.mediaType}/${r.id}`} className={`card ${landscape ? 'card--land' : 'card--poster'}`}>
       <div className="card__art">
-        <Img src={landscape ? tmdbImg(r.backdropPath, 'w780') : tmdbImg(r.posterPath, 'w342')} alt="" />
+        <Img src={landscape ? tmdbImg(r.backdropPath, 'w780') : tmdbImg(r.posterPath, 'w342')} alt="" name={landscape ? undefined : titleOf(r)} />
         {landscape && <span className="card__titleart">{titleOf(r)}</span>}
-        <span className={`pill pill--${r.mediaType}`}>{r.mediaType === 'tv' ? 'SERIES' : 'MOVIE'}</span>
-        {available ? <span className="badge badge--tr badge--ok">✓</span> : requested ? <span className="badge badge--tr badge--pending">⏳</span> : null}
-        {r.voteAverage ? (
+        {mixed && <span className={`pill pill--${r.mediaType}`}>{r.mediaType === 'tv' ? 'SERIES' : 'MOVIE'}</span>}
+        {available ? <span className="badge badge--tr badge--ok badge--dot" title="On the server"><BCheck /></span> : requested ? <span className="badge badge--tr badge--pending badge--dot" title="Requested"><BClock /></span> : null}
+        {landscape && r.voteAverage ? (
           <span className="badge badge--br">
             <IStar /> {r.voteAverage.toFixed(1)}
           </span>
         ) : null}
       </div>
       <div className="card__title">{titleOf(r)}</div>
-      <div className="card__sub">{yearOf(r)}</div>
+      <div className="card__sub card__sub--split">
+        <span>{yearOf(r)}</span>
+        {!landscape && <Ratings stars={r.voteAverage} />}
+      </div>
     </Link>
   );
 });
@@ -138,7 +167,7 @@ export const SeerrCollectionCard = memo(function SeerrCollectionCard({ c }: { c:
   return (
     <Link to={`/discover/collection/${c.id}`} className="card card--poster">
       <div className="card__art">
-        <Img src={tmdbImg(c.posterPath, 'w342')} alt="" />
+        <Img src={tmdbImg(c.posterPath, 'w342')} alt="" name={c.name} />
         <span className="pill pill--collection">COLLECTION</span>
       </div>
       <div className="card__title">{c.name}</div>
@@ -160,7 +189,7 @@ export const RankCard = memo(function RankCard({ it, rank }: { it: Item; rank: n
         {rank}
       </span>
       <div className="card__art">
-        <Img src={posterImage(it, 300)} alt="" />
+        <Img src={posterImage(it, 300)} alt="" name={it.Name} />
       </div>
       <div className="rank__text">
         <div className="card__title">

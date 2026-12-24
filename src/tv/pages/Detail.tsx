@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, endsAt, episodeLabel, imageUrl, logoImage, runtime, yearRange, type Item } from '../../api/jellyfin';
 import { useUserDataToggle } from '../../pages/ItemPage';
 import { useAutoFocus } from '../focus';
-import { ItemCard, Pic, Row, Spinner } from '../ui';
+import { BCheck, ICheck, IEye, IHeart, IPlay, IPlus } from '../../components/Icons';
+import { ItemCard, Logo, Pic, Row, Spinner } from '../ui';
 
 export default function Detail() {
   const { id = '' } = useParams();
@@ -43,7 +44,9 @@ function Body({ item, next }: { item: Item; next?: Item }) {
       <div className="view view--full">
         <div data-scroll="center" className="scroller">
           <div className="detail__top" data-row>
-            {logo ? <img className="hero__logo" src={logo} alt="" /> : <h1>{item.SeriesName ?? item.Name}</h1>}
+            <Logo className="hero__logo" src={logo}>
+              <h1>{item.SeriesName ?? item.Name}</h1>
+            </Logo>
             {item.Type === 'Episode' && (
               <h3>
                 {episodeLabel(item)} {item.Name}
@@ -66,6 +69,7 @@ function Body({ item, next }: { item: Item; next?: Item }) {
             <div className="acts">
               {playable && (
                 <button className="btn btn--play" data-autofocus data-fid="act:play" onClick={() => play(playable, at)}>
+                  <IPlay />
                   {at ? 'Resume' : 'Play'} {series ? episodeLabel(playable) : ''}
                 </button>
               )}
@@ -75,13 +79,16 @@ function Body({ item, next }: { item: Item; next?: Item }) {
                 </button>
               )}
               <button className={`btn ${u.Likes ? 'btn--on' : ''}`} onClick={() => toggle.mutate('watch')}>
-                {u.Likes ? '✓ Watchlist' : '+ Watchlist'}
+                {u.Likes ? <ICheck /> : <IPlus />}
+                Watchlist
               </button>
               <button className={`btn ${u.IsFavorite ? 'btn--on' : ''}`} onClick={() => toggle.mutate('fav')}>
-                {u.IsFavorite ? '♥ Favorite' : '♡ Favorite'}
+                <IHeart on={u.IsFavorite} />
+                Favorite
               </button>
               <button className={`btn ${u.Played ? 'btn--on' : ''}`} onClick={() => toggle.mutate('played')}>
-                {u.Played ? '✓ Watched' : 'Mark watched'}
+                <IEye on={u.Played} />
+                {u.Played ? 'Watched' : 'Mark watched'}
               </button>
             </div>
           </div>
@@ -101,8 +108,8 @@ function Body({ item, next }: { item: Item; next?: Item }) {
               {eps.data?.Items.map((e) => (
                 <button key={e.Id} className="card card--land" data-fid={`eps:${e.Id}`} data-current={e.Id === (series ? next?.Id : item.Id) ? '' : undefined} onClick={() => play(e, e.UserData?.PlaybackPositionTicks)}>
                   <span className="card__art">
-                    <Pic src={e.ImageTags?.Primary ? imageUrl(e.Id, 'Primary', { tag: e.ImageTags.Primary, width: 480 }) : undefined} />
-                    {e.UserData?.Played && <i className="tick">✓</i>}
+                    <Pic src={e.ImageTags?.Primary ? imageUrl(e.Id, 'Primary', { tag: e.ImageTags.Primary, width: 480 }) : undefined} name={e.Name} />
+                    {e.UserData?.Played && <i className="tick"><BCheck /></i>}
                     {!e.UserData?.Played && !!e.UserData?.PlayedPercentage && (
                       <span className="bar">
                         <span style={{ transform: `scaleX(${e.UserData.PlayedPercentage / 100})` }} />

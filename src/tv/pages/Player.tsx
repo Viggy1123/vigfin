@@ -5,6 +5,7 @@ import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../ap
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
 import { Captions } from '../../components/Captions';
 import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../../lib/subtitles';
+import { INextEp, IPause, IPlay } from '../../components/Icons';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
 import { refreshUserData } from '../../lib/refresh';
@@ -14,7 +15,7 @@ import { ensureFocus, focusEl } from '../focus';
 import { useBack, useKeys } from '../keys';
 import { keepScreenOn } from '../platform';
 import { attachStream } from '../stream';
-import { Menu, type MenuOption } from '../ui';
+import { clock, Menu, type MenuOption } from '../ui';
 
 const SKIP: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap', Preview: 'Skip Preview', Commercial: 'Skip Ad', Outro: 'Skip Credits' };
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -440,6 +441,10 @@ export default function Player() {
       )}
       {toast && <div className="toast">{toast}</div>}
       <div className={`osd ${show ? 'osd--in' : ''}`}>
+        <p className="osd__time">
+          <b>{clock(Date.now())}</b>
+          {total > 0 && !paused && ` ·  Ends at ${clock(Date.now() + ((total - shown) * 1000) / speed)}`}
+        </p>
         <div className="osd__bottom">
           <h1>{isEp ? it?.SeriesName : it?.Name}</h1>
           {isEp && it && (
@@ -463,10 +468,12 @@ export default function Player() {
           </div>
           <div className="acts" data-row data-remember>
             <button className="btn" data-autofocus onClick={() => toggle()}>
+              {paused ? <IPlay /> : <IPause />}
               {paused ? 'Play' : 'Pause'}
             </button>
             {upNext && (
               <button className="btn" onClick={() => nav(`/play/${upNext.Id}`, { replace: true })}>
+                <INextEp />
                 Next episode
               </button>
             )}
