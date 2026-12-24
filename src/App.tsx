@@ -13,6 +13,7 @@ import { useAuth } from './lib/auth';
 import { Home } from './pages/Home';
 import { Intro } from './components/Intro';
 import { PartyBar } from './components/PartyBar';
+import { PartySheet } from './components/PartySheet';
 import { RemoteMessage } from './components/RemoteMessage';
 import { useRemoteControl } from './lib/remote';
 import { Login } from './pages/Login';
@@ -88,6 +89,7 @@ export function App() {
       <HoverPreview />
       <ItemMenu />
       <Intro />
+      <PartySheet />
       <PartyBar />
       <RemoteMessage />
     </>

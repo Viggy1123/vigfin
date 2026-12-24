@@ -84,3 +84,15 @@ export const IParty = () => (
   </svg>
 );
 export const ICrown = () => (<svg {...p} width={14} height={14} aria-label="Host"><path d="M3 7.5 7.5 11 12 4.5l4.5 6.5L21 7.5 19.5 18h-15z" /></svg>);
+export const IMic = ({ off }: { off?: boolean }) => (
+  <svg {...p} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="3" width="6" height="11" rx="3" fill={off ? 'none' : 'currentColor'} />
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+    {off && <path d="M4 3.5 20 20.5" />}
+  </svg>
+);
+export const IHangUp = () => (
+  <svg {...p}>
+    <path d="M12 9.2c-3.6 0-6.8 1-9.2 2.9a1.6 1.6 0 0 0-.5 1.8l.8 2.2c.3.7 1 1.1 1.7 1l2.7-.6c.7-.2 1.2-.8 1.2-1.5v-1.6a12 12 0 0 1 6.6 0V15c0 .7.5 1.3 1.2 1.5l2.7.6c.7.1 1.4-.3 1.7-1l.8-2.2a1.6 1.6 0 0 0-.5-1.8A15 15 0 0 0 12 9.2Z" />
+  </svg>
+);

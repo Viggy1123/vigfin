@@ -3,6 +3,9 @@
 export const PROTOCOL = 1;
 export const REACTIONS = ['😂', '❤️', '😱', '👏', '😢', '🔥', '🍿', '👎'];
 export const CHAT_MAX = 500;
+export const QUEUE_MAX = 50;
+/** Everyone in voice chat talks to everyone else directly, so there is a limit to how many that can be. */
+export const VOICE_MAX = 8;
 
 /**
  * - paused: stopped at `pos`.
@@ -44,9 +47,20 @@ export interface Member {
   watching: boolean;
   online: boolean;
   status: Status;
+  /** In the voice chat. `sid` is new each time someone joins it, so the others know to connect again. */
+  voice?: { sid: string; muted: boolean };
 }
 
-export type EventKind = 'created' | 'join' | 'leave' | 'lost' | 'kick' | 'host' | 'play' | 'pause' | 'seek' | 'rate' | 'item' | 'hold' | 'without' | 'slow' | 'end' | 'settings';
+/** Something to watch after this. */
+export interface QueueEntry {
+  id: string;
+  item: string;
+  /** Who added it. */
+  user: string;
+  name: string;
+}
+
+export type EventKind = 'created' | 'join' | 'leave' | 'lost' | 'kick' | 'host' | 'play' | 'pause' | 'seek' | 'rate' | 'item' | 'hold' | 'without' | 'slow' | 'end' | 'settings' | 'queue' | 'voice' | 'auto';
 export interface LogEntry {
   id: number;
   at: number;
@@ -56,7 +70,7 @@ export interface LogEntry {
   text?: string;
   /** ...or something that happened. */
   ev?: EventKind;
-  /** Position or speed for events that have one. */
+  /** Position, speed or number of titles, for events that have one. */
   n?: number;
 }
 export interface RoomInfo {
@@ -65,6 +79,8 @@ export interface RoomInfo {
   host: string;
   hostOnly: boolean;
   wait: boolean;
+  /** Server time at which a scheduled party starts by itself. Gone once it has. */
+  startsAt?: number;
 }
 
 export type Hello = {
@@ -86,6 +102,9 @@ export type Command =
   | { t: 'seek'; pos: number }
   | { t: 'rate'; rate: number }
   | { t: 'item'; item: string; from: string; pos?: number }
+  /** Play this entry of the queue now. */
+  | { t: 'next'; id: string }
+  /** The video finished: the queue goes on with what comes next, or the party stops here. */
   | { t: 'ended'; item: string; pos: number };
 export type ClientMsg =
   | Hello
@@ -98,17 +117,31 @@ export type ClientMsg =
   | { t: 'settings'; hostOnly?: boolean; wait?: boolean }
   | { t: 'host'; user: string }
   | { t: 'kick'; user: string }
+  | { t: 'queue-add'; items: string[]; first?: boolean }
+  | { t: 'queue-remove'; id: string }
+  | { t: 'queue-move'; id: string; to: number }
+  /** Joins the voice chat, or changes `muted`. Without `sid`: leaves it. */
+  | { t: 'voice'; sid?: string; muted?: boolean }
+  /** Passed on to one other member, for setting up the direct connection between the two. */
+  | { t: 'signal'; to: string; data: unknown }
+  /** Members heard over a direct connection. The sound of everyone else has to come through the server. */
+  | { t: 'direct'; from: string[] }
   | { t: 'leave' }
   | { t: 'end' };
 
 export type ErrorCode = 'auth' | 'busy' | 'gone' | 'full' | 'kicked' | 'ended' | 'replaced' | 'limit' | 'version';
 export type ServerMsg =
-  | { t: 'welcome'; me: string; key: string; now: number; info: RoomInfo; state: PartyState; members: Member[]; log: LogEntry[] }
+  | { t: 'welcome'; me: string; key: string; now: number; info: RoomInfo; state: PartyState; members: Member[]; log: LogEntry[]; queue: QueueEntry[] }
   | { t: 'pong'; c: number; s: number }
   | { t: 'state'; state: PartyState }
   | { t: 'members'; info: RoomInfo; members: Member[] }
   | { t: 'log'; entry: LogEntry }
   | { t: 'react'; user: string; name: string; e: string }
+  | { t: 'queue'; queue: QueueEntry[] }
+  | { t: 'signal'; from: string; sid: string; data: unknown }
+  /** Whether anyone needs this member's sound through the server. */
+  | { t: 'uplink'; on: boolean }
+  | { t: 'voice-full' }
   | { t: 'error'; code: ErrorCode };
 
 /** Answer of GET /watch-party/room/<code> and, as a list, GET /watch-party/mine. */
@@ -119,4 +152,18 @@ export interface PartySummary {
   names: string[];
   phase: Phase;
   started: boolean;
+  startsAt?: number;
+  /** Who said they are coming, for a scheduled party. */
+  going: string[];
+  /** Whether the person asking is one of them. */
+  coming: boolean;
+  /** Whether the person asking is the host. */
+  yours: boolean;
 }
+
+/**
+ * Sound that goes through the server travels as binary messages: a frame of 40 ms (see src/lib/voiceCodec.ts), and on
+ * the way to a listener the id of the person talking in front of it.
+ */
+export const VOICE_ID = 12;
+export const VOICE_FRAME_MAX = 1000;

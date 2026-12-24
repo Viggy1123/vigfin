@@ -4,7 +4,7 @@ import type http from 'node:http';
 import { dirname } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { PROTOCOL, type ClientMsg, type Device, type ErrorCode, type Hello, type PartySummary, type ServerMsg } from './protocol';
+import { PROTOCOL, VOICE_FRAME_MAX, VOICE_ID, type ClientMsg, type Device, type ErrorCode, type Hello, type ServerMsg } from './protocol';
 import { Room, type Saved } from './room';
 
 const ROOMS_MAX = 100;
@@ -13,6 +13,11 @@ const SOCKETS_MAX = 500;
 const SILENCE = 20_000;
 const EMPTY_FOR = 60 * 60_000;
 const TOKEN_TTL = 5 * 60_000;
+/** Parties one person can have planned at a time, and how far ahead. */
+const PLANS_MAX = 10;
+const PLAN_AHEAD = 90 * 24 * 60 * 60_000;
+/** A listener whose connection can't keep up with the sound misses some of it, instead of hearing it later and later. */
+const VOICE_BACKLOG = 32_000;
 
 interface User {
   id: string;
@@ -33,7 +38,16 @@ interface Conn {
   /** Messages allowed right now; refills with time, so nobody can flood the others. */
   tokens: number;
   talk: number;
+  /** Setting up voice takes bursts of messages, so those are counted on their own, like the frames of sound. */
+  signals: number;
+  frames: number;
+  framed: number;
   refilled: number;
+  /** Only WebSockets carry sound. */
+  socket?: WebSocket;
+  /** Members this one hears over a direct connection. */
+  direct: Set<string>;
+  uplink: boolean;
 }
 
 /** How long a request on a line stays open when there is nothing to say. */
@@ -114,7 +128,7 @@ export function createHub(o: HubOptions) {
   const lines = new Map<string, { line: Line; conn: Conn }>();
   const known = new Map<string, { user: User; at: number }>();
   const guesses = new Map<string, { n: number; at: number }>();
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384 });
   const log = o.log ?? (() => {});
   const now = Date.now;
   const newId = () => randomBytes(9).toString('base64url');
@@ -160,6 +174,16 @@ export function createHub(o: HubOptions) {
     for (const c of conns) if (c.room?.info.code === code && c.member && (!to || c.member === to) && c.ws.readyState === 1) c.ws.send(text);
   };
 
+  function open(user: User, start: { item: string; pos: number; startsAt?: number }) {
+    let code: string;
+    do code = String(randomInt(100_000, 1_000_000));
+    while (rooms.has(code));
+    const room = new Room(code, { user: user.id, name: user.name }, start, now, newId, deliver(code));
+    rooms.set(code, room);
+    log(`party ${code} ${start.startsAt ? 'planned' : 'started'}`);
+    return room;
+  }
+
   async function hello(c: Conn, m: Hello) {
     if (m.v !== PROTOCOL) return refuse(c, 'version');
     let user: User | null;
@@ -174,12 +198,7 @@ export function createHub(o: HubOptions) {
     if (m.create) {
       if (typeof m.create.item !== 'string' || !/^[\w-]{1,64}$/.test(m.create.item)) return refuse(c, 'gone');
       if (rooms.size >= ROOMS_MAX) return refuse(c, 'limit');
-      let code: string;
-      do code = String(randomInt(100_000, 1_000_000));
-      while (rooms.has(code));
-      room = new Room(code, { user: user.id, name: user.name }, m.create, now, newId, deliver(code));
-      rooms.set(code, room);
-      log(`party ${code} started`);
+      room = open(user, { item: m.create.item, pos: m.create.pos });
     } else {
       const r = find(m.code, user);
       if (r === 'limit') return refuse(c, 'limit');
@@ -199,6 +218,7 @@ export function createHub(o: HubOptions) {
     c.room = room;
     c.member = r.id;
     send(c, r.welcome);
+    uplinks(room);
   }
 
   function receive(c: Conn, raw: string) {
@@ -206,9 +226,8 @@ export function createHub(o: HubOptions) {
     c.heard = t;
     c.tokens = Math.min(40, c.tokens + ((t - c.refilled) / 1000) * 15);
     c.talk = Math.min(8, c.talk + ((t - c.refilled) / 1000) * 2);
+    c.signals = Math.min(200, c.signals + ((t - c.refilled) / 1000) * 20);
     c.refilled = t;
-    if (c.tokens < 1) return;
-    c.tokens--;
     let m: ClientMsg;
     try {
       m = JSON.parse(raw);
@@ -216,6 +235,9 @@ export function createHub(o: HubOptions) {
       return;
     }
     if (!m || typeof m !== 'object') return;
+    const purse = m.t === 'signal' ? 'signals' : 'tokens';
+    if (c[purse] < 1) return;
+    c[purse]--;
     const { room, member } = c;
     if (m.t === 'ping') {
       send(c, { t: 'pong', c: m.c, s: t });
@@ -252,9 +274,27 @@ export function createHub(o: HubOptions) {
         for (const x of conns) if (x.room === room && x.member && gone.includes(x.member)) x.ws.close(1000);
         return;
       }
+      case 'queue-add':
+        return room.queueAdd(member, m.items, m.first);
+      case 'queue-remove':
+        return room.queueRemove(member, m.id);
+      case 'queue-move':
+        return room.queueMove(member, m.id, m.to);
+      case 'voice':
+        room.voice(member, m.sid, m.muted);
+        return uplinks(room);
+      case 'direct':
+        c.direct = new Set(Array.isArray(m.from) ? m.from.slice(0, 50).map(String) : []);
+        return uplinks(room);
+      case 'signal': {
+        const { voice } = room.people.get(member) ?? {};
+        for (const x of conns) if (voice && x.room === room && x.member === m.to) send(x, { t: 'signal', from: member, sid: voice.sid, data: m.data });
+        return;
+      }
       case 'leave':
         c.member = undefined;
         room.leave(member);
+        uplinks(room);
         return c.ws.close(1000);
       case 'end':
         room.end(member);
@@ -265,6 +305,29 @@ export function createHub(o: HubOptions) {
     }
   }
   const greeted = new WeakSet<Conn>();
+
+  // ---------- voice that can't go directly between two people ----------
+  const inVoice = (c: Conn) => (c.socket && c.member && c.room?.people.get(c.member)?.voice) || undefined;
+  const listens = (x: Conn, to: Conn) => x !== to && x.room === to.room && !x.direct.has(to.member!) && !!inVoice(x);
+  /** Tell everyone whether their sound is needed here, so it isn't sent for nothing. */
+  function uplinks(room: Room) {
+    for (const c of conns) {
+      if (c.room !== room) continue;
+      const on = !!inVoice(c) && [...conns].some((x) => listens(x, c));
+      if (on !== c.uplink) send(c, { t: 'uplink', on: (c.uplink = on) });
+    }
+  }
+  function sound(c: Conn, frame: Buffer) {
+    const t = now();
+    c.heard = t;
+    c.frames = Math.min(50, c.frames + ((t - c.framed) / 1000) * 30);
+    c.framed = t;
+    const voice = inVoice(c);
+    if (c.frames < 1 || !voice || voice.muted || frame.length > VOICE_FRAME_MAX || c.member!.length !== VOICE_ID) return;
+    c.frames--;
+    const out = Buffer.concat([Buffer.from(c.member!, 'latin1'), frame]);
+    for (const x of conns) if (listens(x, c) && x.socket!.readyState === 1 && x.socket!.bufferedAmount < VOICE_BACKLOG) x.socket!.send(out);
+  }
 
   function close(room: Room) {
     rooms.delete(room.info.code);
@@ -279,12 +342,13 @@ export function createHub(o: HubOptions) {
 
   wss.on('connection', (ws: WebSocket) => {
     const c = add(ws);
-    ws.on('message', (d) => accept(c, String(d)));
+    c.socket = ws;
+    ws.on('message', (d, binary) => (binary ? sound(c, d as Buffer) : accept(c, String(d))));
     ws.on('error', () => {});
     ws.on('close', () => gone(c));
   });
   function add(ws: Pipe) {
-    const c: Conn = { ws, heard: now(), tokens: 40, talk: 8, refilled: now() };
+    const c: Conn = { ws, heard: now(), tokens: 40, talk: 8, signals: 200, frames: 50, framed: now(), refilled: now(), direct: new Set(), uplink: false };
     conns.add(c);
     return c;
   }
@@ -297,7 +361,9 @@ export function createHub(o: HubOptions) {
   }
   function gone(c: Conn) {
     conns.delete(c);
-    if (c.room && c.member) c.room.drop(c.member);
+    if (!c.room || !c.member) return;
+    c.room.drop(c.member);
+    uplinks(c.room);
   }
 
   /**
@@ -371,7 +437,7 @@ export function createHub(o: HubOptions) {
     for (const c of conns) if (t - c.heard > SILENCE) c.ws.terminate();
     // closed lines stay a little longer, so the device can still pick up why
     for (const [id, l] of lines) if (l.line.readyState !== 1 && t - l.conn.heard > SILENCE) lines.delete(id);
-    for (const r of rooms.values()) if (r.emptySince && t - r.emptySince > EMPTY_FOR) close(r);
+    for (const r of rooms.values()) if (r.emptySince && t - Math.max(r.emptySince, r.info.startsAt ?? 0) > EMPTY_FOR) close(r);
     for (const [k, g] of guesses) if (t - g.at > 60_000) guesses.delete(k);
     save();
   }, 2000);
@@ -384,23 +450,56 @@ export function createHub(o: HubOptions) {
     // devices on a line also set their clock by this
     if (path === '/watch-party/health') return answer(200, { ok: true, now: now() }), true;
     if (path === '/watch-party/line' && req.method === 'POST') return onLine(req, res), true;
-    const code = path.match(/^\/watch-party\/room\/(\d{6})$/)?.[1];
-    if (!code && path !== '/watch-party/mine') return answer(404, {}), true;
-    whois(req.headers.authorization?.match(/Token="([^"]*)"/)?.[1]).then(
-      (user) => {
+    const [, code, what] = path.match(/^\/watch-party\/room\/(\d{6})(?:\/(going|time))?$/) ?? [];
+    if (!code && path !== '/watch-party/mine' && path !== '/watch-party/plan') return answer(404, {}), true;
+    // read it all first: the connection is only good for the next request once this one is taken in
+    body(req)
+      .then(async (b) => {
+        const user = await whois(req.headers.authorization?.match(/Token="([^"]*)"/)?.[1]);
         if (!user) return answer(401, {});
-        if (code) {
-          const r = find(code, user);
-          if (r === 'limit') return answer(429, {});
-          if (!r || r.banned.has(user.id)) return answer(404, {});
-          return answer(200, r.summary());
+        const mine = [...rooms.values()].filter((r) => r.seen[user.id]);
+        if (path === '/watch-party/mine') return answer(200, mine.filter((r) => r.online().length || r.info.startsAt).map((r) => r.summary(user.id)));
+        const at = b.at as number;
+        const okTime = Number.isFinite(at) && at > now() - 60_000 && at < now() + PLAN_AHEAD;
+        if (path === '/watch-party/plan') {
+          if (req.method !== 'POST') return answer(405, {});
+          if (!okTime || typeof b.item !== 'string' || !/^[\w-]{1,64}$/.test(b.item)) return answer(400, {});
+          if (rooms.size >= ROOMS_MAX || mine.filter((r) => r.info.startsAt && r.info.host === user.id).length >= PLANS_MAX) return answer(409, {});
+          return answer(200, open(user, { item: b.item, pos: 0, startsAt: at }).summary(user.id));
         }
-        const mine: PartySummary[] = [...rooms.values()].filter((r) => r.seen[user.id] && r.online().length).map((r) => r.summary());
-        answer(200, mine);
-      },
-      () => answer(503, {}),
-    );
+        const r = find(code, user);
+        if (r === 'limit') return answer(429, {});
+        if (!r || r.banned.has(user.id)) return answer(404, {});
+        const host = r.info.host === user.id;
+        if (req.method === 'POST' && what === 'going') {
+          if (b.coming === true && Object.keys(r.going).length >= 100) return answer(409, {});
+          r.rsvp({ user: user.id, name: user.name }, b.coming === true);
+        } else if (req.method === 'POST' && what === 'time') {
+          if (!host) return answer(403, {});
+          if (!okTime) return answer(400, {});
+          if (!r.reschedule(at)) return answer(409, {});
+        } else if (req.method === 'DELETE' && !what) {
+          // a party that is running is ended from the inside
+          if (!host || !r.info.startsAt) return answer(403, {});
+          r.cancel();
+          close(r);
+          return answer(200, {});
+        } else if (req.method !== 'GET' || what) return answer(405, {});
+        return answer(200, r.summary(user.id));
+      })
+      .catch(() => answer(503, {}));
     return true;
+  }
+  /** The JSON object that was sent along, or an empty one. */
+  async function body(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+    let raw = '';
+    for await (const d of req) if ((raw += d).length > 4096) return {};
+    try {
+      const b = JSON.parse(raw);
+      return b && typeof b === 'object' ? b : {};
+    } catch {
+      return {};
+    }
   }
   function upgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
     if ((req.url ?? '').split('?')[0] !== '/watch-party/socket' || conns.size >= SOCKETS_MAX) return void socket.destroy();

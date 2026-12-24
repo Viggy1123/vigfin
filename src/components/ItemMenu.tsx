@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, episodeLabel, JF, posterImage, session, yearRange, TICKS_PER_SEC, type Item, type UserData } from '../api/jellyfin';
 import { IChevL } from './Icons';
-import { usePartyStart } from './PartyStart';
+import { openPartySheet } from './PartySheet';
 import { Img } from './Img';
 import { useBack } from '../lib/back';
 import { copyText } from '../lib/clipboard';
+import { addToQueue, useParty } from '../lib/party';
 import { refreshUserData } from '../lib/refresh';
 import { appConfig } from '../lib/config';
 import { classicUrl } from '../lib/classic';
@@ -75,7 +76,7 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
       })
       .catch(() => setToast('That did not work. You may not have permission.'));
 
-  const party = usePartyStart();
+  const inParty = useParty().status === 'on';
   const play = (fromStart = false) => {
     closeItemMenu();
     const t = !fromStart ? u.PlaybackPositionTicks : 0;
@@ -124,7 +125,18 @@ function MenuBody({ item, x, y, resume }: { item: Item; x: number; y: number; re
             </div>
             <Btn onClick={() => play()}>{u.PlaybackPositionTicks ? `Resume (${Math.floor(u.PlaybackPositionTicks / TICKS_PER_SEC / 60)}m)` : playable ? 'Play' : 'Open'}</Btn>
             {playable && !!u.PlaybackPositionTicks && <Btn onClick={() => play(true)}>Play from start</Btn>}
-            {playable && <Btn onClick={() => (closeItemMenu(), party.start(it.Id))}>Start a watch party</Btn>}
+            {playable && !inParty && <Btn onClick={() => (closeItemMenu(), openPartySheet(it.Id))}>Start a watch party</Btn>}
+            {inParty && (playable || it.Type === 'Series') && (
+              <Btn
+                onClick={run(async () => {
+                  const id = playable ? it.Id : (await api.startEpisode(it.Id))?.Id;
+                  if (!id) throw new Error('empty');
+                  addToQueue([id]);
+                }, 'Added to Up next in your party')}
+              >
+                Add to your watch party
+              </Btn>
+            )}
             {(resume || !!u.PlaybackPositionTicks) && <Btn onClick={run(() => api.hideFromResume(it.Id), 'Removed from Continue Watching')}>Remove from Continue Watching</Btn>}
             <div className="im__sep" />
             <Btn onClick={run(() => api.setPlayed(it.Id, !u.Played), u.Played ? 'Marked unwatched' : 'Marked watched')}>{u.Played ? 'Mark unwatched' : 'Mark watched'}</Btn>

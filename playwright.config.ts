@@ -9,7 +9,7 @@ export default defineConfig({
   use: {
     viewport: { width: 1280, height: 800 },
     serviceWorkers: 'block',
-    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] },
+    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] /* the pretend microphone beeps once a second */ },
     trace: 'retain-on-failure',
   },
 });

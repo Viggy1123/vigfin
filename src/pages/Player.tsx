@@ -20,6 +20,9 @@ import { tvBase } from '../lib/config';
 import { useBack } from '../lib/back';
 import { control, createParty } from '../lib/party';
 import { usePartyPlayer } from '../lib/usePartyPlayer';
+import { titleOf, useItem } from '../lib/partyPlan';
+import { duckLevel, onDuck, useVoice } from '../lib/voice';
+import { MicButton, VoiceTalkers } from '../components/PartyVoice';
 import { recoverHls } from '../lib/hlsErrors';
 import { refreshUserData } from '../lib/refresh';
 import { hasKeys } from '../lib/input';
@@ -132,7 +135,7 @@ export default function Player() {
         PlaySessionId: p.playSessionId,
         PositionTicks: pos.current,
         CanSeek: true,
-        ...(v ? { IsPaused: v.paused, IsMuted: v.muted, VolumeLevel: Math.round(v.volume * 100) } : {}),
+        ...(v ? { IsPaused: v.paused, IsMuted: v.muted, VolumeLevel: Math.round((v.volume / duckLevel()) * 100) } : {}),
         PlayMethod: p.playMethod,
         AudioStreamIndex: live.current.audioIdx,
         SubtitleStreamIndex: live.current.subIdx,
@@ -267,7 +270,7 @@ export default function Player() {
     const v = video.current;
     if (v) {
       v.setAttribute('x-webkit-airplay', 'allow');
-      v.volume = volume;
+      v.volume = volume * duckLevel();
     }
     // no subtitle given: the remembered choice carries over to the next episode/movie ("off" stays off)
     load({ startTicks, maxBitrate: quality ?? autoBps });
@@ -363,9 +366,11 @@ export default function Player() {
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    v.volume = volume;
+    v.volume = volume * duckLevel();
     v.muted = muted;
     localStorage.setItem('vigfin.volume', String(volume));
+    // quieter while someone in the voice chat talks
+    return onDuck(() => (v.volume = volume * duckLevel()));
   }, [volume, muted]);
   useEffect(() => {
     if (video.current) video.current.playbackRate = speed;
@@ -591,9 +596,14 @@ export default function Player() {
     enabled: isEp && !!it?.SeriesId && seasonEps.isFetched && epIdx === eps.length - 1,
     staleTime: 300_000,
   });
-  const upNext = (epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? nextSeason.data ?? undefined;
+  // what the party picked goes before the next episode
+  const queued = party.active ? party.party.queue[0] : undefined;
+  const queuedItem = useItem(queued?.item).data;
+  const upNext = queued ? queuedItem : ((epIdx >= 0 ? eps[epIdx + 1] : undefined) ?? nextSeason.data ?? undefined);
   const similar = useQuery({ queryKey: ['similar', it?.SeriesId ?? id], queryFn: () => api.similar(it?.SeriesId ?? id), enabled: menu === 'ap-rec' && !!it });
   const goTo = (target: string) => void (party.next(target) || nav(`/play/${target}`, { replace: true }));
+  const goNext = () => (queued ? void party.skip(queued.id) : upNext && goTo(upNext.Id));
+  const nextLabel = upNext && upNext.Type !== 'Episode' ? 'Play next' : 'Next Episode';
   const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
   const seg = segs.data?.find((x) => time >= x.start && time < x.end - 0.5);
   const SKIP_LABEL: Record<string, string> = { Intro: 'Skip Intro', Recap: 'Skip Recap', Preview: 'Skip Preview', Commercial: 'Skip Ad', Outro: 'Skip Credits' };
@@ -623,7 +633,7 @@ export default function Player() {
           if (c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
           break;
         case 'NextTrack':
-          if (upNext) goTo(upNext.Id);
+          goNext();
           break;
         case 'PreviousTrack':
           seekTo(0);
@@ -730,6 +740,7 @@ export default function Player() {
   // always offered, like the real apps; lists "Off" when the file has no subtitles
   const hasLang = true;
   const canPip = !!(document.pictureInPictureEnabled || video.current?.webkitSupportsPresentationMode);
+  const voice = useVoice();
   const lastMsg = party.party.log[party.party.log.length - 1];
   useEffect(() => {
     if (chatOpen) setUnread(0);
@@ -758,6 +769,7 @@ export default function Player() {
     : btn('Play on a TV', <IAirPlay />, () => flip('tv'), menu === 'tv' ? 'pbtn--on' : '');
   const airplayBtn = (
     <>
+      {party.active && voice.status === 'on' && !chatOpen && <MicButton className="pbtn" />}
       {partyBtn}
       {tvBtn}
     </>
@@ -866,7 +878,7 @@ export default function Player() {
               )}
             </div>
             <div className="controls__spacer" />
-            {upNext && btn('Next Episode', <INextEp />, () => goTo(upNext.Id))}
+            {upNext && btn(nextLabel, <INextEp />, goNext)}
             {isEp && eps.length > 0 && btn('Episodes', <IEpisodes />, () => flip('episodes'), menu === 'episodes' ? 'pbtn--on' : '')}
             {hasLang && btn('Audio & Subtitles', <ISubsBubble />, () => flip('nf-lang'), menu === 'nf-lang' ? 'pbtn--on' : '')}
             {btn('Playback Speed', <ISpeed />, () => flip('nf-speed'), menu === 'nf-speed' ? 'pbtn--on' : '')}
@@ -977,8 +989,8 @@ export default function Player() {
             <div className="controls__spacer" />
             {ends && <span className="controls__ends">Ends at {ends}</span>}
             {upNext && (
-              <button className="pvp__nextep" onClick={() => goTo(upNext.Id)}>
-                Next episode <INextEp />
+              <button className="pvp__nextep" onClick={goNext}>
+                {nextLabel} <INextEp />
               </button>
             )}
           </div>
@@ -1017,8 +1029,8 @@ export default function Player() {
             </div>
             <div className="controls__spacer" />
             {upNext && (
-              <button className="dsp__nextep" onClick={() => goTo(upNext.Id)}>
-                <INextEp /> Next Episode
+              <button className="dsp__nextep" onClick={goNext}>
+                <INextEp /> {nextLabel}
               </button>
             )}
           </div>
@@ -1173,6 +1185,7 @@ export default function Player() {
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onEnded={() => {
           if (repeat && !party.active) return;
+          if (queued && party.ended()) return;
           if (upNext) goTo(upNext.Id);
           else if (party.ended()) setChat(true); // stay to talk about it
           else leave();
@@ -1188,6 +1201,7 @@ export default function Player() {
       />
       {!started && !error && <PlayerLoader item={it} />}
       {party.active && <PartyOverlay player={party} chat={!chatOpen} />}
+      {party.active && !chatOpen && <VoiceTalkers />}
       {party.blocked && (
         <button className="btn btn--grad ptap" onClick={party.unblock}>
           <IPlay /> Tap to join in
@@ -1289,8 +1303,8 @@ export default function Player() {
       )}
 
       {showNext && (
-        <button className="btn btn--grad player__next" onClick={() => goTo(upNext.Id)}>
-          Next: {episodeLabel(upNext)} {upNext.Name}
+        <button className="btn btn--grad player__next" onClick={goNext}>
+          Next: {queued ? titleOf(upNext) : `${episodeLabel(upNext)} ${upNext.Name}`}
         </button>
       )}
 
@@ -1311,9 +1325,9 @@ export default function Player() {
       {seg && !menu && SKIP_LABEL[seg.type] && (
         <button
           className={`skipbtn ${ui || paused ? 'skipbtn--up' : ''}`}
-          onClick={() => (skipToNext ? goTo(upNext!.Id) : seekTo(seg.end))}
+          onClick={() => (skipToNext ? goNext() : seekTo(seg.end))}
         >
-          {skipToNext ? 'Next Episode' : SKIP_LABEL[seg.type]}
+          {skipToNext ? nextLabel : SKIP_LABEL[seg.type]}
           <INextEp />
         </button>
       )}
@@ -1431,7 +1445,7 @@ export default function Player() {
           )}
           {menu === 'keys' && (
             <div className="pm__info pm__keys">
-              {SHORTCUTS.map(([k, what]) => (
+              {[...SHORTCUTS, ...(voice.status === 'on' ? [['V', voice.ptt ? 'Hold to talk to the party' : 'Mute or unmute your microphone']] : [])].map(([k, what]) => (
                 <div key={k}>
                   <span>{what}</span>
                   <kbd>{k}</kbd>

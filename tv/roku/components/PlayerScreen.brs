@@ -388,6 +388,8 @@ sub onState()
     if s = "finished"
         if m.live
             tune()
+        else if partyQueued()
+            partyEnded() ' the server opens it for everyone
         else if m.nextId <> ""
             playItem(m.nextId)
         else if not partyEnded()

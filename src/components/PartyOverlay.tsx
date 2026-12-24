@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { eventText, names, onPartyEvent, type Party } from '../lib/party';
+import { clock, eventText, names, onPartyEvent, type Party } from '../lib/party';
+import { timeLeft, useSeconds } from '../lib/partyPlan';
 import type { PartyPlayer } from '../lib/usePartyPlayer';
+import { personColor } from './PartyPerson';
 import './party-overlay.css';
-
-/** Color that always goes with the same person. */
-export const personColor = (user: string) => {
-  let h = 0;
-  for (let i = 0; i < user.length; i++) h = (h * 31 + user.charCodeAt(i)) >>> 0;
-  return `hsl(${h % 360}, 62%, 48%)`;
-};
 
 interface Bubble {
   key: number;
@@ -31,6 +26,11 @@ function banner(p: Party, blocked: boolean) {
   const s = p.state;
   const slow = [...new Set(p.members.filter((m) => s.waitingFor.includes(m.id) && m.id !== p.me).map((m) => m.name))];
   if (s.phase === 'waiting') return slow.length ? `Waiting for ${names(slow)}` : '';
+  if (p.info.startsAt) {
+    const left = p.info.startsAt - clock.now();
+    const host = p.members.find((m) => m.user === p.info.host && m.online);
+    return left > 0 ? `Starts in ${timeLeft(left)}` : host ? 'Starting' : "It's time. Waiting for the host";
+  }
   if (s.phase === 'paused' && !s.started) return slow.length ? `${names(slow)} still loading` : p.members.filter((m) => m.online).length > 1 ? 'Everyone is ready. Press play to start' : '';
   return '';
 }
@@ -68,6 +68,7 @@ export function PartyOverlay({ player, chat }: { player: PartyPlayer; /** false 
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, []);
+  useSeconds(active && !!party.info.startsAt);
   const say = active ? notice || banner(party, blocked) : '';
   return (
     <div className="pov">

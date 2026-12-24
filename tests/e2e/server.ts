@@ -125,6 +125,7 @@ export async function startServer() {
   }
 
   const server = http.createServer(async (req, res) => {
+    if (hub.handle(req, res)) return; // first: it reads the body itself
     const url = new URL(req.url!, 'http://x');
     let raw = '';
     for await (const b of req) raw += b;
@@ -152,7 +153,6 @@ export async function startServer() {
       res.writeHead(r.status ?? 200, { 'Content-Type': 'application/json' });
       return res.end(r.json === undefined ? '' : JSON.stringify(r.json));
     }
-    if (hub.handle(req, res)) return;
     if (url.pathname === '/config.json') return res.end('{}');
     const tv = url.pathname.startsWith('/tv/');
     const file = join(DIST, url.pathname);

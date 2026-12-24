@@ -4,7 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, endsAt, episodeLabel, imageUrl, logoImage, runtime, yearRange, type Item } from '../../api/jellyfin';
 import { useUserDataToggle } from '../../pages/ItemPage';
 import { useAutoFocus } from '../focus';
-import { usePartyStart } from '../../components/PartyStart';
+import { addToQueue, useParty } from '../../lib/party';
+import { showMessage } from '../../lib/remote';
+import { usePartyStart } from '../../lib/usePartyStart';
 import { BCheck, ICheck, IEye, IHeart, IParty, IPlay, IPlus } from '../../components/Icons';
 import { ItemCard, Logo, Pic, Row, Spinner } from '../ui';
 
@@ -22,6 +24,7 @@ function Body({ item, next }: { item: Item; next?: Item }) {
   const nav = useNavigate();
   const toggle = useUserDataToggle(item);
   const party = usePartyStart();
+  const inParty = useParty().status !== 'off';
   const u = item.UserData ?? {};
   const series = item.Type === 'Series';
   const seriesId = series ? item.Id : item.Type === 'Episode' ? item.SeriesId : undefined;
@@ -82,9 +85,9 @@ function Body({ item, next }: { item: Item; next?: Item }) {
                 </button>
               )}
               {playable && (
-                <button className="btn" onClick={() => party.start(playable.Id)}>
+                <button className="btn" onClick={() => (inParty ? (addToQueue([playable.Id]), showMessage(undefined, 'Added to what the party watches next', 3000)) : void party.start(playable.Id))}>
                   <IParty />
-                  Watch party
+                  {inParty ? 'Add to party' : 'Watch party'}
                 </button>
               )}
               <button className={`btn ${u.Likes ? 'btn--on' : ''}`} onClick={() => toggle.mutate('watch')}>

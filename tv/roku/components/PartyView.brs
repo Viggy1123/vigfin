@@ -48,6 +48,7 @@ function waitingText(s as object) as string
         end if
     end for
     if s.phase = "waiting" and slow.count() > 0 then return "Waiting for " + nameList(slow)
+    if m.party.info.startsAt <> invalid then return "The party starts by itself at the planned time"
     if s.phase = "paused" and s.started = false
         if slow.count() > 0 then return nameList(slow) + " still loading"
         if here > 1 then return "Everyone is ready. Press play to start"
@@ -103,6 +104,9 @@ function happened(e as object) as string
     if e.ev = "without" then return "Went on without " + n + ", who will catch up"
     if e.ev = "slow" then return n + "'s connection is slow, so the party no longer waits for it"
     if e.ev = "end" then return "The end"
+    if e.ev = "queue" then return n + " added to what comes next"
+    if e.ev = "voice" then return n + " joined the voice chat"
+    if e.ev = "auto" then return "It's time. Enjoy!"
     if e.ev = "settings" then return n + " changed the party settings"
     return ""
 end function

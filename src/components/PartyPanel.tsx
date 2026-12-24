@@ -2,22 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { copyText } from '../lib/clipboard';
 import { changeSettings, endParty, eventText, inviteLink, isHost, leaveParty, send, type LogEntry, type Member, type Party } from '../lib/party';
 import { CHAT_MAX, REACTIONS } from '../../party/protocol';
-import { personColor } from './PartyOverlay';
+import { setPersonVolume, personVolume, useVoice } from '../lib/voice';
+import { PartyQueue } from './PartyQueue';
+import { VoiceBar } from './PartyVoice';
+import { Avatar } from './PartyPerson';
 import { IClose, ICrown, IParty } from './Icons';
 import './party.css';
 
 const STATUS: Record<Member['status'], string> = { ready: '', loading: 'Loading', buffering: 'Buffering', away: 'Away', blocked: 'Needs to tap play' };
 const DEVICE: Record<Member['device'], string> = { computer: 'Computer', phone: 'Phone', tv: 'TV' };
 
-export function Avatar({ user, name, off }: { user: string; name: string; off?: boolean }) {
-  return (
-    <span className={`pp__av ${off ? 'pp__av--off' : ''}`} style={{ background: personColor(user) }} title={name}>
-      {name[0]?.toUpperCase()}
-    </span>
-  );
-}
-
-function Invite({ code, big }: { code: string; big: boolean }) {
+export function Invite({ code, big }: { code: string; big: boolean }) {
   const [msg, setMsg] = useState('');
   const [homeOnly, setHomeOnly] = useState(false);
   useEffect(() => void inviteLink(code).then((l) => setHomeOnly(l.homeOnly)), [code]);
@@ -54,6 +49,8 @@ function Invite({ code, big }: { code: string; big: boolean }) {
 
 function People({ p }: { p: Party }) {
   const host = isHost(p);
+  const voice = useVoice();
+  const mine = p.members.find((m) => m.id === p.me)?.user;
   const users = [...new Set(p.members.map((m) => m.user))];
   return (
     <div className="pp__people">
@@ -61,6 +58,7 @@ function People({ p }: { p: Party }) {
         const all = p.members.filter((m) => m.user === u);
         const on = all.filter((m) => m.online);
         const m = on[0] ?? all[0];
+        const talk = on.find((x) => x.voice);
         const how = !on.length ? 'Reconnecting' : on.map((x) => (x.watching ? STATUS[x.status] : 'Chat only') || DEVICE[x.device]).join(', ');
         return (
           <div key={u} className="pp__person">
@@ -69,7 +67,10 @@ function People({ p }: { p: Party }) {
               <b>
                 {m.name} {u === p.info.host && <ICrown />}
               </b>
-              <small>{how}</small>
+              <small>{how}{talk && `, ${talk.voice!.muted ? 'muted' : 'in voice chat'}${voice.relayed.includes(talk.id) ? ' through the server' : ''}`}</small>
+              {talk && voice.status === 'on' && u !== mine && (
+                <input type="range" className="pp__vol" min={0} max={2} step={0.05} defaultValue={personVolume(u)} onChange={(e) => setPersonVolume(u, Number(e.target.value))} aria-label={`Volume of ${m.name}`} title={`Volume of ${m.name}`} />
+              )}
             </span>
             {host && u !== p.info.host && (
               <>
@@ -126,10 +127,15 @@ function Line({ e, prev, me }: { e: LogEntry; prev?: LogEntry; me?: string }) {
   );
 }
 
+/** The next video opens a new player. The panel should look as it was left, with the message someone was typing. */
+const left = { tab: 'chat' as 'chat' | 'queue', text: '' };
+
 /** Everything about the party except the video: who is here, invite, chat and reactions. */
 export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => void }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(left.text);
   const [people, setPeople] = useState(false);
+  const [tab, setTab] = useState(left.tab);
+  useEffect(() => void Object.assign(left, { tab, text }), [tab, text]);
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const me = party.members.find((m) => m.id === party.me)?.user;
@@ -140,7 +146,7 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
   useEffect(() => {
     const el = list.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [last, people]);
+  }, [last, people, tab]);
   // on phones the keyboard covers the bottom of the page, so fit into what is left above it
   useEffect(() => {
     const vv = window.visualViewport;
@@ -182,7 +188,17 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
         )}
       </div>
       {people && <People p={party} />}
-      <Invite code={party.info.code} big={users.length < 2} />
+      <Invite code={party.info.code} big={users.length < 2 && tab === 'chat'} />
+      <VoiceBar party={party} />
+      <div className="pp__tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}>
+          Chat
+        </button>
+        <button role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
+          Up next{party.queue.length > 0 && <i>{party.queue.length}</i>}
+        </button>
+      </div>
+      {tab === 'queue' ? <PartyQueue party={party} me={me} /> : <>
       <div
         className="pp__log"
         ref={list}
@@ -221,6 +237,7 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
           Send
         </button>
       </form>
+      </>}
     </aside>
   );
 }

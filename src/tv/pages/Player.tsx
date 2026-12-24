@@ -16,6 +16,7 @@ import { setRemotePlayer } from '../../lib/remote';
 import { ensureFocus, focusEl } from '../focus';
 import { createParty, endParty, isHost, leaveParty, send } from '../../lib/party';
 import { usePartyPlayer } from '../../lib/usePartyPlayer';
+import { clockTime, useItem } from '../../lib/partyPlan';
 import { REACTIONS } from '../../../party/protocol';
 import { useBack, useKeys } from '../keys';
 import { keepScreenOn, nativeHls } from '../platform';
@@ -86,7 +87,11 @@ export default function Player() {
     enabled: isEp && !!it?.SeriesId && eps.isFetched && at === list.length - 1,
     staleTime: 300_000,
   });
-  const upNext = (at >= 0 ? list[at + 1] : undefined) ?? after.data ?? undefined;
+  // what the party picked goes before the next episode
+  const queued = party.active ? party.party.queue[0] : undefined;
+  const queuedItem = useItem(queued?.item).data;
+  const upNext = queued ? queuedItem : ((at >= 0 ? list[at + 1] : undefined) ?? after.data ?? undefined);
+  const toNext = () => (queued ? void party.skip(queued.id) : upNext && goTo(upNext.Id));
   const segs = useQuery({ queryKey: ['segments', id], queryFn: () => api.segments(id), staleTime: Infinity });
   const seg = segs.data?.find((x) => time >= x.start && time < x.end - 0.5 && SKIP[x.type]);
   const goNext = !!upNext && (seg?.type === 'Outro' || (!seg && dur > 60 && time > dur - 45));
@@ -267,7 +272,7 @@ export default function Player() {
     poke();
   };
   const skip = () => {
-    if (goNext && upNext) goTo(upNext.Id);
+    if (goNext) toNext();
     else if (seg) seekTo(seg.end);
   };
 
@@ -316,7 +321,7 @@ export default function Player() {
     else if (c.command === 'Unpause') toggle('play');
     else if (c.command === 'Stop') back();
     else if (c.command === 'Seek' && c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
-    else if (c.command === 'NextTrack' && upNext) goTo(upNext.Id);
+    else if (c.command === 'NextTrack') toNext();
   };
   useEffect(() => {
     setRemotePlayer((c) => remote.current?.(c));
@@ -467,7 +472,7 @@ export default function Player() {
         }}
         onSeeked={() => setBusy(false)}
         onCanPlay={(e) => e.currentTarget.paused && setBusy(false)}
-        onEnded={() => (upNext ? goTo(upNext.Id) : party.ended() || back())}
+        onEnded={() => (queued && party.ended()) || (upNext ? goTo(upNext.Id) : party.ended() || back())}
       />
       {busy && !err && <div className="spin" />}
       {err && (
@@ -484,7 +489,7 @@ export default function Player() {
           <b>
             {code.slice(0, 3)} {code.slice(3)}
           </b>
-          <p>in Vigfin under Watch Party. Press play when everyone is here.</p>
+          <p>in Vigfin under Watch Party. {party.party.info.startsAt ? `It starts at ${clockTime(party.party.info.startsAt)}.` : 'Press play when everyone is here.'}</p>
         </div>
       )}
       <div className={`osd ${show ? 'osd--in' : ''}`}>
@@ -519,9 +524,9 @@ export default function Player() {
               {paused ? 'Play' : 'Pause'}
             </button>
             {upNext && (
-              <button className="btn" onClick={() => goTo(upNext.Id)}>
+              <button className="btn" onClick={toNext}>
                 <INextEp />
-                Next episode
+                {upNext.Type === 'Episode' ? 'Next episode' : 'Play next'}
               </button>
             )}
             <button className="btn" onClick={() => setMenu('party')}>
@@ -560,7 +565,7 @@ export default function Player() {
       {skipping && !menu && scrub === null && (
         <div data-row className={`skiprow ${show ? 'skiprow--up' : ''}`}>
           <button className="btn skip" onClick={skip}>
-            {goNext ? 'Next Episode' : SKIP[seg!.type]}
+            {goNext ? (upNext!.Type === 'Episode' ? 'Next Episode' : 'Play Next') : SKIP[seg!.type]}
           </button>
         </div>
       )}
