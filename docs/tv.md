@@ -37,7 +37,11 @@ The packages are on the [tv-apps release page](https://github.com/Viggy1123/vigf
 
 A Roku holds one app installed this way at a time. It stays after a restart.
 
-The Roku app has Home, Movies, TV Shows, Live TV, Watchlist, Favorites and Search. Requests and Discover are not in it.
+The Roku app has Home, Movies, TV Shows, Live TV, Discover with requests, Watchlist (with Favorites and Collections), Watch Party and Search.
+
+- **Watch parties** need Vigfin on the server to be as new as the app, so update both.
+- **Requests:** after signing in with a code, Discover asks for your Jellyfin password once.
+- **Subtitles:** Off still shows English lines for foreign dialogue. English shows everything.
 
 ## Samsung
 
@@ -95,6 +99,7 @@ If the page doesn't open or video doesn't play, use AirPlay to the Vizio from Vi
 | Back | Back one screen |
 | Play/Pause, Rewind, Fast forward | The same in the player |
 | Up and Down during Live TV | Change channel |
+| Options (*) in the Roku player | Subtitles |
 
 ## Building the packages
 

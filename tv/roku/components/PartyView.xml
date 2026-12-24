@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- What a watch party shows over the video: who it waits for, chat and reactions, and the code before it starts. -->
+<component name="PartyView" extends="Group">
+  <script type="text/brightscript" uri="PartyView.brs" />
+  <script type="text/brightscript" uri="clock.brs" />
+  <interface>
+    <field id="shown" type="boolean" alwaysNotify="true" onChange="paint" />
+    <field id="event" type="assocarray" alwaysNotify="true" onChange="onEvent" />
+    <!-- a short notice for this TV only -->
+    <field id="say" type="string" alwaysNotify="true" onChange="onSay" />
+  </interface>
+  <children>
+    <Group id="invite" translation="[660,150]" visible="false">
+      <Rectangle width="600" height="290" color="#101015E6" />
+      <Label translation="[0,36]" width="600" horizAlign="center" font="font:SmallSystemFont" color="#D5D5DE" text="Friends join with this code" />
+      <Label id="code" translation="[0,90]" width="600" horizAlign="center" color="#FFFFFF" />
+      <Label translation="[30,196]" width="540" horizAlign="center" wrap="true" font="font:SmallSystemFont" color="#D5D5DE" text="in Vigfin under Watch Party. Press play when everyone is here." />
+    </Group>
+    <Group id="banner" visible="false">
+      <Rectangle id="bannerBack" height="64" color="#101015E6" />
+      <Label id="bannerText" translation="[32,0]" height="64" vertAlign="center" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+    </Group>
+    <Group id="lines" translation="[90,130]" />
+    <Timer id="clean" duration="0.5" repeat="true" />
+    <Timer id="quiet" duration="4" />
+  </children>
+</component>

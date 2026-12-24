@@ -58,12 +58,25 @@ sub onSignedIn(event as object)
     r = event.getData()
     if r.ok and has(r.json, "AccessToken")
         m.poll.control = "stop"
-        m.global.session = { token: r.json.AccessToken, userId: r.json.User.Id, userName: r.json.User.Name }
+        m.signedIn = { token: r.json.AccessToken, userId: r.json.User.Id, userName: r.json.User.Name, seerr: "" }
+        if str0(m.password) = ""
+            m.global.session = m.signedIn
+        else
+            ' the same password signs in to requests
+            api("POST", "seerr/api/v1/auth/jellyfin", "onSeerr", { username: m.user, password: m.password })
+            m.password = ""
+        end if
     else if r.status = 401
         m.err.text = "Wrong username or password."
     else
         m.err.text = "Could not sign in."
     end if
+end sub
+
+sub onSeerr(event as object)
+    r = event.getData()
+    if r.ok then m.signedIn.seerr = r.cookie
+    m.global.session = m.signedIn
 end sub
 
 sub onButton()
@@ -97,6 +110,7 @@ sub onAnswer()
         ask("password", "Password for " + m.user, "")
     else if what = "password"
         m.err.text = ""
+        m.password = text
         api("POST", "/Users/AuthenticateByName", "onSignedIn", { "Username": m.user, "Pw": text })
     else if what = "server"
         s = text.Trim()

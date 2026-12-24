@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Titles from Seerr to request, and the requests you already made. -->
+<component name="DiscoverScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="DiscoverScreen.brs" />
+  <children>
+    <Backdrop id="bg" />
+    <Label id="title" translation="[90,120]" width="1100" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <Label id="meta" translation="[90,192]" width="1300" font="font:SmallBoldSystemFont" color="#A9A9B6" />
+    <Label id="over" translation="[90,240]" width="1000" wrap="true" maxLines="4" font="font:SmallSystemFont" color="#E4E4EA" />
+    <RowList id="rows" translation="[0,450]" itemComponentName="Card" itemSize="[1920,460]" numRows="2" rowItemSize="[[214,397]]" rowHeights="[460]" rowItemSpacing="[[26,0]]" itemSpacing="[0,30]" showRowLabel="[true]" rowLabelOffset="[[90,14]]" focusXOffset="[90]" rowFocusAnimationStyle="floatingFocus" vertFocusAnimationStyle="fixedFocus" />
+    <Label id="note" translation="[210,430]" width="1500" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="#D5D5DE" text="Loading" />
+    <ButtonRow id="connect" translation="[790,560]" visible="false" />
+  </children>
+</component>

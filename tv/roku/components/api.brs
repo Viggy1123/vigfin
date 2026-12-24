@@ -17,7 +17,16 @@ sub api(method as string, path as string, callback as string, body = invalid as 
     task = CreateObject("roSGNode", "ApiTask")
     text = ""
     if body <> invalid then text = FormatJson(body)
-    task.request = { method: method, url: m.global.server + "/jf" + path, auth: authHeader(), body: text }
+    base = "/jf"
+    if Left(path, 1) <> "/" then base = "/" ' another service behind the same address
+    r = { method: method, url: m.global.server + base + path, auth: authHeader(), body: text }
+    if Left(path, 6) = "seerr/"
+        ' requests have a sign-in of their own, kept in a cookie
+        r.auth = ""
+        r.cookie = m.global.seerr
+        r.wait = 10000
+    end if
+    task.request = r
     task.context = context
     if callback = ""
         ' nobody waits for the answer, and the screen may be closing: park it on the scene so it still gets sent
@@ -153,6 +162,64 @@ function toNode(it as object, kind as string) as object
     return n
 end function
 
+' A title from Seerr, which may not be on the server yet
+function askNode(r as object) as object
+    n = CreateObject("roSGNode", "ContentNode")
+    title = str0(r.title)
+    day = str0(r.releaseDate)
+    if r.mediaType = "tv"
+        title = str0(r.name)
+        day = str0(r.firstAirDate)
+    end if
+    status = 0
+    itemId = str0(r.id)
+    kind = "seerr:" + r.mediaType
+    if r.mediaInfo <> invalid
+        status = Int(num0(r.mediaInfo.status))
+        if status = 5 and str0(r.mediaInfo.jellyfinMediaId) <> ""
+            itemId = r.mediaInfo.jellyfinMediaId ' already here: open the real page
+            kind = "Movie"
+        end if
+    end if
+    parts = [Left(day, 4), statusLabel(status)]
+    if parts[0] = "" then parts.shift()
+    if parts.count() > 0 and parts[parts.count() - 1] = "" then parts.pop()
+    subtitle = parts.Join("  ")
+    meta = subtitle
+    if num0(r.voteAverage) > 0 then meta = "★ " + str0(Int(r.voteAverage * 10 + 0.5) / 10) + "   " + subtitle
+    n.addFields({ itemId: itemId, itemType: kind, subtitle: subtitle, progress: 0, played: false, unplayed: 0, startTicks: "0", backdrop: tmdb(r.backdropPath, "w1280"), meta: meta })
+    n.title = title
+    n.HDPosterUrl = tmdb(r.posterPath, "w342")
+    n.description = str0(r.overview)
+    return n
+end function
+
+function tmdb(path as dynamic, size as string) as string
+    if str0(path) = "" then return ""
+    return "https://image.tmdb.org/t/p/" + size + path
+end function
+
+function statusLabel(status as integer) as string
+    if status = 2 then return "Requested"
+    if status = 3 then return "Processing"
+    if status = 4 then return "Partially available"
+    if status = 5 then return "Available"
+    return ""
+end function
+
+' Opens whatever a picture stands for
+sub openCard(c as object)
+    if Left(c.itemType, 6) = "seerr:"
+        openScreen("RequestScreen", { id: c.itemId, mediaType: Mid(c.itemType, 7) })
+    else if c.itemType = "BoxSet"
+        openScreen("GridScreen", { title: c.title, collection: c.itemId })
+    else if c.itemType = "Person"
+        openScreen("GridScreen", { title: c.title, person: c.itemId })
+    else
+        openScreen("DetailScreen", { id: c.itemId })
+    end if
+end sub
+
 function toRow(title as string, items as object, kind as string) as object
     row = CreateObject("roSGNode", "ContentNode")
     row.title = title
@@ -163,6 +230,6 @@ function toRow(title as string, items as object, kind as string) as object
     return row
 end function
 
-sub openScreen(name as string, params = {} as object)
-    m.top.open = { screen: name, params: params }
+sub openScreen(name as string, params = {} as object, replace = false as boolean)
+    m.top.open = { screen: name, params: params, replace: replace }
 end sub

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- List of choices over the right side of the screen. Shows a window of the list that follows the focus. -->
+<component name="Menu" extends="Group">
+  <script type="text/brightscript" uri="Menu.brs" />
+  <interface>
+    <field id="title" type="string" />
+    <!-- [{ label, on, icon }]; "on" gets a check -->
+    <field id="options" type="array" onChange="onOptions" />
+    <field id="index" type="integer" value="0" />
+    <field id="selected" type="integer" alwaysNotify="true" />
+    <field id="closed" type="boolean" alwaysNotify="true" />
+  </interface>
+  <children>
+    <Rectangle translation="[1240,0]" width="680" height="1080" color="#101015F2" />
+    <Label id="title" translation="[1300,70]" width="560" font="font:MediumBoldSystemFont" color="#F4F4F6" />
+    <Group id="list" translation="[1280,160]" />
+  </children>
+</component>
