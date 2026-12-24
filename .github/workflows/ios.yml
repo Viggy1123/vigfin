@@ -1,0 +1,92 @@
+name: iPhone app
+# Builds the iPhone and iPad app and tries it in simulators against a real Jellyfin with made-up movies.
+# On main the app is published as the "ios-app" release, for installing without Xcode (see docs/ios.md).
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone and iPad
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project ios/Vigfin.xcodeproj -scheme Vigfin -configuration Release -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD" | sort -u
+      # not signed: the installer signs it with the owner's own Apple account
+      - run: mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vigfin.app Payload/ && zip -qry vigfin-ios.ipa Payload && ls -la vigfin-ios.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigfin-ios
+          path: vigfin-ios.ipa
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: browse, device: iPhone, tests: '-only-testing:VigfinTests -only-testing:VigfinUITests/AppTests/testBrowse -only-testing:VigfinUITests/AppTests/testThemes' }
+          - { name: play, device: iPhone, tests: '-only-testing:VigfinUITests/AppTests/testPlayMKV -only-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit' }
+          - { name: download, device: iPhone, tests: '-only-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -only-testing:VigfinUITests/AppTests/testNextEpisode' }
+          - { name: ipad, device: iPad, tests: '-only-testing:VigfinUITests/AppTests/testBrowse' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/Vigfin.xcodeproj -scheme Vigfin -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 | grep -E "error|BUILD" | sort -u
+      - name: Start Jellyfin
+        run: |
+          brew install --cask jellyfin
+          J=/Applications/Jellyfin.app/Contents
+          xattr -dr com.apple.quarantine /Applications/Jellyfin.app || true
+          find $J -maxdepth 3 | head -40
+          FF=$(find $J -name ffmpeg -type f | head -1)
+          time ios/scripts/make-media.sh "$FF" "$RUNNER_TEMP/media"
+          mkdir "$RUNNER_TEMP/jf"
+          WEB=$(find $J -type d -name 'jellyfin-web' | head -1)
+          nohup "$(find $J -name jellyfin -type f -perm +111 | head -1)" --datadir "$RUNNER_TEMP/jf" --ffmpeg "$FF" ${WEB:+--webdir "$WEB"} > "$RUNNER_TEMP/jellyfin.log" 2>&1 &
+          nohup node ios/scripts/test-server.mjs 8097 8096 > /dev/null 2>&1 &
+          node ios/scripts/setup-jellyfin.mjs http://127.0.0.1:8096 "$RUNNER_TEMP/media" || { tail -60 "$RUNNER_TEMP/jellyfin.log"; exit 1; }
+      - name: Test
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
+          xcrun simctl list devices available | grep "$ID"
+          xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme Vigfin -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult ${{ matrix.tests }} | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -150
+      - name: Pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures/
+  release:
+    if: github.event_name == 'push'
+    needs: [package, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vigfin-ios
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view ios-app >/dev/null 2>&1 || gh release create ios-app --latest=false --title "iPhone and iPad app" --notes "Latest Vigfin app for iPhone and iPad. See docs/ios.md for how to install it."
+          gh release upload ios-app vigfin-ios.ipa --clobber

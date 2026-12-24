@@ -7,3 +7,5 @@ out
 *.tsbuildinfo
 test-results
 playwright-report
+xcuserdata
+ios/build

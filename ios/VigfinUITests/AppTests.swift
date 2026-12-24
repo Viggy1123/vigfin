@@ -1,0 +1,204 @@
+import XCTest
+
+/// Runs the app against a real Jellyfin with made-up movies (see scripts/), on the address in the scheme's environment.
+final class AppTests: XCTestCase {
+    private let server = "http://127.0.0.1:8097"
+    private let app = XCUIApplication()
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(reset: Bool = false, server: String? = nil, theme: String? = nil) {
+        app.launchEnvironment = ["VIGFIN_TEST_SERVER": server ?? self.server]
+        if reset { app.launchEnvironment["VIGFIN_TEST_RESET"] = "1" }
+        if let theme { app.launchEnvironment["VIGFIN_TEST_THEME"] = theme }
+        app.launch()
+    }
+
+    private func signIn() {
+        launch(reset: true)
+        XCTAssert(app.staticTexts["Server found"].waitForExistence(timeout: 30))
+        let user = app.textFields["User"]
+        user.tap()
+        user.typeText("ann")
+        let password = app.secureTextFields["Password"]
+        password.tap()
+        password.typeText("pw\n")
+        // iOS may offer to save the password
+        let later = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
+        if later.waitForExistence(timeout: 3) { later.tap() }
+        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func open(movie: String) {
+        app.tabBars.buttons["Movies"].tap()
+        let card = app.buttons[movie].firstMatch
+        XCTAssert(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 20))
+    }
+
+    private func seconds() -> Int {
+        let bar = app.descendants(matching: .any)["seekbar"].firstMatch
+        if !bar.exists { app.descendants(matching: .any)["player-left"].firstMatch.tap() }
+        guard bar.waitForExistence(timeout: 5), let v = bar.value as? String else { return -1 }
+        return v.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    /// Waits until the video really runs past a moment.
+    private func plays(past s: Int, timeout: TimeInterval = 60) {
+        let end = Date.now.addingTimeInterval(timeout)
+        while Date.now < end {
+            if seconds() > s { return }
+            if app.staticTexts["This didn't play"].exists {
+                shot("failure")
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTFail("The video didn't get past \(s) s, it is at \(seconds())")
+    }
+
+    private func close() {
+        if !app.buttons["Close"].firstMatch.exists { app.descendants(matching: .any)["player-left"].firstMatch.tap() }
+        app.buttons["Close"].firstMatch.tap()
+    }
+
+    func testBrowse() {
+        signIn()
+        XCTAssert(app.buttons["Ember Station"].firstMatch.waitForExistence(timeout: 20) || app.buttons["Northbound"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 2)
+        shot("1-home")
+        open(movie: "Ember Station")
+        Thread.sleep(forTimeInterval: 1)
+        shot("2-movie")
+        app.tabBars.buttons["TV"].tap()
+        app.buttons["Glass Harbor"].firstMatch.tap()
+        XCTAssert(app.staticTexts["1. Glass Harbor S01E01"].waitForExistence(timeout: 20))
+        shot("3-show")
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("north")
+        XCTAssert(app.buttons["Northbound"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssert(app.staticTexts["Request something new"].waitForExistence(timeout: 10))
+        shot("4-search")
+        app.buttons["Saturn Falls"].firstMatch.tap()
+        XCTAssert(app.buttons["Request"].waitForExistence(timeout: 20))
+        shot("5-request")
+        app.buttons["Request"].tap()
+        app.tabBars.buttons["Discover"].tap()
+        XCTAssert(app.buttons["Redwood"].firstMatch.waitForExistence(timeout: 20))
+        shot("6-discover")
+    }
+
+    /// The MKV with HEVC: repacked by the server, subtitles, another sound track, jumping, and the spot is kept.
+    func testPlayMKV() {
+        signIn()
+        open(movie: "Ember Station")
+        app.buttons["Play"].firstMatch.tap()
+        plays(past: 3)
+        // off shows the foreign parts only
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Foreign words'")).firstMatch.waitForExistence(timeout: 15))
+        _ = seconds()
+        app.buttons["Audio & Subtitles"].tap()
+        XCTAssert(app.buttons["English"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["English"].firstMatch.tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'English line'")).firstMatch.waitForExistence(timeout: 20))
+        _ = seconds()
+        shot("7-player")
+        app.descendants(matching: .any)["seekbar"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        plays(past: 107)
+        _ = seconds()
+        app.buttons["Audio & Subtitles"].tap()
+        let french = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'French'")).firstMatch
+        XCTAssert(french.waitForExistence(timeout: 5))
+        french.tap()
+        Thread.sleep(forTimeInterval: 2)
+        plays(past: 110)
+        close()
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume at 1:5'")).firstMatch.waitForExistence(timeout: 20))
+        shot("8-resume")
+    }
+
+    func testPlayMP4AndTenBit() {
+        signIn()
+        open(movie: "The Long Winter")
+        app.buttons["Play"].firstMatch.tap()
+        plays(past: 3)
+        close()
+        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        open(movie: "Northbound")
+        app.buttons["Play"].firstMatch.tap()
+        plays(past: 3)
+        close()
+    }
+
+    func testNextEpisode() {
+        signIn()
+        app.tabBars.buttons["TV"].tap()
+        app.buttons["Glass Harbor"].firstMatch.tap()
+        XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Play"].firstMatch.tap()
+        plays(past: 1)
+        // close to the end, so the next one starts by itself
+        app.descendants(matching: .any)["seekbar"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'S1:E2'")).firstMatch.waitForExistence(timeout: 60) || seconds() < 60)
+        plays(past: 1)
+        XCTAssertLessThan(seconds(), 60)
+        close()
+    }
+
+    /// Downloads the repacked HEVC file, then plays it with no server at all.
+    func testDownloadAndPlayOffline() {
+        signIn()
+        open(movie: "Ember Station")
+        app.buttons["Download"].firstMatch.tap()
+        app.buttons["Original quality"].tap()
+        app.tabBars.buttons["Downloads"].tap()
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '3m · '")).firstMatch
+        XCTAssert(done.waitForExistence(timeout: 90))
+        // the subtitles come right after the video
+        let whole = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '3m · ' AND NOT label CONTAINS 'subtitles'")).firstMatch
+        XCTAssert(whole.waitForExistence(timeout: 60))
+        shot("9-downloads")
+        app.terminate()
+
+        launch(server: "http://127.0.0.1:9")
+        XCTAssert(app.staticTexts["Can't reach the server. Downloads still play."].waitForExistence(timeout: 30))
+        shot("10-offline")
+        app.staticTexts["Ember Station (2024)"].firstMatch.exists ? app.staticTexts["Ember Station (2024)"].firstMatch.tap() : app.staticTexts["Ember Station"].firstMatch.tap()
+        plays(past: 3)
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Foreign words'")).firstMatch.waitForExistence(timeout: 15))
+        _ = seconds()
+        app.descendants(matching: .any)["seekbar"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        plays(past: 92)
+        shot("11-offline-player")
+        close()
+        app.terminate()
+
+        // back at home, the server learns how far it was watched
+        launch()
+        open(movie: "Ember Station")
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume at 1:'")).firstMatch.waitForExistence(timeout: 20))
+    }
+
+    func testThemes() {
+        signIn()
+        for t in ["netflix", "apple", "prime", "disney"] {
+            app.terminate()
+            launch(theme: t)
+            XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+            Thread.sleep(forTimeInterval: 3)
+            shot("theme-\(t)")
+        }
+    }
+}
