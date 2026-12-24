@@ -207,13 +207,13 @@ enum Jellyfin {
     }
 
     static func poster(_ it: Item, width: Int = 360) -> URL? {
-        if let t = it.imageTags?["primary"], !it.isEpisode { return image(it.id, "Primary", tag: t, width: width) }
+        if let t = it.imageTags?["Primary"], !it.isEpisode { return image(it.id, "Primary", tag: t, width: width) }
         if let s = it.seriesId, let t = it.seriesPrimaryImageTag { return image(s, "Primary", tag: t, width: width) }
-        return it.imageTags?["primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) }
+        return it.imageTags?["Primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) }
     }
 
     static func still(_ it: Item, width: Int = 480) -> URL? {
-        it.imageTags?["primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) } ?? landscape(it, width: width).art
+        it.imageTags?["Primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) } ?? landscape(it, width: width).art
     }
 
     static func backdrop(_ it: Item, width: Int = 1280) -> URL? {
@@ -223,17 +223,17 @@ enum Jellyfin {
     }
 
     static func logo(_ it: Item, width: Int = 600) -> URL? {
-        if let t = it.imageTags?["logo"] { return image(it.id, "Logo", tag: t, width: width) }
+        if let t = it.imageTags?["Logo"] { return image(it.id, "Logo", tag: t, width: width) }
         if let p = it.parentLogoItemId, let t = it.parentLogoImageTag { return image(p, "Logo", tag: t, width: width) }
         return nil
     }
 
     /// Wide art for a card. Art that already carries the title comes first; `needsTitle` says when it doesn't.
     static func landscape(_ it: Item, width: Int = 560) -> (art: URL?, needsTitle: Bool) {
-        if !it.isEpisode, let t = it.imageTags?["thumb"] { return (image(it.id, "Thumb", tag: t, width: width), false) }
+        if !it.isEpisode, let t = it.imageTags?["Thumb"] { return (image(it.id, "Thumb", tag: t, width: width), false) }
         if !it.isEpisode, let b = it.backdropImageTags?.first { return (image(it.id, "Backdrop/0", tag: b, width: width), true) }
         if let p = it.parentThumbItemId, let t = it.parentThumbImageTag { return (image(p, "Thumb", tag: t, width: width), false) }
         if let b = backdrop(it, width: width) { return (b, true) }
-        return (it.imageTags?["primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) }, true)
+        return (it.imageTags?["Primary"].flatMap { image(it.id, "Primary", tag: $0, width: width) }, true)
     }
 }

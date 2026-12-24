@@ -12,7 +12,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(it.episodeLabel, "S1:E2")
         XCTAssertEqual(it.progress, 0.5)
         XCTAssertEqual(it.runtimeText, "1h 0m")
-        XCTAssertEqual(it.imageTags?["primary"], "x")
+        XCTAssertEqual(it.imageTags?["Primary"], "x")
         XCTAssertEqual(it.trickplay?["a1"]?["320"]?.width, 320)
         XCTAssertNotNil(Format.date("2026-12-24T20:00:00.0000000Z"))
     }

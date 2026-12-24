@@ -236,7 +236,7 @@ struct Row<Content: View>: View {
                 }
             }
             .buttonStyle(.plain)
-            .disabled(more == nil)
+            .allowsHitTesting(more != nil)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {

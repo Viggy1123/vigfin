@@ -43,7 +43,7 @@ struct LiveView: View {
 
     private func logo(_ c: Channel) -> some View {
         VStack(spacing: 2) {
-            if let t = c.imageTags?["primary"] {
+            if let t = c.imageTags?["Primary"] {
                 Picture(url: Jellyfin.image(c.id, "Primary", tag: t, width: 200), fit: true).frame(width: 64, height: 44)
             } else {
                 Text(c.name).font(.caption.bold()).lineLimit(2).multilineTextAlignment(.center).frame(width: 64, height: 44)

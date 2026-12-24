@@ -6,6 +6,12 @@ final class AppTests: XCTestCase {
     private let app = XCUIApplication()
 
     override func setUp() { continueAfterFailure = false }
+    override func tearDown() { if testRun?.hasSucceeded == false { shot("failed") } }
+
+    /// Below on an iPhone, on top on an iPad.
+    private func tab(_ name: String) -> XCUIElement {
+        UIDevice.current.userInterfaceIdiom == .pad ? app.buttons[name].firstMatch : app.tabBars.buttons[name]
+    }
 
     private func launch(reset: Bool = false, server: String? = nil, theme: String? = nil) {
         app.launchEnvironment = ["VIGFIN_TEST_SERVER": server ?? self.server]
@@ -33,7 +39,7 @@ final class AppTests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 1)
         }
-        if !app.tabBars.buttons["Movies"].waitForExistence(timeout: 30) {
+        if !tab("Movies").waitForExistence(timeout: 30) {
             XCTFail("No tabs after signing in: \(app.debugDescription)")
         }
     }
@@ -46,7 +52,7 @@ final class AppTests: XCTestCase {
     }
 
     private func open(movie: String) {
-        app.tabBars.buttons["Movies"].tap()
+        tab("Movies").tap()
         let card = app.buttons[movie].firstMatch
         if !card.waitForExistence(timeout: 20) { XCTFail("No \(movie) in Movies: \(app.debugDescription)") }
         card.tap()
@@ -75,8 +81,10 @@ final class AppTests: XCTestCase {
     }
 
     private func close() {
-        if !app.buttons["Close"].firstMatch.exists { app.descendants(matching: .any)["player-left"].firstMatch.tap() }
-        app.buttons["Close"].firstMatch.tap()
+        let x = app.buttons["Close"].firstMatch
+        if !x.exists { app.descendants(matching: .any)["player-left"].firstMatch.tap() }
+        XCTAssert(x.waitForExistence(timeout: 10))
+        x.tap()
     }
 
     func testBrowse() {
@@ -87,7 +95,7 @@ final class AppTests: XCTestCase {
         open(movie: "Ember Station")
         Thread.sleep(forTimeInterval: 1)
         shot("2-movie")
-        app.tabBars.buttons["TV"].tap()
+        tab("TV").tap()
         app.buttons["Glass Harbor"].firstMatch.tap()
         XCTAssert(app.staticTexts["1. Low Tide"].waitForExistence(timeout: 20))
         shot("3-show")
@@ -103,7 +111,7 @@ final class AppTests: XCTestCase {
         XCTAssert(app.buttons["Request"].waitForExistence(timeout: 20))
         shot("5-request")
         app.buttons["Request"].tap()
-        app.tabBars.buttons["Discover"].tap()
+        tab("Discover").tap()
         XCTAssert(app.buttons["Redwood"].firstMatch.waitForExistence(timeout: 20))
         shot("6-discover")
     }
@@ -143,7 +151,7 @@ final class AppTests: XCTestCase {
         app.buttons["Play"].firstMatch.tap()
         plays(past: 3)
         close()
-        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 10))
+        XCTAssert(tab("Movies").waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         open(movie: "Northbound")
         app.buttons["Play"].firstMatch.tap()
@@ -153,7 +161,7 @@ final class AppTests: XCTestCase {
 
     func testNextEpisode() {
         signIn()
-        app.tabBars.buttons["TV"].tap()
+        tab("TV").tap()
         app.buttons["Glass Harbor"].firstMatch.tap()
         XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["Play"].firstMatch.tap()
@@ -172,7 +180,7 @@ final class AppTests: XCTestCase {
         open(movie: "Ember Station")
         app.buttons["Download"].firstMatch.tap()
         app.buttons["Original quality"].tap()
-        app.tabBars.buttons["Downloads"].tap()
+        tab("Downloads").tap()
         let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '3m · '")).firstMatch
         XCTAssert(done.waitForExistence(timeout: 90))
         // the subtitles come right after the video
@@ -205,7 +213,7 @@ final class AppTests: XCTestCase {
         for t in ["netflix", "apple", "prime", "disney"] {
             app.terminate()
             launch(theme: t)
-            XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+            XCTAssert(tab("Movies").waitForExistence(timeout: 30))
             Thread.sleep(forTimeInterval: 3)
             shot("theme-\(t)")
         }

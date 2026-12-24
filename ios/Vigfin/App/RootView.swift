@@ -20,6 +20,13 @@ struct RootView: View {
             if app.session != nil { MainTabs() } else { LoginView() }
         }
         .background(app.theme.background.ignoresSafeArea())
+        .task(id: app.online) {
+            // the first try can fail while iOS still asks about the local network, and a server can come back
+            while !app.online, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(app.session == nil ? 4 : 15))
+                if !Task.isCancelled, !app.online { await app.connect() }
+            }
+        }
         .fullScreenCover(isPresented: $app.showPlayer) {
             if let p = app.player { PlayerView(model: p) }
         }
@@ -96,6 +103,7 @@ private struct Page<Content: View>: View {
                         .background(app.theme.background.ignoresSafeArea())
                         .toolbarBackground(app.theme.bar, for: .navigationBar)
                         .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Search", systemImage: "magnifyingglass") { sheet = .search } } }
                 }
                 .navigationBarTitleDisplayMode(.inline)
         }

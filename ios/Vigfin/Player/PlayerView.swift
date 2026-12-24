@@ -5,7 +5,7 @@ struct PlayerView: View {
     let model: PlayerModel
     @Environment(AppModel.self) private var app
     @State private var controls = true
-    @State private var hideAt = Date.now.addingTimeInterval(4)
+    @State private var hideAt = Date.now.addingTimeInterval(PlayerView.stay)
     @State private var scrub: Double?
     @State private var showEpisodes = false
     @State private var showTracks = false
@@ -43,7 +43,15 @@ struct PlayerView: View {
         .sheet(isPresented: $showTracks, onDismiss: poke) { TrackSheet(model: model) }
     }
 
-    private func poke() { hideAt = .now.addingTimeInterval(4) }
+    /// How long the controls stay. A simulator on a busy test machine needs longer to reach a button.
+    private static let stay: TimeInterval = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["VIGFIN_TEST_SERVER"] != nil { return 15 }
+        #endif
+        return 4
+    }()
+
+    private func poke() { hideAt = .now.addingTimeInterval(Self.stay) }
 
     // MARK: Touching the picture
 
