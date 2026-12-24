@@ -13,6 +13,8 @@ sub init()
     m.menu.buttons = ["Home"]
     m.menu.current = 0
     m.libs = []
+    m.because = []
+    m.left = 1
     m.where = [0, 0]
     m.menu.setFocus(true)
 end sub
@@ -81,6 +83,33 @@ sub onViews(event as object)
     for i = 0 to m.want.count() - 1
         api("GET", m.want[i].path, "onRow", invalid, { i: i })
     end for
+    api("GET", "smart/because", "onBecause")
+end sub
+
+' "Because you watched" takes the server a moment, so these rows are added below the others when they come
+sub onBecause(event as object)
+    r = event.getData()
+    if not r.ok or type(r.json) <> "roArray" then return
+    if FormatJson(r.json) = FormatJson(m.because) then return
+    first = m.because.count() = 0
+    m.because = r.json
+    if m.left > 0 then return ' the other rows are still on their way, and will bring these along
+    if not first or m.rows.content = invalid or m.rows.content.getChildCount() = 0
+        if m.rows.isInFocusChain() then m.where = m.rows.rowItemFocused
+        showRows()
+        return
+    end if
+    sizes = m.rows.rowItemSize
+    heights = m.rows.rowHeights
+    for each b in m.because
+        sizes.push([340, 268])
+        heights.push(330)
+    end for
+    m.rows.rowItemSize = sizes
+    m.rows.rowHeights = heights
+    for each b in m.because
+        m.rows.content.appendChild(toRow(b.title, b.items, "wide"))
+    end for
 end sub
 
 sub onRow(event as object)
@@ -114,6 +143,11 @@ sub showRows()
                 heights.push(460)
             end if
         end if
+    end for
+    for each b in m.because
+        root.appendChild(toRow(b.title, b.items, "wide"))
+        sizes.push([340, 268])
+        heights.push(330)
     end for
     first = m.rows.content = invalid
     m.rows.rowItemSize = sizes
@@ -157,7 +191,9 @@ end sub
 
 sub onPick()
     c = focusedCard()
-    if c <> invalid then openCard(c)
+    if c = invalid then return
+    m.where = m.rows.rowItemFocused ' where Back returns to
+    openCard(c)
 end sub
 
 sub onMenu()
@@ -196,6 +232,7 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     if key = "up" and m.rows.isInFocusChain()
+        m.where = m.rows.rowItemFocused
         m.menu.index = 0
         m.menu.setFocus(true)
         return true

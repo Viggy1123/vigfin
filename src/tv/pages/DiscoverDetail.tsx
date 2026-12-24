@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MediaStatus, seerr, statusLabel, titleOf, tmdbImg, yearOf } from '../../api/seerr';
 import { seasonStates } from '../../components/SeasonPicker';
 import { useAutoFocus } from '../focus';
+import { TrailerScreen } from '../TrailerScreen';
+import { seerrTrailers } from '../../lib/trailers';
 import { Menu, Pic, Spinner } from '../ui';
 
 export default function DiscoverDetail() {
@@ -15,10 +17,12 @@ export default function DiscoverDetail() {
   const q = useQuery({ queryKey: key, queryFn: () => (tv ? seerr.tvShow(id) : seerr.movie(id)) });
   const [msg, setMsg] = useState('');
   const [picking, setPicking] = useState(false);
+  const [watching, setWatching] = useState(false);
   const d = q.data;
   useAutoFocus(!!d);
   if (q.error) return <p className="note">Could not load this title.</p>;
   if (!d) return <Spinner />;
+  const trailers = seerrTrailers(d);
   const s = d.mediaInfo?.status;
   const jf = d.mediaInfo?.jellyfinMediaId;
   const have = (s === MediaStatus.AVAILABLE || s === MediaStatus.PARTIALLY_AVAILABLE) && jf;
@@ -68,9 +72,15 @@ export default function DiscoverDetail() {
               {statusLabel(s)}
             </button>
           )}
+          {!!trailers.length && (
+            <button className="btn" onClick={() => setWatching(true)}>
+              Trailer
+            </button>
+          )}
           {msg && <span className="acts__msg">{msg}</span>}
         </div>
       </div>
+      {watching && <TrailerScreen ids={trailers} onClose={() => setWatching(false)} />}
       {picking && (
         <Menu
           title="Request"
