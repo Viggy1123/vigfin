@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, session, type Item } from '../api/jellyfin';
 import { seerr } from '../api/seerr';
@@ -11,6 +11,7 @@ import { nextHoliday, useHoliday, type Holiday as HolidayT } from '../lib/holida
 import { useNear } from '../lib/useNear';
 import { useTheme } from '../lib/theme';
 
+const BecauseYouWatched = lazy(() => import('../components/BecauseYouWatched'));
 const SERVER = "Vig's Server";
 
 // ---------- data hooks (shared by every theme, cached by react-query) ----------
@@ -31,8 +32,8 @@ const useList = () =>
  * row-sized space holds their place. Once opened they stay open, so Back finds the page as it was.
  */
 const opened = new Set<string>();
-function WhenNear({ id, children }: { id: string; children: ReactNode }) {
-  const [ref, near] = useNear<HTMLDivElement>(opened.has(id));
+function WhenNear({ id, margin, children }: { id: string; margin?: string; children: ReactNode }) {
+  const [ref, near] = useNear<HTMLDivElement>(opened.has(id), margin);
   if (near) {
     opened.add(id);
     return children;
@@ -111,6 +112,20 @@ function HolidayRow({ h }: { h: HolidayT }) {
     </Row>
   );
 }
+/** Looks through the whole library, so it waits for someone to scroll there, and for the rows above to take their place first. */
+function Because(p: { n: number; kind?: Kind }) {
+  const { all } = useLibs();
+  const resume = useResume();
+  const nextUp = useNextUp();
+  if (!all.length || resume.isLoading || nextUp.isLoading) return null;
+  return (
+    <WhenNear id={`because${p.n}`} margin="200px">
+      <Suspense fallback={<div className="row row--waiting" />}>
+        <BecauseYouWatched {...p} />
+      </Suspense>
+    </WhenNear>
+  );
+}
 function RequestsRow({ title }: { title: string }) {
   const me = useSeerrUser();
   if (!me.data) return null;
@@ -151,8 +166,11 @@ function VigHome() {
       {all.map((l) => (
         <LatestRow key={l.Id} lib={l} title={`Recently Added ${l.Name}`} />
       ))}
+      <Because n={0} />
+      <Because n={1} />
       <RequestsRow title="My Requests" />
       <SeerrRow title="Discover Movies" k="movies" fn={() => seerr.movies()} href="/explore/movies" />
+      <Because n={2} />
       <SeerrRow title="Discover TV Shows" k="tv" fn={() => seerr.tv()} href="/explore/tv" />
     </>
   );
@@ -174,10 +192,13 @@ function NetflixHome() {
       <TopRow title={`Top 10 Movies on ${SERVER} Today`} type="Movie" />
       <HolidayRows />
       {movies && <LatestRow lib={movies} title={`New on ${SERVER}`} />}
+      <Because n={0} />
       <ItemsRow title="My List" items={list.data?.Items} href="/watchlist" />
       {shows && <LatestRow lib={shows} title="TV Shows" />}
+      <Because n={1} />
       <TopRow title="Top 10 TV Shows Today" type="Series" />
       <SeerrRow title="Trending Now" k="trending" fn={() => seerr.trending()} landscape href="/explore/trending" />
+      <Because n={2} />
       <RequestsRow title="Your Requests" />
       <SeerrRow title="Coming Soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/explore/upcoming-movies" />
     </>
@@ -196,11 +217,14 @@ function AppleHome() {
       {movies && <LatestRow lib={movies} title="New Movies" kind="poster" />}
       <HolidayRows />
       {shows && <LatestRow lib={shows} title="New Episodes & Shows" kind="poster" />}
+      <Because n={0} />
       <TopRow title="Top Movies" type="Movie" />
       <ItemsRow title="Watchlist" items={list.data?.Items} kind="poster" href="/watchlist" />
+      <Because n={1} kind="poster" />
       <TopRow title="Top TV Shows" type="Series" />
       <SeerrRow title="Coming to Theaters" k="upcoming-movies" fn={() => seerr.upcomingMovies()} href="/explore/upcoming-movies" />
       <SeerrRow title="Trending" k="trending" fn={() => seerr.trending()} href="/explore/trending" />
+      <Because n={2} />
       <RequestsRow title="Requests" />
     </>
   );
@@ -219,10 +243,13 @@ function PrimeHome() {
       <HolidayRows />
       {movies && <LatestRow lib={movies} title="Recently added movies" />}
       {shows && <LatestRow lib={shows} title="Recently added TV" />}
+      <Because n={0} />
       <ItemsRow title="My Stuff" items={list.data?.Items} href="/watchlist" />
       <TopRow title="Top 10 TV shows" type="Series" />
+      <Because n={1} />
       <SeerrRow title="Coming soon" k="upcoming-movies" fn={() => seerr.upcomingMovies()} landscape href="/explore/upcoming-movies" />
       <SeerrRow title="Popular movies" k="movies" fn={() => seerr.movies()} landscape href="/explore/movies" />
+      <Because n={2} />
       <RequestsRow title="Your requests" />
     </>
   );

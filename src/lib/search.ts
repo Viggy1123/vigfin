@@ -1,6 +1,7 @@
 import type { Item } from '../api/jellyfin';
 
-const plain = (s: string) =>
+/** Lower case, without accents or punctuation. */
+export const plain = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
@@ -9,16 +10,19 @@ const plain = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/** Jellyfin's search also matches loosely (any word, overviews), so keep only results whose name has every word typed. */
-export function closeMatches(items: Item[] | undefined, q: string): Item[] {
+/** Whether one of these names has every word typed. */
+export function closeNames(names: (string | undefined)[], q: string): boolean {
   const want = plain(q).split(' ').filter(Boolean);
   const joined = want.join('');
-  return (items ?? []).filter((it) =>
-    [it.Name, it.OriginalTitle].some((n) => {
-      if (!n) return false;
-      const have = plain(n).split(' ');
-      // the second part finds names typed without their dash or space, like "spiderman"
-      return want.every((w) => have.some((h) => h.startsWith(w))) || have.some((_, i) => have.slice(i).join('').startsWith(joined));
-    }),
-  );
+  return names.some((n) => {
+    if (!n) return false;
+    const have = plain(n).split(' ');
+    // the second part finds names typed without their dash or space, like "spiderman"
+    return want.every((w) => have.some((h) => h.startsWith(w))) || have.some((_, i) => have.slice(i).join('').startsWith(joined));
+  });
+}
+
+/** Jellyfin's search also matches loosely (any word, overviews), so keep only results whose name has every word typed. */
+export function closeMatches(items: Item[] | undefined, q: string): Item[] {
+  return (items ?? []).filter((it) => closeNames([it.Name, it.OriginalTitle], q));
 }

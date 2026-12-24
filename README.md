@@ -10,7 +10,9 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Streaming availability (US) from Seerr on every movie and show page
 - Requests (mine or everyone's), Discover pages, request button with status, "Watch now" once available
 - Watchlist (Jellyfin per-user "Likes" flag, the same storage KefinTweaks uses), Favorites, Collections
-- Search across your library and Seerr at the same time
+- "Because you watched" rows on Home: unwatched titles that go with what you watched last, from their tags and genres plus TMDB's recommendations
+- Search across your library and Seerr at the same time, by title, person or description: "90s heist movies", "funny shows under 30 minutes", "space movies I haven't seen", "movies like Heat", "comedies with Tom Hanks". Matched in the browser with the tags Jellyfin has (`src/lib/describe.ts`); no AI service or key
+- Trailers (YouTube) that play when the mouse rests on a card. Switch them off in the account menu
 - Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
 - Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
 - Watch parties: play, pause and skip together, with voice chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
@@ -25,7 +27,8 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Library grids are window-virtualized: only the visible rows exist in the DOM.
 - Every image box has a fixed aspect ratio (no layout shift), images are lazy, decoded off the main thread, and requested at the size they are shown.
 - nginx caches Jellyfin images on disk, so posters load instantly after the first view.
-- No theme songs, background videos or animated backdrops.
+- No theme songs, background videos or animated backdrops. A trailer loads only when the mouse rests on a card.
+- "Because you watched" needs tags for the whole library (about 1 KB per title), so it is fetched once, and only when you scroll there or describe something in Search.
 - Pages are code split; the player and hls.js load only when you press play.
 
 ## Deploy (Docker)
