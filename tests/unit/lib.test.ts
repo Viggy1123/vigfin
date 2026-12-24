@@ -7,6 +7,7 @@ import { autoCap, capForNetwork, ORIGINAL, rememberCap, shortLabel, stepBelow } 
 import { recoverHls } from '../../src/lib/hlsErrors';
 import { inSeason, HOLIDAYS, nextHoliday } from '../../src/lib/holidays';
 import { closeMatches } from '../../src/lib/search';
+import { languageName, trackLabel } from '../../src/lib/tracks';
 
 const item = (o: Partial<Item>) => ({ Id: 'x', Name: 'x', Type: 'Movie', ...o }) as Item;
 
@@ -133,5 +134,23 @@ describe('stream recovery', () => {
     const { h, fail, error } = setup();
     error('net', 'x', false);
     expect(h.startLoad.mock.calls.length + fail.mock.calls.length).toBe(0);
+  });
+});
+
+describe('track names', () => {
+  const sub = (Index: number, DisplayTitle: string, more = {}) => ({ Index, Type: 'Subtitle', Language: 'eng', DisplayTitle, ...more });
+  it('drops file details that mean nothing to a viewer', () => {
+    expect(trackLabel(sub(2, 'English - Default - SUBRIP - External'))).toBe('English');
+    expect(trackLabel(sub(3, 'English - SDH - SUBRIP'))).toBe('English - SDH');
+  });
+  it('keeps them when two tracks would read the same', () => {
+    const all = [sub(2, 'English - SUBRIP'), sub(3, 'English - ASS')];
+    expect(all.map((s) => trackLabel(s, all))).toEqual(['English - SUBRIP', 'English - ASS']);
+  });
+  it('says when a track only has the foreign parts', () => {
+    expect(trackLabel(sub(4, 'English - Forced - SUBRIP', { IsForced: true }))).toBe('English (foreign parts only)');
+  });
+  it('spells out language codes', () => {
+    expect(['eng', 'fre', 'ger', 'und', undefined].map(languageName)).toEqual(['English', 'French', 'German', '', '']);
   });
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { session } from '../../api/jellyfin';
 import { seerr } from '../../api/seerr';
 import { useSeerrUser } from '../../lib/useSeerr';
@@ -27,6 +27,29 @@ function DRow({ id, title, fn, onFocus }: (typeof ROWS)[number] & { onFocus: (f:
   );
 }
 
+/** What you asked for, newest first, with where each request stands. */
+function Mine({ onFocus }: { onFocus: (f: Focused) => void }) {
+  const me = useSeerrUser();
+  const q = useQuery({ queryKey: ['seerr', 'requests', 'mine', me.data?.id], queryFn: () => seerr.requests(me.data!.id, 12), enabled: !!me.data });
+  const reqs = q.data?.results ?? [];
+  const details = useQueries({
+    queries: reqs.map((r) => {
+      const type = r.media.mediaType ?? r.type;
+      return { queryKey: ['seerr', type, r.media.tmdbId], queryFn: () => (type === 'tv' ? seerr.tvShow(r.media.tmdbId) : seerr.movie(r.media.tmdbId)), staleTime: 60 * 60_000 };
+    }),
+  });
+  // the same title can be asked for more than once (season by season)
+  const list = [...new Map(details.flatMap((d, i) => (d.data ? [[`${reqs[i].type}${d.data.id}`, { ...d.data, mediaType: reqs[i].media.mediaType ?? reqs[i].type }] as const] : []))).values()];
+  if (!list.length) return null;
+  return (
+    <Row id="mine" title="Your Requests" kind="poster">
+      {list.map((r) => (
+        <RequestableCard key={r.mediaType + r.id} r={r} fid={`mine:${r.mediaType}${r.id}`} onFocus={onFocus} />
+      ))}
+    </Row>
+  );
+}
+
 export default function Discover() {
   const me = useSeerrUser();
   if (me.isLoading) return <Spinner />;
@@ -46,6 +69,7 @@ function Rows() {
           {ROWS.map((r) => (
             <DRow key={r.id} {...r} onFocus={onFocus} />
           ))}
+          <Mine onFocus={onFocus} />
         </div>
       </div>
     </>

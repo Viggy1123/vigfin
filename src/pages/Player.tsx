@@ -18,6 +18,8 @@ import { tvBase } from '../lib/config';
 import { useBack } from '../lib/back';
 import { recoverHls } from '../lib/hlsErrors';
 import { refreshUserData } from '../lib/refresh';
+import { hasKeys } from '../lib/input';
+import { languageName, trackLabel } from '../lib/tracks';
 import { useTheme } from '../lib/theme';
 
 type WebkitVideo = HTMLVideoElement & {
@@ -29,15 +31,22 @@ type WebkitVideo = HTMLVideoElement & {
 };
 
 type Menu =
-  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'tv'
+  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'keys' | 'tv'
   // themed panels
   | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
 const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
 /** Track name; forced subtitles only carry foreign-language lines, so say so. */
-const trackLabel = (s: MediaStream) => {
-  const name = s.DisplayTitle ?? s.Language ?? `Track ${s.Index}`;
-  return s.Type === 'Subtitle' && isForced(s) ? `${name.replace(/\s*-\s*Forced/i, '')} (foreign parts only)` : name;
-};
+const SHORTCUTS = [
+  ['Space', 'Play or pause'],
+  ['← →', 'Back or forward 10 s'],
+  ['L', 'Forward 30 s'],
+  ['0 to 9', 'Jump to 0% to 90%'],
+  ['↑ ↓', 'Volume'],
+  ['M', 'Mute'],
+  ['C', 'Subtitles'],
+  ['F', 'Fullscreen'],
+  ['Esc', 'Leave'],
+];
 const SUB_SIZES = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 type SubSize = keyof typeof SUB_SIZES;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -378,6 +387,7 @@ export default function Player() {
     poke();
   }, [poke]);
 
+  const totalRef = useRef(0);
   const seekTo = useCallback(
     (t: number) => {
       const v = video.current;
@@ -449,6 +459,8 @@ export default function Player() {
       else if (e.key === 'ArrowDown') setVolume((v) => Math.max(0, v - 0.05));
       else if (e.key === 'm') setMuted((m) => !m);
       else if (e.key === 'f') fullscreen();
+      else if (/^[0-9]$/.test(e.key) && tag !== 'INPUT' && video.current?.duration) seekTo((totalRef.current * Number(e.key)) / 10);
+      else if (e.key === '?') setMenu((m) => (m === 'keys' ? null : 'keys'));
       else if (e.key === 'c') setMenu((m) => (m === 'subs' ? null : 'subs'));
       else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
         if (menu) setMenu(null);
@@ -458,7 +470,7 @@ export default function Player() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [toggle, seek, fullscreen, leave, poke, menu]);
+  }, [toggle, seek, seekTo, fullscreen, leave, poke, menu]);
 
   // favorite / watchlist from the player
   const setUserData = (ud: UserData) => qc.setQueryData<Item>(['item', id], (old) => (old ? { ...old, UserData: { ...old.UserData, ...ud } } : old));
@@ -649,6 +661,7 @@ export default function Player() {
     return () => setRemotePlayer(null);
   }, []);
   const totalDur = dur || (it?.RunTimeTicks ?? 0) / TICKS_PER_SEC;
+  totalRef.current = totalDur;
   const ends = totalDur ? new Date(Date.now() + ((totalDur - time) / speed) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   const title = it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)} · ${it.Name}` : `${it.Name}${it.ProductionYear ? ` (${it.ProductionYear})` : ''}`) : '';
   const outRes = video.current?.videoHeight ? `${video.current.videoHeight >= 2000 ? '4K' : `${video.current.videoHeight}p`}` : '';
@@ -720,7 +733,7 @@ export default function Player() {
         const on = kind === 'subs' ? subIdx === s.Index : audioIdx === s.Index;
         return (
           <button key={s.Index} className={`lang__opt ${on ? 'on' : ''}`} onClick={() => (kind === 'subs' ? chooseSub(s.Index) : chooseAudio(s.Index))}>
-            {trackLabel(s)}
+            {trackLabel(s, streams)}
           </button>
         );
       })}
@@ -1244,9 +1257,9 @@ export default function Player() {
         </div>
       )}
       {toast && <div className="player__toast">{toast}</div>}
-      {seg && SKIP_LABEL[seg.type] && (
+      {seg && !menu && SKIP_LABEL[seg.type] && (
         <button
-          className={`skipbtn ${ui || paused || menu ? 'skipbtn--up' : ''}`}
+          className={`skipbtn ${ui || paused ? 'skipbtn--up' : ''}`}
           onClick={() => (skipToNext ? goTo(upNext!.Id) : seekTo(seg.end))}
         >
           {skipToNext ? 'Next Episode' : SKIP_LABEL[seg.type]}
@@ -1260,12 +1273,12 @@ export default function Player() {
             <>
               <button className="pm__row" onClick={() => setMenu('subs')}>
                 <span>Subtitles</span>
-                <span className="pm__val">{subsOff ? 'Off' : (subs.find((x) => x.Index === subIdx)?.Language ?? 'On')}</span>
+                <span className="pm__val">{subsOff ? 'Off' : (languageName(subs.find((x) => x.Index === subIdx)?.Language) || 'On')}</span>
               </button>
               {audios.length > 1 && (
                 <button className="pm__row" onClick={() => setMenu('audio')}>
                   <span>Audio</span>
-                  <span className="pm__val">{audios.find((x) => x.Index === audioIdx)?.Language ?? ''}</span>
+                  <span className="pm__val">{languageName(audios.find((x) => x.Index === audioIdx)?.Language)}</span>
                 </button>
               )}
               <button className="pm__row" onClick={() => setMenu('aspect')}>
@@ -1287,6 +1300,12 @@ export default function Player() {
               <button className="pm__row" onClick={() => setMenu('info')}>
                 <span>Playback Info</span>
               </button>
+              {hasKeys && (
+                <button className="pm__row" onClick={() => setMenu('keys')}>
+                  <span>Keyboard Shortcuts</span>
+                  <span className="pm__val">?</span>
+                </button>
+              )}
             </>
           )}
           {menu !== 'settings' && menu !== 'subs' && menu !== 'audio' && menu !== 'tv' && (
@@ -1333,6 +1352,16 @@ export default function Player() {
               </button>
             </>
           )}
+          {menu === 'keys' && (
+            <div className="pm__info pm__keys">
+              {SHORTCUTS.map(([k, what]) => (
+                <div key={k}>
+                  <span>{what}</span>
+                  <kbd>{k}</kbd>
+                </div>
+              ))}
+            </div>
+          )}
           {menu === 'info' && (
             <div className="pm__info">
               <div><span>Play method</span><b>{method === 'DirectPlay' ? 'Direct play' : method === 'DirectStream' ? 'Direct stream (remux)' : 'Transcode'}</b></div>
@@ -1356,7 +1385,7 @@ export default function Player() {
               </button>
               {subs.map((s) => (
                 <button className={`pm__opt ${(subIdx === s.Index) ? 'on' : ''}`} key={s.Index} onClick={() => chooseSub(s.Index)}>
-                  {trackLabel(s)}
+                  {trackLabel(s, streams)}
                 </button>
               ))}
             </>
@@ -1366,7 +1395,7 @@ export default function Player() {
               <h3>Audio</h3>
               {audios.map((s) => (
                 <button className={`pm__opt ${(audioIdx === s.Index) ? 'on' : ''}`} key={s.Index} onClick={() => chooseAudio(s.Index)}>
-                  {trackLabel(s)}
+                  {trackLabel(s, streams)}
                 </button>
               ))}
             </>

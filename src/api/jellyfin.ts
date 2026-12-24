@@ -280,6 +280,8 @@ export const api = {
     }
     return map;
   },
+  /** Genre names used in a library (or everywhere). */
+  genres: (query: Query) => jf<{ Genres?: string[] }>('/Items/Filters', { query: { userId: uid(), ...query } }).then((r) => [...(r?.Genres ?? [])].sort((a, b) => a.localeCompare(b))),
   featured: (limit = 10) =>
     jf<ItemsResult>('/Items', {
       query: { userId: uid(), includeItemTypes: 'Movie,Series', recursive: true, sortBy: 'Random', limit, imageTypes: 'Backdrop,Logo', fields: `${FIELDS},Overview,Genres,OfficialRating,RunTimeTicks`, imageTypeLimit: 1 },

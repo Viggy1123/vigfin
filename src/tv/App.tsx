@@ -53,7 +53,7 @@ function Nav() {
     ...lib('tvshows', theme === 'disney' ? 'Series' : 'TV Shows'),
     ...(channels.data?.length ? [{ to: '/guide', label: 'Live TV' }] : []),
     { to: '/discover', label: 'Discover' },
-    { to: '/watchlist', label: theme === 'netflix' ? 'My List' : 'Watchlist' },
+    { to: '/watchlist', label: theme === 'netflix' ? 'My List' : 'My Stuff' },
     { to: '/settings', label: 'Settings' },
   ];
   return (
@@ -109,6 +109,7 @@ export function App() {
                 <Route path="/" element={<Home />} />
                 <Route path="/library/:id" element={<Library key={pathname} />} />
                 <Route path="/collection/:id" element={<Library key={pathname} />} />
+                <Route path="/person/:id" element={<Library key={pathname} />} />
                 <Route path="/watchlist" element={<Library key={pathname} />} />
                 <Route path="/item/:id" element={<Detail key={pathname} />} />
                 <Route path="/search" element={<Search />} />

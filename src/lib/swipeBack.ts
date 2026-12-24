@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
  * so scrubbing and double-tap seeking stay untouched.
  */
 const EDGE = 32;
-const NO_SWIPE = '.mediabar, .row__track, .holtiles, .aptray__row, .seek__bar, .volume__bar, input, textarea, select, [role="slider"], .pmenu, .ppanel, .sp, .im, .umenu, .eplist';
+const NO_SWIPE = '.letters, .mediabar, .row__track, .holtiles, .aptray__row, .seek__bar, .volume__bar, input, textarea, select, [role="slider"], .pmenu, .ppanel, .sp, .im, .umenu, .eplist';
 
 export function useSwipeBack() {
   const nav = useNavigate();
