@@ -25,9 +25,10 @@ final class AppTests: XCTestCase {
         XCTAssert(app.staticTexts["Server found"].waitForExistence(timeout: 30))
         let user = app.textFields["User"]
         user.tap()
-        user.typeText("ann")
+        user.typeText("ann\n") // return goes on to the password
         let password = app.secureTextFields["Password"]
-        password.tap()
+        let focused = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: password)
+        wait(for: [focused], timeout: 10)
         password.typeText("pw\n")
         // iOS offers to save the password, sometimes a while later, and that covers the app
         let ask = NSPredicate(format: "label == 'Not Now'")
@@ -56,7 +57,13 @@ final class AppTests: XCTestCase {
         let card = app.buttons[movie].firstMatch
         if !card.waitForExistence(timeout: 20) { XCTFail("No \(movie) in Movies: \(app.debugDescription)") }
         card.tap()
-        XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label == 'Play' OR label BEGINSWITH 'Resume at'")).firstMatch.waitForExistence(timeout: 20))
+    }
+
+    /// Another test may have left it halfway.
+    private func playFromStart() {
+        let again = app.buttons["Play from start"].firstMatch
+        (again.exists ? again : app.buttons["Play"].firstMatch).tap()
     }
 
     private func seconds() -> Int {
@@ -120,7 +127,7 @@ final class AppTests: XCTestCase {
     func testPlayMKV() {
         signIn()
         open(movie: "Ember Station")
-        app.buttons["Play"].firstMatch.tap()
+        playFromStart()
         plays(past: 3)
         // off shows the foreign parts only
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Foreign words'")).firstMatch.waitForExistence(timeout: 15))
@@ -148,13 +155,13 @@ final class AppTests: XCTestCase {
     func testPlayMP4AndTenBit() {
         signIn()
         open(movie: "The Long Winter")
-        app.buttons["Play"].firstMatch.tap()
+        playFromStart()
         plays(past: 3)
         close()
         XCTAssert(tab("Movies").waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         open(movie: "Northbound")
-        app.buttons["Play"].firstMatch.tap()
+        playFromStart()
         plays(past: 3)
         close()
     }

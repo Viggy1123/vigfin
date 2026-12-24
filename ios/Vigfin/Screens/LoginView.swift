@@ -8,6 +8,8 @@ struct LoginView: View {
     @State private var busy = false
     @State private var quick: Jellyfin.QuickConnect?
     @State private var quickAllowed = false
+    @FocusState private var typing: Field?
+    private enum Field { case user, password }
 
     var body: some View {
         @Bindable var app = app
@@ -21,8 +23,9 @@ struct LoginView: View {
                     Text(app.online ? "Server found" : app.looking ? "Looking for the server" : "No server answers at this address")
                 }
                 .font(.footnote).foregroundStyle(app.online ? Color(0x22C55E) : app.theme.muted)
-                field { TextField("User", text: $user).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled() }
-                field { SecureField("Password", text: $password).textContentType(.password).onSubmit(signIn) }
+                field { TextField("User", text: $user).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($typing, equals: .user).submitLabel(.next).onSubmit { typing = .password } }
+                field { SecureField("Password", text: $password).textContentType(.password).focused($typing, equals: .password).submitLabel(.go).onSubmit(signIn) }
                 if let problem { Text(problem).foregroundStyle(Color(0xFCA5A5)).font(.subheadline) }
                 Button(busy ? "Signing in..." : "Sign In", action: signIn).buttonStyle(PlayButtonStyle(filled: true)).disabled(user.isEmpty || busy)
                 if let quick {
