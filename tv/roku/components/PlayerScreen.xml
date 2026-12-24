@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="PlayerScreen" extends="BaseScreen">
   <script type="text/brightscript" uri="PlayerScreen.brs" />
+  <script type="text/brightscript" uri="controls.brs" />
+  <script type="text/brightscript" uri="tracks.brs" />
+  <script type="text/brightscript" uri="together.brs" />
+  <script type="text/brightscript" uri="clock.brs" />
   <script type="text/brightscript" uri="live.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="#000000" />
-    <Video id="video" width="1920" height="1080" />
+    <Video id="video" width="1920" height="1080" enableUI="false" />
     <Group id="info" visible="false">
       <Rectangle translation="[0,820]" width="1920" height="260" color="#000000CC" />
       <Poster id="logo" translation="[90,870]" width="220" height="130" loadDisplayMode="scaleToFit" />
@@ -12,10 +16,34 @@
       <Label id="line2" translation="[350,900]" width="1400" font="font:LargeBoldSystemFont" color="#F4F4F6" />
       <Label id="line3" translation="[350,975]" width="1400" font="font:SmallSystemFont" color="#A9A9B6" />
     </Group>
+    <Group id="osd" visible="false">
+      <Rectangle translation="[0,730]" width="1920" height="350" color="#000000B3" />
+      <Label id="ends" translation="[1130,756]" width="700" horizAlign="right" font="font:SmallSystemFont" color="#D5D5DE" />
+      <Label id="name" translation="[90,750]" width="1000" font="font:MediumBoldSystemFont" color="#F4F4F6" />
+      <Label id="episode" translation="[90,802]" width="1000" font="font:SmallSystemFont" color="#A9A9B6" />
+      <Label id="timeNow" translation="[90,866]" width="150" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+      <Label id="timeLeft" translation="[1680,866]" width="150" horizAlign="right" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+      <Rectangle id="track" translation="[250,880]" width="1420" height="8" color="#FFFFFF4D" />
+      <Rectangle id="fill" translation="[250,880]" width="0" height="8" color="#8B5CF6" />
+      <Rectangle id="dot" translation="[250,872]" width="10" height="24" color="#F4F4F6" />
+      <Group id="preview" visible="false">
+        <Rectangle id="previewEdge" translation="[-4,-4]" color="#F4F4F6" />
+        <Group id="previewClip">
+          <Poster id="sheet" />
+        </Group>
+      </Group>
+      <ButtonRow id="acts" translation="[90,945]" />
+    </Group>
     <ButtonRow id="skip" translation="[1540,880]" visible="false" />
     <Label id="note" translation="[210,480]" width="1500" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="#F4F4F6" />
+    <PartyView id="partyView" visible="false" />
+    <Menu id="menu" visible="false" />
     <Timer id="tick" duration="10" repeat="true" />
     <Timer id="hide" duration="5" />
     <Timer id="settle" duration="0.6" />
+    <Timer id="held" duration="0.25" repeat="true" />
+    <Timer id="jump" duration="0.8" />
+    <Timer id="sync" duration="0.25" repeat="true" />
+    <Timer id="start" />
   </children>
 </component>

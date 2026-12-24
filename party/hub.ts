@@ -18,8 +18,15 @@ interface User {
   id: string;
   name: string;
 }
+/** What the hub needs from a connection: a WebSocket, or a Line for devices without them. */
+interface Pipe {
+  readyState: number;
+  send(text: string): void;
+  close(code?: number): void;
+  terminate(): void;
+}
 interface Conn {
-  ws: WebSocket;
+  ws: Pipe;
   heard: number;
   room?: Room;
   member?: string;
@@ -27,6 +34,70 @@ interface Conn {
   tokens: number;
   talk: number;
   refilled: number;
+}
+
+/** How long a request on a line stays open when there is nothing to say. */
+const HOLD = 8000;
+const LINE_QUEUE_MAX = 500;
+
+/**
+ * A connection over plain web requests, for Roku, which has no secure WebSockets. The device always keeps one request
+ * open; it is answered as soon as there is something to tell, and the device asks again.
+ */
+class Line implements Pipe {
+  readyState = 1;
+  private queue: string[] = [];
+  private open?: http.ServerResponse;
+  private timer?: ReturnType<typeof setTimeout>;
+  private soon = false;
+
+  constructor(readonly id: string, private onClose: () => void) {}
+
+  send(text: string) {
+    this.queue.push(text);
+    if (this.queue.length > LINE_QUEUE_MAX) return this.terminate();
+    this.flush();
+  }
+  /** Keep this request until there is something to answer. A newer request replaces an older one, whose device gave up on it. */
+  hold(res: http.ServerResponse) {
+    this.answer();
+    this.open = res;
+    res.on('close', () => {
+      if (this.open === res) this.open = undefined;
+    });
+    this.timer = setTimeout(() => this.answer(), HOLD);
+    if (this.queue.length || this.readyState !== 1) this.flush();
+  }
+  /** Messages often come in twos and threes: put them in one answer. */
+  private flush() {
+    if (this.soon) return;
+    this.soon = true;
+    setImmediate(() => {
+      this.soon = false;
+      this.answer();
+    });
+  }
+  private answer() {
+    clearTimeout(this.timer);
+    const res = this.open;
+    this.open = undefined;
+    if (!res) return;
+    reply(res, 200, `{"line":"${this.id}","closed":${this.readyState !== 1},"messages":[${this.queue.join(',')}]}`);
+    this.queue = [];
+  }
+  close() {
+    if (this.readyState !== 1) return;
+    this.readyState = 3;
+    this.flush();
+    this.onClose();
+  }
+  terminate() {
+    this.close();
+  }
+}
+function reply(res: http.ServerResponse, status: number, body: string) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(body);
 }
 
 export interface HubOptions {
@@ -40,6 +111,7 @@ export interface HubOptions {
 export function createHub(o: HubOptions) {
   const rooms = new Map<string, Room>();
   const conns = new Set<Conn>();
+  const lines = new Map<string, { line: Line; conn: Conn }>();
   const known = new Map<string, { user: User; at: number }>();
   const guesses = new Map<string, { n: number; at: number }>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
@@ -206,21 +278,64 @@ export function createHub(o: HubOptions) {
   }
 
   wss.on('connection', (ws: WebSocket) => {
+    const c = add(ws);
+    ws.on('message', (d) => accept(c, String(d)));
+    ws.on('error', () => {});
+    ws.on('close', () => gone(c));
+  });
+  function add(ws: Pipe) {
     const c: Conn = { ws, heard: now(), tokens: 40, talk: 8, refilled: now() };
     conns.add(c);
-    ws.on('message', (d) => {
+    return c;
+  }
+  function accept(c: Conn, raw: string) {
+    try {
+      receive(c, raw);
+    } catch (e) {
+      log(`message failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  function gone(c: Conn) {
+    conns.delete(c);
+    if (c.room && c.member) c.room.drop(c.member);
+  }
+
+  /**
+   * POST /watch-party/line { line?, wait?, messages } passes messages on. Without `line` it opens a new one. With
+   * `wait` the answer is what the party has to say, as soon as there is something; without, it comes at once and empty.
+   */
+  function onLine(req: http.IncomingMessage, res: http.ServerResponse) {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (d: string) => {
+      raw += d;
+      if (raw.length > 16_384) req.destroy();
+    });
+    req.on('end', () => {
+      let b: { line?: unknown; wait?: unknown; messages?: unknown };
       try {
-        receive(c, String(d));
-      } catch (e) {
-        log(`message failed: ${e instanceof Error ? e.message : e}`);
+        b = JSON.parse(raw) ?? {};
+      } catch {
+        return reply(res, 400, '{}');
       }
+      let l = lines.get(String(b.line));
+      if (!l) {
+        // the service restarted, or the device was silent for too long: it has to say hello again
+        if (b.line) return reply(res, 410, '{}');
+        if (conns.size >= SOCKETS_MAX) return reply(res, 503, '{}');
+        const id = randomBytes(18).toString('base64url');
+        const line: Line = new Line(id, () => gone(conn));
+        const conn = add(line);
+        l = { line, conn };
+        lines.set(id, l);
+      }
+      const { line, conn } = l;
+      conn.heard = now();
+      if (Array.isArray(b.messages)) for (const m of b.messages.slice(0, 40)) if (line.readyState === 1) accept(conn, JSON.stringify(m));
+      if (b.wait) line.hold(res);
+      else reply(res, 200, '{}');
     });
-    ws.on('error', () => {});
-    ws.on('close', () => {
-      conns.delete(c);
-      if (c.room && c.member) c.room.drop(c.member);
-    });
-  });
+  }
 
   // ---------- keeping parties across restarts ----------
   let forgotten = false;
@@ -254,6 +369,8 @@ export function createHub(o: HubOptions) {
   const slow = setInterval(() => {
     const t = now();
     for (const c of conns) if (t - c.heard > SILENCE) c.ws.terminate();
+    // closed lines stay a little longer, so the device can still pick up why
+    for (const [id, l] of lines) if (l.line.readyState !== 1 && t - l.conn.heard > SILENCE) lines.delete(id);
     for (const r of rooms.values()) if (r.emptySince && t - r.emptySince > EMPTY_FOR) close(r);
     for (const [k, g] of guesses) if (t - g.at > 60_000) guesses.delete(k);
     save();
@@ -263,11 +380,10 @@ export function createHub(o: HubOptions) {
   function handle(req: http.IncomingMessage, res: http.ServerResponse): boolean {
     const path = (req.url ?? '').split('?')[0];
     if (!path.startsWith('/watch-party/')) return false;
-    const answer = (status: number, body: unknown) => {
-      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(body));
-    };
-    if (path === '/watch-party/health') return answer(200, { ok: true }), true;
+    const answer = (status: number, body: unknown) => reply(res, status, JSON.stringify(body));
+    // devices on a line also set their clock by this
+    if (path === '/watch-party/health') return answer(200, { ok: true, now: now() }), true;
+    if (path === '/watch-party/line' && req.method === 'POST') return onLine(req, res), true;
     const code = path.match(/^\/watch-party\/room\/(\d{6})$/)?.[1];
     if (!code && path !== '/watch-party/mine') return answer(404, {}), true;
     whois(req.headers.authorization?.match(/Token="([^"]*)"/)?.[1]).then(

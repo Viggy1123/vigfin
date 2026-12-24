@@ -17,7 +17,9 @@ sub api(method as string, path as string, callback as string, body = invalid as 
     task = CreateObject("roSGNode", "ApiTask")
     text = ""
     if body <> invalid then text = FormatJson(body)
-    task.request = { method: method, url: m.global.server + "/jf" + path, auth: authHeader(), body: text }
+    base = "/jf"
+    if Left(path, 1) <> "/" then base = "/" ' another service behind the same address
+    task.request = { method: method, url: m.global.server + base + path, auth: authHeader(), body: text }
     task.context = context
     if callback = ""
         ' nobody waits for the answer, and the screen may be closing: park it on the scene so it still gets sent
@@ -163,6 +165,6 @@ function toRow(title as string, items as object, kind as string) as object
     return row
 end function
 
-sub openScreen(name as string, params = {} as object)
-    m.top.open = { screen: name, params: params }
+sub openScreen(name as string, params = {} as object, replace = false as boolean)
+    m.top.open = { screen: name, params: params, replace: replace }
 end sub

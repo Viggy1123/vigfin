@@ -3,7 +3,7 @@
   <script type="text/brightscript" uri="HomeScreen.brs" />
   <children>
     <Backdrop id="bg" />
-    <Label id="clock" translation="[1580,50]" width="250" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" color="#F4F4F6" />
+    <Label id="clock" translation="[1580,190]" width="250" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" color="#F4F4F6" />
     <Timer id="tick" duration="5" repeat="true" />
     <ButtonRow id="menu" translation="[90,50]" />
     <Label id="title" translation="[90,190]" width="1100" font="font:LargeBoldSystemFont" color="#F4F4F6" />

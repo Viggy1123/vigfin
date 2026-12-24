@@ -12,6 +12,8 @@ sub init()
     server = reg.Read("server")
     if server = "" then server = "http://192.168.86.27:8097"
     m.global.addFields({ server: server, token: reg.Read("token"), userId: reg.Read("userId"), userName: reg.Read("userName"), deviceId: id })
+    m.global.addField("party", "node", false)
+    m.global.party = CreateObject("roSGNode", "Party")
     m.global.addField("session", "assocarray", true)
     m.global.observeField("session", "onSession")
     start()
@@ -27,6 +29,7 @@ end sub
 ' Any screen can sign in, sign out or change the server by setting m.global.session
 sub onSession()
     s = m.global.session
+    m.global.party.ask = { act: "leave" }
     reg = CreateObject("roRegistrySection", "vigfin")
     for each key in ["server", "token", "userId", "userName"]
         if s[key] <> invalid

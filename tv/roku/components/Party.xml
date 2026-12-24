@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The watch party this Roku is in. One for the whole app (m.global.party), so it survives changing screens and episodes. -->
+<component name="Party" extends="Node">
+  <script type="text/brightscript" uri="Party.brs" />
+  <script type="text/brightscript" uri="clock.brs" />
+  <interface>
+    <!-- "off", "connecting", "on" or "lost" (reconnecting; the last known state still counts) -->
+    <field id="status" type="string" value="off" />
+    <field id="me" type="string" />
+    <field id="info" type="assocarray" />
+    <field id="state" type="assocarray" />
+    <field id="members" type="array" />
+    <field id="offset" type="float" />
+    <!-- a chat message, reaction or something that happened, once -->
+    <field id="event" type="assocarray" alwaysNotify="true" />
+    <!-- why the party ended or could not be joined -->
+    <field id="over" type="string" alwaysNotify="true" />
+
+    <!-- what the screens ask for: { act: "create", item, seconds }, { act: "join", code }, { act: "leave" },
+         { act: "watching", on }, { act: "send", msg } or { act: "control", msg } -->
+    <field id="ask" type="assocarray" alwaysNotify="true" onChange="onAsk" />
+  </interface>
+  <children>
+    <Timer id="away" duration="0.5" />
+  </children>
+</component>

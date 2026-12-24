@@ -74,6 +74,10 @@ sub buttons()
             m.does.push("start")
         end if
     end if
+    if m.play <> invalid
+        list.push("Watch party")
+        m.does.push("party")
+    end if
     if u.Likes = true then list.push("✓ Watchlist") else list.push("+ Watchlist")
     m.does.push("list")
     if u.IsFavorite = true then list.push("✓ Favorite") else list.push("+ Favorite")
@@ -95,6 +99,8 @@ sub onAct()
         openScreen("PlayerScreen", { id: m.play.Id, start: startOf(m.play) })
     else if what = "start"
         openScreen("PlayerScreen", { id: m.play.Id, start: "0" })
+    else if what = "party"
+        openScreen("PlayerScreen", { id: m.play.Id, start: "0", party: true })
     else if what = "list"
         if m.item.UserData.Likes = true
             api("DELETE", "/UserItems/" + m.item.Id + "/Rating" + uid, "onToggled")

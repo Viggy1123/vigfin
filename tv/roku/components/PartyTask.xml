@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Keeps one watch party connection open over plain web requests (Roku has no secure WebSockets). -->
+<component name="PartyTask" extends="Task">
+  <script type="text/brightscript" uri="PartyTask.brs" />
+  <interface>
+    <!-- { server, hello }; hello.code and hello.member are filled in for reconnecting -->
+    <field id="request" type="assocarray" />
+    <!-- a message for the party -->
+    <field id="out" type="assocarray" alwaysNotify="true" />
+    <!-- { messages: [] } from the party -->
+    <field id="got" type="assocarray" alwaysNotify="true" />
+    <!-- milliseconds to add to this Roku's clock to get the server's -->
+    <field id="offset" type="float" />
+    <field id="lost" type="boolean" value="false" />
+    <!-- set when the first connection could not be made -->
+    <field id="failed" type="boolean" value="false" />
+  </interface>
+</component>

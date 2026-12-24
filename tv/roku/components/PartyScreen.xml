@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Join a watch party by code, or with one press when this account is already in one on another device. -->
+<component name="PartyScreen" extends="BaseScreen">
+  <script type="text/brightscript" uri="PartyScreen.brs" />
+  <script type="text/brightscript" uri="clock.brs" />
+  <children>
+    <Label translation="[90,120]" font="font:LargeBoldSystemFont" color="#F4F4F6" text="Watch party" />
+    <Label id="text" translation="[90,200]" width="1300" wrap="true" font="font:SmallSystemFont" color="#D5D5DE" />
+    <ButtonRow id="mine" translation="[90,310]" visible="false" />
+    <Label id="code" translation="[90,400]" font="font:LargeBoldSystemFont" color="#F4F4F6" />
+    <ButtonRow id="row0" translation="[90,520]" />
+    <ButtonRow id="row1" translation="[90,594]" />
+    <ButtonRow id="row2" translation="[90,668]" />
+    <ButtonRow id="row3" translation="[90,742]" />
+    <Label id="note" translation="[90,850]" width="1500" font="font:SmallBoldSystemFont" color="#FF9C9C" />
+    <Timer id="again" duration="5" repeat="true" />
+  </children>
+</component>
