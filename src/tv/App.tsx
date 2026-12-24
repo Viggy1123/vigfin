@@ -6,6 +6,8 @@ import { live } from '../api/livetv';
 import { useAuth } from '../lib/auth';
 import { useRemoteControl } from '../lib/remote';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { onPartyEvent, resumeParty } from '../lib/party';
+import { showMessage } from '../lib/remote';
 import { RemoteMessage } from '../components/RemoteMessage';
 import { useTheme, type ThemeId } from '../lib/theme';
 import { focusEl, useFocusMemory } from './focus';
@@ -23,6 +25,7 @@ const DiscoverDetail = lazy(() => import('./pages/DiscoverDetail'));
 const Guide = lazy(() => import('./pages/Guide'));
 const Live = lazy(() => import('./pages/Live'));
 const Player = lazy(() => import('./pages/Player'));
+const Party = lazy(() => import('./pages/Party'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 const BRAND: Record<ThemeId, string> = { vig: "Vig's Server", netflix: "VIG'S", apple: "Vig's TV", prime: "Vig's Server", disney: "Vig's+" };
@@ -54,6 +57,7 @@ function Nav() {
     ...(channels.data?.length ? [{ to: '/guide', label: 'Live TV' }] : []),
     { to: '/discover', label: 'Discover' },
     { to: '/watchlist', label: theme === 'netflix' ? 'My List' : 'Watchlist' },
+    { to: '/party', label: 'Watch Party' },
     { to: '/settings', label: 'Settings' },
   ];
   return (
@@ -82,6 +86,10 @@ export function App() {
   const [leaving, setLeaving] = useState(false);
   useFocusMemory();
   useRemoteControl(!!session);
+  useEffect(() => {
+    resumeParty();
+    return onPartyEvent((e) => e.type === 'over' && showMessage('Watch party', e.why, 6000));
+  }, []);
   // Back: deeper pages go back, Home first returns to the menu bar, then offers to exit
   useKeys((a) => {
     if (a !== 'back') return false;
@@ -117,6 +125,7 @@ export function App() {
                 <Route path="/guide" element={<Guide />} />
                 <Route path="/live/:id" element={<Live />} />
                 <Route path="/play/:id" element={<Player key={pathname} />} />
+                <Route path="/party" element={<Party />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

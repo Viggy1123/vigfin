@@ -5,6 +5,7 @@ import { api, backdropImage, endsAt, episodeLabel, imageUrl, logoImage, posterIm
 import { LandscapeCard, PosterCard } from '../components/Cards';
 import { BCheck, IBookmark, ICheck, IHeart, IPlay, IStar } from '../components/Icons';
 import { Img } from '../components/Img';
+import { PartyStart } from '../components/PartyStart';
 import { LibraryProviders } from '../components/Providers';
 import { Row } from '../components/Row';
 import { ErrorState, Spinner } from '../components/Status';
@@ -54,6 +55,7 @@ function Actions({ item, playId, resumeTicks }: { item: Item; playId?: string; r
           From start
         </button>
       )}
+      <PartyStart item={playId} className="iconbtn iconbtn--lg" />
       <button className="iconbtn iconbtn--lg" title={u.Played ? 'Mark unwatched' : 'Mark watched'} onClick={() => toggle.mutate('played')}>
         <ICheck on={u.Played} />
       </button>

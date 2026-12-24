@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api, backdropImage, endsAt, episodeLabel, imageUrl, logoImage, runtime, yearRange, type Item } from '../../api/jellyfin';
 import { useUserDataToggle } from '../../pages/ItemPage';
 import { useAutoFocus } from '../focus';
-import { BCheck, ICheck, IEye, IHeart, IPlay, IPlus } from '../../components/Icons';
+import { usePartyStart } from '../../components/PartyStart';
+import { BCheck, ICheck, IEye, IHeart, IParty, IPlay, IPlus } from '../../components/Icons';
 import { ItemCard, Logo, Pic, Row, Spinner } from '../ui';
 
 export default function Detail() {
@@ -20,6 +21,7 @@ export default function Detail() {
 function Body({ item, next }: { item: Item; next?: Item }) {
   const nav = useNavigate();
   const toggle = useUserDataToggle(item);
+  const party = usePartyStart();
   const u = item.UserData ?? {};
   const series = item.Type === 'Series';
   const seriesId = series ? item.Id : item.Type === 'Episode' ? item.SeriesId : undefined;
@@ -76,6 +78,12 @@ function Body({ item, next }: { item: Item; next?: Item }) {
               {playable && !!at && (
                 <button className="btn" onClick={() => play(playable)}>
                   From start
+                </button>
+              )}
+              {playable && (
+                <button className="btn" onClick={() => party.start(playable.Id)}>
+                  <IParty />
+                  Watch party
                 </button>
               )}
               <button className={`btn ${u.Likes ? 'btn--on' : ''}`} onClick={() => toggle.mutate('watch')}>

@@ -5,15 +5,19 @@ import { api, episodeLabel, JF, TICKS_PER_SEC, type MediaStream } from '../../ap
 import { getPlayback, measureNetwork, reportProgress, reportStart, reportStopped, stopEncoding, type PlaybackPlan } from '../../api/playback';
 import { Captions } from '../../components/Captions';
 import { firstRequest, isBurned, isForced, listedSubs, offTrack, rememberSub, startingSub, subsAreOff } from '../../lib/subtitles';
-import { INextEp, IPause, IPlay } from '../../components/Icons';
+import { PartyOverlay } from '../../components/PartyOverlay';
+import { INextEp, IParty, IPause, IPlay } from '../../components/Icons';
 import { fmt, Thumb, useTrickplay } from '../../components/SeekBar';
 import { autoCap, capForNetwork, LADDER, ORIGINAL, rememberCap, shortLabel, stepBelow } from '../../lib/autoQuality';
 import { refreshUserData } from '../../lib/refresh';
 import { markUnplayable } from '../../api/playback';
 import { setRemotePlayer } from '../../lib/remote';
 import { ensureFocus, focusEl } from '../focus';
+import { createParty, endParty, isHost, leaveParty, send } from '../../lib/party';
+import { usePartyPlayer } from '../../lib/usePartyPlayer';
+import { REACTIONS } from '../../../party/protocol';
 import { useBack, useKeys } from '../keys';
-import { keepScreenOn } from '../platform';
+import { keepScreenOn, nativeHls } from '../platform';
 import { attachStream } from '../stream';
 import { clock, Menu, type MenuOption } from '../ui';
 
@@ -44,7 +48,7 @@ export default function Player() {
   const [err, setErr] = useState('');
   const [ui, setUi] = useState(true);
   const [toast, setToast] = useState('');
-  const [menu, setMenu] = useState<null | 'subs' | 'audio' | 'quality' | 'speed' | 'episodes'>(null);
+  const [menu, setMenu] = useState<null | 'subs' | 'audio' | 'quality' | 'speed' | 'episodes' | 'party' | 'react'>(null);
   const [streams, setStreams] = useState<MediaStream[]>([]);
   const [audio, setAudio] = useState<number>();
   const [sub, setSub] = useState(-1);
@@ -55,6 +59,17 @@ export default function Player() {
   const hide = useRef(0);
   const cur = useRef({ audio, sub, quality, menu });
   cur.current = { audio, sub, quality, menu };
+
+  const party = usePartyPlayer(video, id, {
+    canNudge: () => !nativeHls,
+    background: false,
+    onRate: (r) => {
+      setSpeed(r);
+      if (video.current) video.current.playbackRate = r;
+    },
+  });
+  const { seek: partySeek, loadAt: partyLoadAt } = party;
+  const goTo = (to: string) => void (party.next(to) || nav(`/play/${to}`, { replace: true }));
 
   const item = useQuery({ queryKey: ['item', id], queryFn: () => api.item(id) });
   const it = item.data;
@@ -114,6 +129,8 @@ export default function Player() {
       const v = video.current;
       if (!v) return;
       const me = ++gen.current;
+      const joinAt = partyLoadAt(); // in a watch party: open it where the others are
+      if (joinAt != null) pos.current = joinAt / TICKS_PER_SEC;
       const from = pos.current;
       const cap = o.cap ?? cur.current.quality ?? autoCap();
       setBusy(true);
@@ -157,7 +174,7 @@ export default function Player() {
         if (me === gen.current) setErr(e instanceof Error ? e.message : 'Playback failed');
       }
     },
-    [id, report],
+    [id, report, partyLoadAt],
   );
 
   useEffect(() => {
@@ -220,10 +237,10 @@ export default function Player() {
     if (!v) return;
     const to = Math.max(0, Math.min(t, (v.duration || Infinity) - 1));
     net.current.seekAt = performance.now();
-    v.currentTime = to;
+    if (!partySeek(to)) v.currentTime = to;
     pos.current = to;
     setTime(to);
-  }, []);
+  }, [partySeek]);
   const commit = () => {
     const s = scrubRef.current;
     if (!s) return;
@@ -247,12 +264,13 @@ export default function Player() {
   const toggle = (to?: 'play' | 'pause') => {
     const v = video.current;
     if (!v) return;
+    if (to === 'play' ? party.play() : to === 'pause' ? party.pause() : party.toggle()) return poke();
     if (to === 'play' || (!to && v.paused)) v.play().catch(() => {});
     else v.pause();
     poke();
   };
   const skip = () => {
-    if (goNext && upNext) nav(`/play/${upNext.Id}`, { replace: true });
+    if (goNext && upNext) goTo(upNext.Id);
     else if (seg) seekTo(seg.end);
   };
 
@@ -301,7 +319,7 @@ export default function Player() {
     else if (c.command === 'Unpause') toggle('play');
     else if (c.command === 'Stop') back();
     else if (c.command === 'Seek' && c.seekTicks !== undefined) seekTo(c.seekTicks / TICKS_PER_SEC);
-    else if (c.command === 'NextTrack' && upNext) nav(`/play/${upNext.Id}`, { replace: true });
+    else if (c.command === 'NextTrack' && upNext) goTo(upNext.Id);
   };
   useEffect(() => {
     setRemotePlayer((c) => remote.current?.(c));
@@ -378,15 +396,36 @@ export default function Player() {
         on: s === speed,
         pick: () => {
           setMenu(null);
+          if (party.rate(s)) return;
           setSpeed(s);
           if (video.current) video.current.playbackRate = s;
         },
       })),
     }),
+    react: () => ({ title: 'React', options: REACTIONS.map((e) => ({ label: e, pick: () => (setMenu(null), send({ t: 'react', e })) })) }),
+    party: () => ({
+      title: party.active ? `Party code ${code}` : 'Watch party',
+      options: party.active
+        ? [
+            { label: 'Send a reaction', pick: () => setMenu('react') },
+            { label: 'Leave party', pick: () => (setMenu(null), leaveParty()) },
+            ...(isHost(party.party) ? [{ label: 'End for everyone', pick: () => (setMenu(null), endParty()) }] : []),
+          ]
+        : [
+            { label: 'Start a party from here', pick: startParty },
+            { label: 'Join with a code', pick: () => nav('/party') },
+          ],
+    }),
     episodes: () => ({
       title: it?.ParentIndexNumber !== undefined ? `Season ${it.ParentIndexNumber}` : 'Episodes',
-      options: list.map((e) => ({ label: `${e.IndexNumber ?? ''}. ${e.Name}`, on: e.Id === id, pick: () => (e.Id === id ? setMenu(null) : nav(`/play/${e.Id}`, { replace: true })) })),
+      options: list.map((e) => ({ label: `${e.IndexNumber ?? ''}. ${e.Name}`, on: e.Id === id, pick: () => (e.Id === id ? setMenu(null) : goTo(e.Id)) })),
     }),
+  };
+  const code = party.party.info.code;
+  const startParty = () => {
+    setMenu(null);
+    video.current?.pause();
+    createParty(id, pos.current).catch((e: Error) => say(e.message || "The watch party couldn't start."));
   };
   const shown = scrub ?? time;
   const pct = total ? Math.min(1, shown / total) : 0;
@@ -430,7 +469,8 @@ export default function Player() {
           window.clearTimeout(net.current.stallTimer);
         }}
         onSeeked={() => setBusy(false)}
-        onEnded={() => (upNext ? nav(`/play/${upNext.Id}`, { replace: true }) : back())}
+        onCanPlay={(e) => e.currentTarget.paused && setBusy(false)}
+        onEnded={() => (upNext ? goTo(upNext.Id) : party.ended() || back())}
       />
       {busy && !err && <div className="spin" />}
       {err && (
@@ -440,6 +480,16 @@ export default function Player() {
         </div>
       )}
       {toast && <div className="toast">{toast}</div>}
+      {party.active && <PartyOverlay player={party} chat />}
+      {party.active && !party.party.state.started && (
+        <div className="pinvite">
+          <p>Friends join with this code</p>
+          <b>
+            {code.slice(0, 3)} {code.slice(3)}
+          </b>
+          <p>in Vigfin under Watch Party. Press play when everyone is here.</p>
+        </div>
+      )}
       <div className={`osd ${show ? 'osd--in' : ''}`}>
         <p className="osd__time">
           <b>{clock(Date.now())}</b>
@@ -472,11 +522,15 @@ export default function Player() {
               {paused ? 'Play' : 'Pause'}
             </button>
             {upNext && (
-              <button className="btn" onClick={() => nav(`/play/${upNext.Id}`, { replace: true })}>
+              <button className="btn" onClick={() => goTo(upNext.Id)}>
                 <INextEp />
                 Next episode
               </button>
             )}
+            <button className="btn" onClick={() => setMenu('party')}>
+              <IParty />
+              Party
+            </button>
             {list.length > 1 && (
               <button className="btn" onClick={() => setMenu('episodes')}>
                 Episodes

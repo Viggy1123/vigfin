@@ -5,7 +5,7 @@ import { api } from '../api/jellyfin';
 import { useAuth } from '../lib/auth';
 import { classicUrl } from '../lib/classic';
 import { useTheme } from '../lib/theme';
-import { IBookmark, IDownload, IEpisodes, IHeart } from './Icons';
+import { IBookmark, IDownload, IEpisodes, IHeart, IParty } from './Icons';
 
 const I = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -129,6 +129,9 @@ export function UserMenu() {
                 </>
               )}
               <div className="umenu__sep" />
+              <Link to="/party" className="umenu__item" onClick={() => setOpen(false)}>
+                <IParty /> Watch Party
+              </Link>
               <button className="umenu__item" onClick={() => setQc(true)}>
                 <I d={ICONS.qc} /> Quick Connect
               </button>
