@@ -2,6 +2,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join } from 'node:path';
 import { createHub } from '../../party/hub';
+import { createSmart } from '../../smart/smart';
 
 // A small stand-in for Jellyfin, Seerr and nginx, so the built app can be tested without a real server.
 // It answers only what the app asks for, and remembers every request.
@@ -155,7 +156,7 @@ export async function startServer() {
       res.writeHead(r.status ?? 200, { 'Content-Type': 'application/json' });
       return res.end(r.json === undefined ? '' : JSON.stringify(r.json));
     }
-    if (hub.handle(req, res)) return;
+    if (hub.handle(req, res) || smart.handle(req, res)) return;
     if (url.pathname === '/config.json') return res.end('{}');
     const tv = url.pathname.startsWith('/tv/');
     const file = join(DIST, url.pathname);
@@ -168,6 +169,7 @@ export async function startServer() {
   const port = (server.address() as { port: number }).port;
   // the real watch party service, asking this stand-in who people are
   const hub = createHub({ jellyfin: `http://127.0.0.1:${port}/jf` });
+  const smart = createSmart({ jellyfin: `http://127.0.0.1:${port}/jf`, seerr: `http://127.0.0.1:${port}/seerr` });
   let reachable = true;
   server.on('upgrade', (req, socket, head) => (reachable ? hub.upgrade(req, socket, head) : socket.destroy()));
 

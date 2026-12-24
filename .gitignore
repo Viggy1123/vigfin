@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-party
+dist-smart
 *.local
 .env
 out

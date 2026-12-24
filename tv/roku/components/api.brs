@@ -25,6 +25,8 @@ sub api(method as string, path as string, callback as string, body = invalid as 
         r.auth = ""
         r.cookie = m.global.seerr
         r.wait = 10000
+    else if Left(path, 6) = "smart/"
+        r.cookie = m.global.seerr ' it asks both services
     end if
     task.request = r
     task.context = context

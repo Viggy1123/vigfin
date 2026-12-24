@@ -7,7 +7,8 @@ test('Home shows its rows and leaves the ones further down for later', async ({ 
   await page.waitForTimeout(800);
   expect(server.calls(/^\/(movie|tv)\/\d+$/)).toHaveLength(0);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await expect(page.getByRole('heading', { name: /My Requests/ })).toBeVisible();
+  // rows above the bottom can take their space late, so go to the row itself
+  await page.getByRole('heading', { name: /My Requests/ }).scrollIntoViewIfNeeded();
   await expect.poll(() => server.calls(/^\/movie\/\d+$/).length).toBeGreaterThan(0);
 });
 

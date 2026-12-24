@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { api, type Item } from '../api/jellyfin';
-import { seerr } from '../api/seerr';
+import { seerr, type SeerrDetails } from '../api/seerr';
 
 const KEY = 'vigfin.trailers';
 /** Only a mouse can hover. */
@@ -33,6 +33,10 @@ export async function trailersOf(it: Item): Promise<string[]> {
   const tmdb = full?.ProviderIds?.Tmdb;
   if (!tmdb || (full.Type !== 'Movie' && full.Type !== 'Series')) return [];
   const d = await (full.Type === 'Movie' ? seerr.movie(tmdb) : seerr.tvShow(tmdb)).catch(() => null);
-  const videos = (d?.relatedVideos ?? []).filter((v) => v.site === 'YouTube');
+  return d ? seerrTrailers(d) : [];
+}
+
+export function seerrTrailers(d: SeerrDetails): string[] {
+  const videos = (d.relatedVideos ?? []).filter((v) => v.site === 'YouTube');
   return [...videos.filter((v) => v.type === 'Trailer'), ...videos.filter((v) => v.type === 'Teaser')].slice(0, 3).map((v) => v.key);
 }

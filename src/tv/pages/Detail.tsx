@@ -6,6 +6,8 @@ import { useUserDataToggle } from '../../pages/ItemPage';
 import { useAutoFocus } from '../focus';
 import { usePartyStart } from '../../components/PartyStart';
 import { BCheck, ICheck, IEye, IHeart, IParty, IPlay, IPlus } from '../../components/Icons';
+import { TrailerScreen } from '../TrailerScreen';
+import { trailersOf } from '../../lib/trailers';
 import { ItemCard, Logo, Pic, Row, Spinner } from '../ui';
 
 export default function Detail() {
@@ -29,6 +31,9 @@ function Body({ item, next }: { item: Item; next?: Item }) {
   const at = target?.UserData?.PlaybackPositionTicks;
   const similar = useQuery({ queryKey: ['similar', item.Id], queryFn: () => api.similar(item.Id) });
   const seasons = useQuery({ queryKey: ['seasons', seriesId], queryFn: () => api.seasons(seriesId!), enabled: !!seriesId });
+  // the button only shows when there is something to play
+  const trailer = useQuery({ queryKey: ['trailer', seriesId ?? item.Id], queryFn: () => trailersOf(item), staleTime: 60 * 60_000, retry: false });
+  const [watching, setWatching] = useState(false);
   const [picked, setPicked] = useState<string>();
   const list = seasons.data?.Items ?? [];
   const season = picked ?? (series ? next?.SeasonId : item.SeasonId) ?? list.find((s) => (s.IndexNumber ?? 0) > 0)?.Id ?? list[0]?.Id;
@@ -85,6 +90,11 @@ function Body({ item, next }: { item: Item; next?: Item }) {
                 <button className="btn" onClick={() => party.start(playable.Id)}>
                   <IParty />
                   Watch party
+                </button>
+              )}
+              {!!trailer.data?.length && (
+                <button className="btn" onClick={() => setWatching(true)}>
+                  Trailer
                 </button>
               )}
               <button className={`btn ${u.Likes ? 'btn--on' : ''}`} onClick={() => toggle.mutate('watch')}>
@@ -156,6 +166,7 @@ function Body({ item, next }: { item: Item; next?: Item }) {
           )}
         </div>
       </div>
+      {watching && <TrailerScreen ids={trailer.data!} onClose={() => setWatching(false)} />}
     </div>
   );
 }

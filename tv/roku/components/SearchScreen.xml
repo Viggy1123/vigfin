@@ -3,7 +3,8 @@
   <script type="text/brightscript" uri="SearchScreen.brs" />
   <children>
     <MiniKeyboard id="kb" translation="[90,120]" />
-    <Label id="note" translation="[760,140]" width="1060" font="font:MediumSystemFont" color="#A9A9B6" text="Type to search your library" />
+    <Label id="note" translation="[760,140]" width="1060" font="font:MediumSystemFont" color="#A9A9B6" wrap="true" text="Type a title, or describe it, like: 90s heist movies" />
+    <Label id="fits" translation="[760,62]" width="1060" font="font:SmallBoldSystemFont" color="#A9A9B6" />
     <MarkupGrid id="grid" translation="[760,120]" itemComponentName="Card" itemSize="[222,409]" itemSpacing="[31,26]" numColumns="4" numRows="2" vertFocusAnimationStyle="fixedFocus" />
     <Timer id="wait" duration="0.5" />
   </children>

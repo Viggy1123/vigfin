@@ -62,6 +62,12 @@ export function focusEl(el: HTMLElement) {
   reveal(el);
 }
 
+/** After something above changed size: slides the page so the focused card is where it was. */
+export function settle() {
+  const el = document.activeElement as HTMLElement | null;
+  if (el?.closest('[data-scroll]')) reveal(el);
+}
+
 const byFid = (fid: string) => items(document.body).find((e) => e.dataset.fid === fid);
 
 function defaultFocus(): HTMLElement | null {
