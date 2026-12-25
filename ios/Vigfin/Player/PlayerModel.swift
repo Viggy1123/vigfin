@@ -193,6 +193,7 @@ final class PlayerModel: NSObject {
         waiting = true
         let old = plan
         var o = Playback.Options(startTicks: Int64(position * ticksPerSecond))
+        o.runtime = item.runTimeTicks
         o.audio = audio ?? self.audio
         // the first time, let the server pick; -1 asks for none
         o.subtitle = subtitle ?? (old != nil || UserDefaults.standard.string(forKey: "subtitles") == "off" ? self.subtitle : nil)
@@ -257,7 +258,7 @@ final class PlayerModel: NSObject {
         let i = AVPlayerItem(asset: asset)
         i.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak i] s in
             guard let self, let i, player.currentItem === i else { return }
-            if s == .failed { failed(i) }
+            if s == .failed { NSLog("VIGTRACE item failed %@", String(describing: i.error)); failed(i) }
             if s == .readyToPlay {
                 if let startAt, startAt > 1 {
                     i.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) { [weak self] _ in

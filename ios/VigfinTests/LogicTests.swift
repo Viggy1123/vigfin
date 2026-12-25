@@ -31,6 +31,14 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Subtitles.label(all[0]), "English")
     }
 
+    func testLeavesNoTinyLastPiece() {
+        XCTAssertNil(Playback.segmentLength(for: 1_800_000_000))
+        XCTAssertNil(Playback.segmentLength(for: 1_820_000_000))
+        XCTAssertEqual(Playback.segmentLength(for: 1_800_210_000), 7)
+        XCTAssertEqual(Playback.segmentLength(for: 1_830_210_000), 6)
+        XCTAssertNil(Playback.segmentLength(for: nil))
+    }
+
     func testReadsSubtitleFiles() {
         let file = "WEBVTT\n\nRegion: id:subtitle width:80%\n\n00:00:01.000 --> 00:00:02.500 region:subtitle line:90%\nHello <i>there</i>\nsecond &amp; line\n\n1\n01:00:03.000 --> 01:00:04.000\n{\\an8}Up here\n"
         XCTAssertEqual(WebVTT.parse(file), [Cue(start: 1, end: 2.5, text: "Hello there\nsecond & line", top: false), Cue(start: 3603, end: 3604, text: "Up here", top: true)])

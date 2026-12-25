@@ -26,7 +26,7 @@ enum Playback {
 
     private static let av1 = VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
 
-    static func profile(live: Bool = false, systemSubtitles: Bool = false) -> [String: Any] {
+    static func profile(live: Bool = false, systemSubtitles: Bool = false, segment: Int? = nil) -> [String: Any] {
         let video = ["hevc", "h264"]
         let direct = (video + (av1 ? ["av1"] : [])).joined(separator: ",")
         var transcoding: [[String: Any]] = [[
@@ -34,6 +34,7 @@ enum Playback {
             "AudioCodec": "aac,ac3,eac3", "MaxAudioChannels": "6", "MinSegments": 1, "BreakOnNonKeyFrames": true,
             "EnableSubtitlesInManifest": systemSubtitles,
         ]]
+        if let segment { transcoding[0]["SegmentLength"] = segment }
         if live {
             // for live TV Jellyfin only looks at MPEG-TS profiles
             transcoding.insert(["Container": "ts", "Type": "Video", "Protocol": "hls", "Context": "Streaming", "VideoCodec": "h264", "AudioCodec": "aac",
@@ -55,7 +56,21 @@ enum Playback {
         ]
     }
 
+    /// How long the pieces of a stream should be. The server's last piece is broken when less than a moment is left
+    /// for it (it holds an earlier part of the video, and the player stops as soon as it has loaded that far), so
+    /// this picks a length that leaves a proper one. nil is the server's own choice.
+    static func segmentLength(for ticks: Int64?) -> Int? {
+        guard let ticks, ticks > 0 else { return nil }
+        let left = { (length: Int) in ticks % (Int64(length) * Int64(ticksPerSecond)) }
+        let fine = { (length: Int) in left(length) == 0 || Double(left(length)) >= ticksPerSecond }
+        // the server takes 3 seconds when it encodes and 6 when it copies
+        if fine(3), fine(6) { return nil }
+        return [6, 5, 4, 7, 8, 9].first(where: fine)
+    }
+
     struct Options {
+        /// The length of the video.
+        var runtime: Int64?
         var startTicks: Int64 = 0
         var audio: Int?
         var subtitle: Int?
@@ -81,7 +96,7 @@ enum Playback {
         let picked = o.audio != nil || o.subtitle != nil
         var body: [String: Any] = [
             "UserId": uid,
-            "DeviceProfile": profile(systemSubtitles: o.systemSubtitles),
+            "DeviceProfile": profile(systemSubtitles: o.systemSubtitles, segment: segmentLength(for: o.runtime)),
             "StartTimeTicks": o.startTicks,
             "MaxStreamingBitrate": o.maxBitrate,
             "EnableDirectPlay": !o.avoidDirect && !o.reencode && !o.systemSubtitles,
@@ -99,6 +114,7 @@ enum Playback {
         guard let source = info.mediaSources.first else { throw NotPlayable() }
         let session = info.playSessionId ?? ""
 
+        NSLog("VIGTRACE plan reencode=%@ avoid=%@ %@", "\(o.reencode)", "\(o.avoidDirect)", source.transcodingUrl?.replacing(/ApiKey=[^&]*/, with: "") ?? "direct")
         if let path = source.transcodingUrl {
             guard let url = server.url(path, base: o.base) else { throw NotReachable() }
             return PlaybackPlan(url: url, direct: false, transcoding: path.contains(/TranscodeReasons=[^&]*(Video|Bitrate|Subtitle)/), systemSubtitles: o.systemSubtitles, playSessionId: session, source: source)
