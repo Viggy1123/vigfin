@@ -59,7 +59,7 @@ enum Playback {
     /// How long the pieces of a stream should be. The server's last piece is broken when less than a moment is left
     /// for it (it holds an earlier part of the video, and the player stops as soon as it has loaded that far), so
     /// this picks a length that leaves a proper one. nil is the server's own choice.
-    static func segmentLength(for ticks: Int64?) -> Int? {
+    nonisolated static func segmentLength(for ticks: Int64?) -> Int? {
         guard let ticks, ticks > 0 else { return nil }
         let left = { (length: Int) in ticks % (Int64(length) * Int64(ticksPerSecond)) }
         let fine = { (length: Int) in left(length) == 0 || Double(left(length)) >= ticksPerSecond }
