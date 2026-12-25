@@ -73,6 +73,8 @@ final class PlayerModel: NSObject {
     @ObservationIgnored private var lastReport = Date.distantPast
     @ObservationIgnored private var loadedAt = Date.distantPast
     @ObservationIgnored private var stalls: [Date] = []
+    /// When the stream broke off lately.
+    @ObservationIgnored private var breaks: [Date] = []
     @ObservationIgnored private var measuring = false
     @ObservationIgnored private var captionTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
@@ -137,7 +139,7 @@ final class PlayerModel: NSObject {
             self?.player.play()
         }.store(in: &watchers)
         center.publisher(for: AVPlayer.rateDidChangeNotification, object: player).sink { n in
-            NSLog("VIGTRACE rate \(String(describing: (n.object as? AVPlayer)?.rate)) \(n.userInfo ?? [:]) \(Thread.callStackSymbols.dropFirst(3).prefix(14).joined(separator: " | "))")
+            NSLog("VIGTRACE rate \(String(describing: (n.object as? AVPlayer)?.rate)) \(n.userInfo ?? [:]) \((n.object as? AVPlayer)?.currentTime().seconds ?? -1)")
         }.store(in: &watchers)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in self?.report(.progress) }.store(in: &watchers)
         ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
@@ -277,6 +279,11 @@ final class PlayerModel: NSObject {
         }.store(in: &itemWatchers)
         let center = NotificationCenter.default
         center.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.ended() }.store(in: &itemWatchers)
+        center.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self, weak i] n in
+            let e = n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            NSLog("VIGTRACE failed %@ %@", String(describing: e), (i?.errorLog()?.events ?? []).map { "\($0.errorStatusCode) \($0.errorDomain) \($0.errorComment ?? "") \($0.uri ?? "")" }.joined(separator: " | "))
+            self?.broke(e)
+        }.store(in: &itemWatchers)
         center.publisher(for: AVPlayerItem.playbackStalledNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.stalled() }.store(in: &itemWatchers)
         player.replaceCurrentItem(with: i)
     }
@@ -296,8 +303,23 @@ final class PlayerModel: NSObject {
         }
     }
 
+    /// The stream stopped halfway, for a lost connection or a server that gave up on it: go on from the same spot.
+    private func broke(_ e: Error?) {
+        guard !isLive, !isOffline else {
+            error = isLive ? "The channel stopped. Try again in a moment." : "This download can't be played. Delete it and download it again."
+            return
+        }
+        breaks = breaks.filter { Date.now.timeIntervalSince($0) < 120 } + [.now]
+        if breaks.count > 3 {
+            error = e?.localizedDescription ?? "The video stopped loading."
+        } else {
+            Task { await load() }
+        }
+    }
+
     func retry() {
         error = nil
+        breaks = []
         tries = Tries()
         Task { isLive ? await loadChannel() : await load() }
     }

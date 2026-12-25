@@ -56,6 +56,7 @@ jobs:
           ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
           xcrun simctl bootstatus "$ID" -b | tail -1
           xcrun simctl spawn "$ID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "VIGTRACE" OR (process == "Vigfin" AND eventMessage CONTAINS[c] "interruption")' | cut -c1-1500 | tail -80 || true
+          grep -vE "MediaEncoder: |Saving system|Setting cache" "$RUNNER_TEMP/jellyfin.log" | cut -c1-700 | tail -110
       - name: Pictures in the log (while building this)
         if: always()
         run: |
