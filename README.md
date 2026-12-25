@@ -18,6 +18,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Watch parties: play, pause and skip together, with voice chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
 - Arrow-key / remote navigation for TV browsers
 - TV apps for Roku, Samsung, LG, Android TV, Google TV, Fire TV and (experimental) Vizio: see [docs/tv.md](docs/tv.md)
+- iPhone and iPad app with downloads, Picture in Picture, lock screen controls and AirPlay: see [docs/ios.md](docs/ios.md)
 
 ## Why it is smooth
 
