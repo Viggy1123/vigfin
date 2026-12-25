@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type LivePlan } from '../../api/livetv';
+import { channelLogo, chNum, closeChannel, live, openChannel, programImage, programSub, type LivePlan } from '../../api/livetv';
 import { useBack, useKeys } from '../keys';
 import { keepScreenOn } from '../platform';
 import { attachStream } from '../stream';
@@ -10,6 +10,12 @@ import { clock } from '../ui';
 const ms = (s: string) => new Date(s).getTime();
 /** Let someone run through channels before the server starts encoding one. */
 const SETTLE = 500;
+/** The "up next" card shows in the last 2 minutes of a program, like a cable network's next-up bumper. */
+const SOON = 120_000;
+const mmss = (t: number) => {
+  const s = Math.max(0, Math.ceil(t / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 export default function Live() {
   const { id = '' } = useParams();
@@ -32,9 +38,18 @@ export default function Live() {
     queryFn: () => live.programs([id], new Date(), new Date(Date.now() + 6 * 3_600_000)).then((ps) => ps.filter((p) => p.ChannelId === id)),
     refetchInterval: 60_000,
   });
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
   const cur = progs.data?.find((p) => ms(p.StartDate) <= now && ms(p.EndDate) > now);
   const next = progs.data?.find((p) => ms(p.StartDate) >= (cur ? ms(cur.EndDate) : now));
+
+  const left = cur ? ms(cur.EndDate) - now : Infinity;
+  const near = left <= SOON + 15_000;
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), near ? 1000 : 15_000);
+    return () => window.clearInterval(t);
+  }, [near]);
+  const upNext = next && left <= SOON && state !== 'tuning' && !err ? next : undefined;
+  const upArt = upNext && programImage(upNext, 360);
 
   const poke = useCallback(() => {
     setUi(true);
@@ -124,6 +139,18 @@ export default function Live() {
         onPlay={() => setPaused(false)}
       />
       {state === 'wait' && !err && <div className="spin" />}
+      {upNext && (
+        <div className="upnext" key={upNext.Id}>
+          {upArt && <img src={upArt} alt="" />}
+          <div>
+            <p className="upnext__lbl">
+              Up next <span>in {mmss(ms(upNext.StartDate) - now)}</span>
+            </p>
+            <h2>{upNext.Name}</h2>
+            <p className="meta">{[programSub(upNext), clock(ms(upNext.StartDate))].filter(Boolean).join('  ·  ')}</p>
+          </div>
+        </div>
+      )}
       <div className={`osd ${show ? 'osd--in' : ''}`}>
         <div className="osd__bottom live">
           {logo && <img src={logo} alt="" className="live__logo" />}
