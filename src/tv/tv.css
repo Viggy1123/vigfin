@@ -225,6 +225,13 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .live__next { color: var(--muted); margin-top: 0.6rem; }
 .live__hint { color: var(--muted); }
 .bar--live { position: relative; display: block; left: 0; right: 0; bottom: 0; width: 34rem; margin-top: 0.9rem; }
+.upnext { position: absolute; z-index: 5; right: 4rem; top: 4rem; display: flex; align-items: center; gap: 1.4rem; width: 40rem; padding: 1.1rem 1.6rem 1.1rem 1.1rem; border-radius: 1rem; background: #0b0b10e8; box-shadow: 0 1rem 3rem #000a; animation: upnext-in 0.45s ease-out both; }
+.upnext img { width: 11rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.6rem; flex: none; background: var(--bg3); }
+.upnext > div { min-width: 0; }
+.upnext h2 { margin: 0.2rem 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upnext__lbl { margin: 0; color: var(--accent); font-size: 1rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.upnext__lbl span { color: var(--muted); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; margin-left: 0.4rem; }
+@keyframes upnext-in { from { opacity: 0; transform: translateY(-1rem); } to { opacity: 1; transform: none; } }
 
 /* message sent from the Jellyfin dashboard */
 .rmsg { position: fixed; z-index: 40; right: 3rem; top: 3rem; max-width: 34rem; padding: 1.2rem 1.6rem; border-radius: 0.9rem; background: var(--bg3); }

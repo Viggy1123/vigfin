@@ -2,16 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
-import { channelLogo, chNum, closeChannel, live, openChannel, programSub, type LivePlan, type Program } from '../api/livetv';
+import { channelLogo, chNum, closeChannel, live, openChannel, programImage, programSub, type LivePlan, type Program } from '../api/livetv';
 import { useBack } from '../lib/back';
 import { recoverHls } from '../lib/hlsErrors';
-import { IBack, IChevDown, IChevUp, IFull, IPause, IPlay } from '../components/Icons';
+import { IBack, IChevDown, IChevUp, IClose, IFull, IPause, IPlay } from '../components/Icons';
 import { Spinner } from '../components/Status';
 
 // Full-screen live channel player: channel up/down (buttons, arrow keys, swipe), now/next info, back to the guide.
 
 const fmtTime = (d: string) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const ms = (s: string) => new Date(s).getTime();
+const clock = (t: number) => {
+  const s = Math.max(0, Math.ceil(t / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const SOON = 120_000; // the "up next" card shows in the last 2 minutes of a program
 
 export default function LiveTv() {
   const { id = '' } = useParams();
@@ -34,6 +39,9 @@ export default function LiveTv() {
   const [flash, setFlash] = useState('');
   const [now, setNow] = useState(Date.now);
   const hideT = useRef<number | undefined>(undefined);
+  const [intro, setIntro] = useState(''); // channel id whose ident is showing
+  const introFor = useRef('');
+  const [skipped, setSkipped] = useState(''); // "up next" card the viewer closed
 
   const channels = useQuery({ queryKey: ['live', 'channels'], queryFn: live.channels, staleTime: 60_000 });
   const list = channels.data ?? [];
@@ -47,10 +55,21 @@ export default function LiveTv() {
   const cur: Program | undefined = progs.data?.find((p) => ms(p.StartDate) <= now && ms(p.EndDate) > now);
   const next: Program | undefined = progs.data?.find((p) => ms(p.StartDate) >= (cur ? ms(cur.EndDate) : now));
 
+  const left = cur ? ms(cur.EndDate) - now : Infinity;
+  const soon = !!next && left <= SOON;
+  const near = left <= SOON + 15_000;
+  // tick every second while the "up next" countdown is (nearly) on screen, otherwise every 15s
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 15_000);
+    const t = window.setInterval(() => setNow(Date.now()), near ? 1000 : 15_000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [near]);
+
+  // channel ident: once per tune-in, when the picture first appears, like a network bumper
+  useEffect(() => {
+    if (!intro) return;
+    const t = window.setTimeout(() => setIntro(''), 3600);
+    return () => window.clearTimeout(t);
+  }, [intro]);
 
   const poke = useCallback(() => {
     setUi(true);
@@ -82,6 +101,8 @@ export default function LiveTv() {
     setTuning(true);
     setProg(0);
     setSlow(false);
+    setIntro('');
+    introFor.current = '';
     step.current = { floor: 0, ceil: 0.3, t0: Date.now() };
     poke();
     (async () => {
@@ -184,6 +205,9 @@ export default function LiveTv() {
   const touchY = useRef<number | null>(null);
   const pct = cur ? Math.min(1, (now - ms(cur.StartDate)) / (ms(cur.EndDate) - ms(cur.StartDate))) : 0;
   const logo = ch && channelLogo(ch, 52);
+  const bigLogo = ch && channelLogo(ch, 160);
+  const nextArt = next && programImage(next, 320);
+  const showNext = soon && next && skipped !== next.Id && !tuning && !error;
 
   return (
     <div
@@ -203,7 +227,12 @@ export default function LiveTv() {
         ref={video}
         playsInline
         autoPlay
-        onPlaying={() => (setLoading(false), setPaused(false), setTuning(false))}
+        onPlaying={() => {
+          setLoading(false);
+          setPaused(false);
+          setTuning(false);
+          if (introFor.current !== id) (introFor.current = id), setIntro(id);
+        }}
         onWaiting={() => setLoading(true)}
         onPause={() => setPaused(true)}
         onPlay={() => setPaused(false)}
@@ -226,6 +255,43 @@ export default function LiveTv() {
         </div>
       )}
       {flash && <div className="lplayer__flash">{flash}</div>}
+
+      {/* faint network bug in the corner while the controls are hidden */}
+      {logo && !tuning && !error && <img className="lplayer__bug" src={logo} alt="" />}
+
+      {intro === id && ch && (
+        <div className="lplayer__ident" aria-live="polite" key={id}>
+          {bigLogo ? <img src={bigLogo} alt="" /> : <b className="lplayer__identnum">{chNum(ch)}</b>}
+          <div className="lplayer__identtxt">
+            <span>
+              {chNum(ch)} · {ch.Name}
+            </span>
+            {cur && <strong>{cur.Name}</strong>}
+            {cur && <small>Until {fmtTime(cur.EndDate)}</small>}
+          </div>
+        </div>
+      )}
+
+      {showNext && next && (
+        <div className="lplayer__upnext" role="status" key={next.Id}>
+          {nextArt && <img src={nextArt} alt="" loading="lazy" />}
+          <div className="lplayer__upnexttxt">
+            <span className="lplayer__upnextlbl">
+              Up next <em>in {clock(ms(next.StartDate) - now)}</em>
+            </span>
+            <strong>{next.Name}</strong>
+            <small>{[programSub(next), fmtTime(next.StartDate)].filter(Boolean).join(' · ')}</small>
+          </div>
+          <button
+            className="lplayer__upnextx"
+            aria-label="Hide up next"
+            onClick={(e) => (e.stopPropagation(), setSkipped(next.Id))}
+          >
+            <IClose />
+          </button>
+          <i className="lplayer__upnextbar" style={{ transform: `scaleX(${Math.max(0, Math.min(1, 1 - left / SOON))})` }} />
+        </div>
+      )}
 
       <div className="lplayer__ui">
         <div className="lplayer__top">
@@ -252,7 +318,7 @@ export default function LiveTv() {
             ) : (
               <h1 className="lplayer__title">{ch?.Name ?? 'Live TV'}</h1>
             )}
-            {next && (
+            {next && !showNext && (
               <p className="lplayer__next">
                 Up next at {fmtTime(next.StartDate)}: {next.Name}
               </p>
