@@ -25,6 +25,9 @@ for (const [name, type, folder] of [['Movies', 'movies', 'movies'], ['Shows', 't
   const options = { PathInfos: [{ Path: `${media}/${folder}` }], EnableInternetProviders: false, TypeOptions: ['Movie', 'Series', 'Season', 'Episode'].map((Type) => ({ Type, MetadataFetchers: [], ImageFetchers: ['Screen Grabber'] })) };
   await call(`/Library/VirtualFolders?name=${name}&collectionType=${type}&refreshLibrary=false`, 'POST', { LibraryOptions: options });
 }
+// the films are shorter than what the server keeps a spot for
+const config = await call('/System/Configuration');
+await call('/System/Configuration', 'POST', { ...config, MinResumeDurationSeconds: 60 });
 let scanned = 0;
 const all = await until('the library', async () => {
   // one scan for both, and again if the server dropped it
