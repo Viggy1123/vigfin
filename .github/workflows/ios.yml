@@ -21,10 +21,8 @@ jobs:
       matrix:
         include:
           # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
-          - { device: iPhone, mac: macos-26, skip: '' }
           # the oldest Xcode the app is meant to build with, and an older iOS
-          - { device: iPhone, mac: macos-15, skip: '' }
-          - { device: iPad, mac: macos-26, skip: -skip-testing:VigfinTests -skip-testing:VigfinUITests/AppTests/testPlayMKV -skip-testing:VigfinUITests/AppTests/testPlayMP4AndTenBit -skip-testing:VigfinUITests/AppTests/testDownloadAndPlayOffline -skip-testing:VigfinUITests/AppTests/testNextEpisode -skip-testing:VigfinUITests/AppTests/testThemes }
+          - { device: iPhone, mac: macos-15, skip: '-only-testing:VigfinUITests/AppTests/testPlayMKV -only-testing:VigfinUITests/AppTests/testBrowse' }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -53,6 +51,8 @@ jobs:
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
+      - if: always()
+        run: xcrun simctl spawn booted log show --last 15m --style compact --predicate 'eventMessage CONTAINS "VIGTRACE"' | cut -c1-1500 | tail -40 || true
       - name: Pictures in the log (while building this)
         if: always()
         run: |

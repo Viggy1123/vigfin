@@ -136,6 +136,9 @@ final class PlayerModel: NSObject {
                   let raw = n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt, AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume) else { return }
             self?.player.play()
         }.store(in: &watchers)
+        center.publisher(for: AVPlayer.rateDidChangeNotification, object: player).sink { n in
+            NSLog("VIGTRACE rate \(String(describing: (n.object as? AVPlayer)?.rate)) \(n.userInfo ?? [:]) \(Thread.callStackSymbols.dropFirst(3).prefix(14).joined(separator: " | "))")
+        }.store(in: &watchers)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in self?.report(.progress) }.store(in: &watchers)
         ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { self?.tick(t.seconds) }
@@ -311,7 +314,7 @@ final class PlayerModel: NSObject {
         if playing, Date.now.timeIntervalSince(lastReport) > 10 { report(.progress) }
     }
 
-    func toggle() { playing ? player.pause() : player.play() }
+    func toggle() { NSLog("VIGTRACE toggle"); playing ? player.pause() : player.play() }
 
     func seek(to t: Double) {
         let t = max(0, duration > 0 ? min(t, duration - 1) : t)

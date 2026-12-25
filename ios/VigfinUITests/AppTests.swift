@@ -104,7 +104,10 @@ final class AppTests: XCTestCase {
         shot("2-movie")
         tab("TV").tap()
         app.buttons["Glass Harbor"].firstMatch.tap()
-        XCTAssert(app.staticTexts["1. Low Tide"].waitForExistence(timeout: 20))
+        XCTAssert(app.staticTexts["Next up: S1:E1 Low Tide"].waitForExistence(timeout: 20))
+        // below the edge of a small screen, where rows don't exist yet
+        if !app.staticTexts["1. Low Tide"].waitForExistence(timeout: 3) { app.swipeUp() }
+        XCTAssert(app.staticTexts["1. Low Tide"].waitForExistence(timeout: 10))
         shot("3-show")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -134,6 +137,7 @@ final class AppTests: XCTestCase {
         _ = seconds()
         app.buttons["Audio & Subtitles"].tap()
         XCTAssert(app.buttons["English"].firstMatch.waitForExistence(timeout: 5))
+        shot("tracks")
         app.buttons["English"].firstMatch.tap()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'English line'")).firstMatch.waitForExistence(timeout: 20))
         _ = seconds()
