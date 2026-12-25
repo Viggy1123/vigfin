@@ -77,3 +77,35 @@ struct RoundButtonStyle: ButtonStyle {
             .scaleEffect(c.isPressed ? 0.92 : 1)
     }
 }
+
+private struct SolidTabBar: ViewModifier {
+    @Environment(AppModel.self) private var app
+    func body(content: Content) -> some View {
+        // iOS 26 has its own glass bar
+        if #available(iOS 26, *) { content } else {
+            content.toolbarBackground(app.theme.bar, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
+        }
+    }
+}
+
+/// For pages that start with a big picture: the bar is see-through on the picture and gets a background and a title below it.
+private struct PictureBar: ViewModifier {
+    let title: String
+    let past: Bool
+    private var background: Visibility { if #available(iOS 26, *) { .hidden } else { past ? .visible : .hidden } }
+    func body(content: Content) -> some View {
+        content
+            .ignoresSafeArea(edges: .top)
+            .navigationTitle(past ? title : "")
+            .toolbarBackground(background, for: .navigationBar)
+    }
+}
+
+extension View {
+    func solidTabBar() -> some View { modifier(SolidTabBar()) }
+    func pictureBar(_ title: String, past: Bool) -> some View { modifier(PictureBar(title: title, past: past)) }
+    /// On the picture at the top of the page: tells when it has been scrolled away.
+    func watchPast(_ past: Binding<Bool>) -> some View {
+        onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 110 } action: { past.wrappedValue = $0 }
+    }
+}

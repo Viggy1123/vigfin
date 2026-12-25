@@ -12,6 +12,7 @@ struct ItemView: View {
     @State private var season: String?
     @State private var episodes: [Item] = []
     @State private var full = false
+    @State private var past = false
     @State private var message: String?
 
     private var toPlay: Item? { item.isSeries ? start : item }
@@ -19,7 +20,7 @@ struct ItemView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header
+                header.watchPast($past)
                 VStack(alignment: .leading, spacing: 16) {
                     facts
                     actions
@@ -39,8 +40,7 @@ struct ItemView: View {
             }
             .padding(.bottom, 30)
         }
-        .ignoresSafeArea(edges: .top)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .pictureBar(item.name, past: past)
         .alert(message ?? "", isPresented: Binding { message != nil } set: { if !$0 { message = nil } }) {}
         .task(id: app.changes) { await load() }
         .task(id: Pick(season: season, changes: app.changes)) { await loadEpisodes() }

@@ -124,6 +124,7 @@ struct TitleView: View {
     @State private var details: SeerrDetails?
     @State private var failed = false
     @State private var asking = false
+    @State private var past = false
     @State private var busy = false
     @State private var message: String?
 
@@ -132,8 +133,7 @@ struct TitleView: View {
             if let d = details { page(d) }
         }
         .overlay { if details == nil { if failed { Notice(title: "Can't load this title") { Task { await load() } } } else { ProgressView() } } }
-        .ignoresSafeArea(edges: .top)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .pictureBar(details?.label ?? name, past: past)
         .task { await load() }
         .sheet(isPresented: $asking) { if let d = details { SeasonSheet(details: d) { request($0) } } }
         .alert(message ?? "", isPresented: Binding { message != nil } set: { if !$0 { message = nil } }) {}
@@ -146,6 +146,7 @@ struct TitleView: View {
                 .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.3), .init(color: app.theme.background, location: 1)], startPoint: .top, endPoint: .bottom) }
                 .clipped()
                 .overlay(alignment: .bottomLeading) { Text(d.label).font(.system(size: 32, weight: .heavy)).lineLimit(3).minimumScaleFactor(0.6).padding(.horizontal, 16) }
+                .watchPast($past)
             VStack(alignment: .leading, spacing: 16) {
                 FlowRow(spacing: 12) {
                     Text(d.year)

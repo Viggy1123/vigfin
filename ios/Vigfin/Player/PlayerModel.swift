@@ -138,9 +138,6 @@ final class PlayerModel: NSObject {
                   let raw = n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt, AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume) else { return }
             self?.player.play()
         }.store(in: &watchers)
-        center.publisher(for: AVPlayer.rateDidChangeNotification, object: player).sink { n in
-            NSLog("VIGTRACE rate \(String(describing: (n.object as? AVPlayer)?.rate)) \(n.userInfo ?? [:]) \((n.object as? AVPlayer)?.currentTime().seconds ?? -1)")
-        }.store(in: &watchers)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in self?.report(.progress) }.store(in: &watchers)
         ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { self?.tick(t.seconds) }
@@ -258,7 +255,7 @@ final class PlayerModel: NSObject {
         let i = AVPlayerItem(asset: asset)
         i.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak i] s in
             guard let self, let i, player.currentItem === i else { return }
-            if s == .failed { NSLog("VIGTRACE item failed %@", String(describing: i.error)); failed(i) }
+            if s == .failed { failed(i) }
             if s == .readyToPlay {
                 if let startAt, startAt > 1 {
                     i.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) { [weak self] _ in
@@ -280,9 +277,8 @@ final class PlayerModel: NSObject {
         }.store(in: &itemWatchers)
         let center = NotificationCenter.default
         center.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.ended() }.store(in: &itemWatchers)
-        center.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self, weak i] n in
+        center.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self] n in
             let e = n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-            NSLog("VIGTRACE failed %@ %@", String(describing: e), (i?.errorLog()?.events ?? []).map { "\($0.errorStatusCode) \($0.errorDomain) \($0.errorComment ?? "") \($0.uri ?? "")" }.joined(separator: " | "))
             self?.broke(e)
         }.store(in: &itemWatchers)
         center.publisher(for: AVPlayerItem.playbackStalledNotification, object: i).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.stalled() }.store(in: &itemWatchers)
@@ -337,7 +333,7 @@ final class PlayerModel: NSObject {
         if playing, Date.now.timeIntervalSince(lastReport) > 10 { report(.progress) }
     }
 
-    func toggle() { NSLog("VIGTRACE toggle"); playing ? player.pause() : player.play() }
+    func toggle() { playing ? player.pause() : player.play() }
 
     func seek(to t: Double) {
         let t = max(0, duration > 0 ? min(t, duration - 1) : t)

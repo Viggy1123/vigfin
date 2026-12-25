@@ -51,7 +51,6 @@ struct MainTabs: View {
             }
             page(.downloads, "Downloads", "arrow.down.circle") { DownloadsView() }
         }
-        .toolbarBackground(app.theme.bar, for: .tabBar)
         .onChange(of: app.looking) { _, looking in
             // nothing but downloads works without the server
             if !looking, !app.online { tab = .downloads }
@@ -60,6 +59,7 @@ struct MainTabs: View {
 
     private func page(_ t: Tab, _ name: String, _ icon: String, @ViewBuilder _ content: () -> some View) -> some View {
         Page(content: content())
+            .solidTabBar()
             .tabItem { Label(name, systemImage: icon) }
             .tag(t)
     }

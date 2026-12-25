@@ -23,8 +23,9 @@ jobs:
       matrix:
         include:
           # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
-          # the oldest Xcode the app is meant to build with, and an older iOS
+          # macos-15 has the oldest Xcode the app is meant to build with, and is the one that gets a Mac soonest
           - { device: iPhone, mac: macos-15, skip: '' }
+          - { device: iPad, mac: macos-15, skip: '-only-testing:VigfinUITests/AppTests/testBrowse' }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -53,13 +54,6 @@ jobs:
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
-      - if: always()
-        run: |
-          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
-          xcrun simctl bootstatus "$ID" -b | tail -1
-          xcrun simctl spawn "$ID" log show --last 40m --style compact --predicate 'eventMessage CONTAINS "VIGTRACE" OR (process == "Vigfin" AND eventMessage CONTAINS[c] "interruption")' | cut -c1-1500 | tail -160 || true
-          grep -m1 "Jellyfin version" "$RUNNER_TEMP/jellyfin.log" || true
-          grep -vE "MediaEncoder: |Saving system|Setting cache" "$RUNNER_TEMP/jellyfin.log" | cut -c1-700 | tail -60
       - name: Pictures in the log (while building this)
         if: always()
         run: |

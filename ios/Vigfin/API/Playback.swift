@@ -114,7 +114,6 @@ enum Playback {
         guard let source = info.mediaSources.first else { throw NotPlayable() }
         let session = info.playSessionId ?? ""
 
-        NSLog("VIGTRACE plan reencode=%@ avoid=%@ %@", "\(o.reencode)", "\(o.avoidDirect)", source.transcodingUrl?.replacing(/ApiKey=[^&]*/, with: "") ?? "direct")
         if let path = source.transcodingUrl {
             guard let url = server.url(path, base: o.base) else { throw NotReachable() }
             return PlaybackPlan(url: url, direct: false, transcoding: path.contains(/TranscodeReasons=[^&]*(Video|Bitrate|Subtitle)/), systemSubtitles: o.systemSubtitles, playSessionId: session, source: source)
