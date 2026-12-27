@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # ---- serve ----
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 RUN apk add --no-cache nodejs
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
