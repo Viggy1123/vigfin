@@ -66,7 +66,7 @@ export function Login() {
     <div className="login">
       <div className="login__glow" aria-hidden />
       <form className="login__card" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width={44} height={44} className="login__logo" />
+        <img src="/icon.svg?v=2" alt="" width={44} height={44} className="login__logo" />
         <h1>Please sign in</h1>
         {info.data?.ServerName && <p className="login__server">{info.data.ServerName}</p>}
         <label>
