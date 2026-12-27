@@ -67,7 +67,7 @@ export function PartyQueue({ party, me }: { party: Party; me?: string }) {
           {party.queue.map((e, i) => (
             <Entry key={e.id} e={e} i={i} last={i === party.queue.length - 1} free={on && free} mine={on && (free || e.user === me)} />
           ))}
-          {!party.queue.length && <p className="pp__ev">Nothing yet. What you add here plays by itself after this one.</p>}
+          {!party.queue.length && <p className="pp__ev">{party.state.item ? 'Nothing yet. What you add here plays by itself after this one.' : 'No ideas yet. Find something above, then press play next to it.'}</p>}
           {!!party.queue.length && !isHost(party) && !free && <p className="pp__ev">The host decides the order.</p>}
         </div>
       )}

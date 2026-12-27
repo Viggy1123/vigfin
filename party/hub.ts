@@ -184,6 +184,9 @@ export function createHub(o: HubOptions) {
     return room;
   }
 
+  /** A party can also begin with nothing picked. */
+  const okItem = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{0,64}$/.test(s);
+
   async function hello(c: Conn, m: Hello) {
     if (m.v !== PROTOCOL) return refuse(c, 'version');
     let user: User | null;
@@ -196,7 +199,7 @@ export function createHub(o: HubOptions) {
     if (!user) return refuse(c, 'auth');
     let room: Room;
     if (m.create) {
-      if (typeof m.create.item !== 'string' || !/^[\w-]{1,64}$/.test(m.create.item)) return refuse(c, 'gone');
+      if (!okItem(m.create.item)) return refuse(c, 'gone');
       if (rooms.size >= ROOMS_MAX) return refuse(c, 'limit');
       room = open(user, { item: m.create.item, pos: m.create.pos });
     } else {
@@ -463,7 +466,7 @@ export function createHub(o: HubOptions) {
         const okTime = Number.isFinite(at) && at > now() - 60_000 && at < now() + PLAN_AHEAD;
         if (path === '/watch-party/plan') {
           if (req.method !== 'POST') return answer(405, {});
-          if (!okTime || typeof b.item !== 'string' || !/^[\w-]{1,64}$/.test(b.item)) return answer(400, {});
+          if (!okTime || !okItem(b.item)) return answer(400, {});
           if (rooms.size >= ROOMS_MAX || mine.filter((r) => r.info.startsAt && r.info.host === user.id).length >= PLANS_MAX) return answer(409, {});
           return answer(200, open(user, { item: b.item, pos: 0, startsAt: at }).summary(user.id));
         }

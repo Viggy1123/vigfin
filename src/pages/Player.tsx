@@ -1393,8 +1393,8 @@ export default function Player() {
                 </>
               ) : (
                 <>
-                  <p className="pm__none">Your party is watching something else.</p>
-                  <button className="pm__opt" onClick={() => nav(`/play/${party.party.state.item}`, { replace: true })}>
+                  <p className="pm__none">{party.party.state.item ? 'Your party is watching something else.' : "Your party hasn't picked anything yet."}</p>
+                  <button className="pm__opt" onClick={() => nav(party.party.state.item ? `/play/${party.party.state.item}` : '/party', { replace: true })}>
                     Back to the party
                   </button>
                   <button className="pm__opt" onClick={() => (setMenu(null), control({ t: 'item', item: id, from: party.party.state.item, pos: pos.current / TICKS_PER_SEC }))}>

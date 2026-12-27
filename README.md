@@ -72,6 +72,7 @@ Vigfin signs in to Seerr with your Jellyfin username and password (`/api/v1/auth
 Friends with an account on the server watch the same thing in step, wherever they are, with chat and reactions.
 
 - Start: open a movie or episode, press the two-people button and choose Start now (or use the same button in the player). It opens paused; press play when everyone is in.
+- Without a movie yet: open Watch Party in the menu and press Start a party (or plan one). People join, chat and talk, add ideas to Up next, and pick one together. Everyone who came to watch goes to the video by itself.
 - Plan: choose Plan it for later instead. Friends get an invite page with a countdown, can say they are coming, and can put it in their calendar. Vigfin reminds them 15 minutes before. It starts by itself once the host is there; if the host is late, anyone can press play.
 - Up next: everyone can add movies and shows from the panel next to the video, or from any poster's menu. The queue plays before the next episode does.
 - Voice chat: press Join voice chat in the panel, for up to 8 people. V mutes (or talks, with push to talk on). The movie gets quieter while others talk. Each person's volume is under the faces at the top.

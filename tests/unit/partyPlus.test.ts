@@ -91,6 +91,35 @@ describe('queue', () => {
   });
 });
 
+describe('nothing picked yet', () => {
+  const lobby = (startsAt?: number) => new Room('123456', { user: 'ann', name: 'Ann' }, { item: '', pos: 0, startsAt }, () => t, () => `id${++n}`, () => {});
+  it('has nothing to play until something is picked, which then waits for everyone, paused', () => {
+    const room = lobby();
+    const ann = join(room, 'ann', false);
+    const bob = join(room, 'bob', false);
+    for (const c of [{ t: 'play' }, { t: 'seek', pos: 5 }, { t: 'ended', item: '', pos: 0 }] as const) room.command(ann, c);
+    expect(room.state).toMatchObject({ item: '', phase: 'paused', started: false, epoch: 1 });
+    room.queueAdd(bob, ['m2', 'm3'], false);
+    room.command(ann, { t: 'next', id: room.queue[1].id });
+    expect(room.state).toMatchObject({ item: 'm3', phase: 'paused', started: false });
+    expect(room.queue.map((e) => e.item)).toEqual(['m2']);
+    room.watching(ann, true);
+    room.watching(bob, true);
+    room.status(ann, 'ready', room.state.epoch, 0);
+    room.command(ann, { t: 'play' });
+    expect(room.state).toMatchObject({ phase: 'waiting', waitingFor: [bob] });
+    room.status(bob, 'ready', room.state.epoch, 0);
+    expect(room.state.phase).toBe('playing');
+  });
+  it('a planned one becomes a normal lobby when its time comes', () => {
+    const room = lobby(t + 60_000);
+    join(room, 'ann', false);
+    run(room, 61_000);
+    expect(room.info.startsAt).toBeUndefined();
+    expect(room.state).toMatchObject({ item: '', phase: 'paused' });
+  });
+});
+
 describe('planned', () => {
   const HOUR = 3_600_000;
   it('starts by itself when the host is there; only the host can start it sooner', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { backdropImage, posterImage, runtime, TICKS_PER_SEC } from '../api/jellyfin';
@@ -8,7 +8,7 @@ import { PickTime } from '../components/PartySheet';
 import { IParty, IPause, IPlay } from '../components/Icons';
 import { Img } from '../components/Img';
 import { Spinner } from '../components/Status';
-import { cancelPlan, clock, control, inviteLink, joinParty, mayControl, mayStart, movePlan, myParties, names, peekParty, positionAt, sayComing, useParty, type PartySummary } from '../lib/party';
+import { cancelPlan, clock, control, createParty, follows, getParty, inviteLink, joinParty, mayControl, mayStart, movePlan, myParties, names, peekParty, planParty, positionAt, sayComing, useParty, type Party, type PartySummary } from '../lib/party';
 import { downloadIcs, googleLink, timeLeft, titleOf, useItem, useSeconds, whenLabel, type CalendarEvent } from '../lib/partyPlan';
 
 export default function PartyPage() {
@@ -28,8 +28,9 @@ function Join({ code }: { code: string }) {
     setBusy(true);
     setErr('');
     try {
-      await joinParty(code, watch);
-      if (watch) nav(`/play/${room.data!.item}`, { replace: true });
+      await joinParty(code, watch, !!room.data!.item);
+      const { item } = getParty().state;
+      if (watch && item) nav(`/play/${item}`, { replace: true });
     } catch (e) {
       setErr(e instanceof Error ? e.message : '');
       setBusy(false);
@@ -49,17 +50,17 @@ function Join({ code }: { code: string }) {
   const r = room.data;
   return (
     <div className="page party party--join">
-      <div className="party__art">{item && <Img src={backdropImage(item, 1280) ?? posterImage(item, 500)} eager />}</div>
+      {r.item && <div className="party__art">{item && <Img src={backdropImage(item, 1280) ?? posterImage(item, 500)} eager />}</div>}
       <p className="party__k">{r.yours ? 'Your watch party' : r.host ? `${r.host} invited you to a watch party` : 'You are invited to a watch party'}</p>
       <h1>{titleOf(item) || 'Watch party'}</h1>
-      {r.startsAt ? <Plan r={r} length={(item?.RunTimeTicks ?? 0) / TICKS_PER_SEC} title={titleOf(item) || 'Movie'} /> : null}
+      {r.startsAt ? <Plan r={r} length={(item?.RunTimeTicks ?? 0) / TICKS_PER_SEC} title={titleOf(item) || 'Movie night'} /> : null}
       <p className="party__p">
         {r.names.length ? `${names(r.names)} ${r.names.length === 1 ? 'is' : 'are'} here. ` : 'Nobody is here right now. '}
-        {r.startsAt ? '' : !r.started ? "It hasn't started yet." : r.phase === 'paused' ? 'It is paused.' : 'It is playing now, and you will join at the same spot.'}
+        {!r.item ? 'You pick what to watch together.' : r.startsAt ? '' : !r.started ? "It hasn't started yet." : r.phase === 'paused' ? 'It is paused.' : 'It is playing now, and you will join at the same spot.'}
       </p>
       <div className="actions">
         <button className="btn btn--play" disabled={busy} onClick={() => go(true)}>
-          <IPlay /> {r.startsAt ? 'Join early' : 'Join and watch'}
+          {r.item ? <IPlay /> : <IParty />} {r.startsAt ? 'Join early' : r.item ? 'Join and watch' : 'Join'}
         </button>
         <button className="btn" disabled={busy} onClick={() => go(false)}>
           Chat only
@@ -149,7 +150,7 @@ function Plan({ r, length, title }: { r: PartySummary; length: number; title: st
         </p>
       )}
       {err && <p className="party__err">{err}</p>}
-      <p className="party__hint">It starts by itself at that time, once {r.yours ? 'you are' : `${r.host} is`} here. Come a few minutes early to say hi.</p>
+      <p className="party__hint">{r.item ? `It starts by itself at that time, once ${r.yours ? 'you are' : `${r.host} is`} here.` : 'You pick what to watch when everyone is there.'} Come a few minutes early to say hi.</p>
     </div>
   );
 }
@@ -157,11 +158,35 @@ function Plan({ r, length, title }: { r: PartySummary; length: number; title: st
 function Enter() {
   const nav = useNavigate();
   const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [later, setLater] = useState(false);
+  const [err, setErr] = useState('');
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await fn();
+    } catch (e) {
+      setErr((e as Error).message || "The watch party couldn't start.");
+      setBusy(false);
+    }
+  };
   const mine = useQuery({ queryKey: ['party', 'mine'], queryFn: myParties, retry: false, refetchInterval: 5000, gcTime: 0 });
   return (
     <div className="page party">
       <h1>Watch party</h1>
-      <p className="party__p">Watch in step with friends, wherever they are, with chat and reactions.</p>
+      <p className="party__p">Watch in step with friends, wherever they are, with voice, chat and reactions.</p>
+      <div className="actions">
+        <button className="btn btn--play" disabled={busy} onClick={() => run(() => createParty())}>
+          <IParty /> Start a party
+        </button>
+        <button className="btn" disabled={busy} onClick={() => setLater((x) => !x)} aria-expanded={later}>
+          Plan one for later
+        </button>
+      </div>
+      {later && <PickTime busy={busy} label="Plan for" onPick={(at) => run(async () => nav(`/party/${(await planParty('', at)).code}`))} />}
+      {err && <p className="party__err">{err}</p>}
+      <p className="party__or">Or join one</p>
       <form
         className="party__form"
         onSubmit={(e) => {
@@ -179,7 +204,7 @@ function Enter() {
       ))}
       {mine.error && <p className="party__err">{mine.error.message}</p>}
       <p className="party__hint">
-        To start or plan one, open a movie or episode and press <IParty />.
+        You can pick what to watch once everyone is in. To start with something already picked, open it and press <IParty />.
       </p>
     </div>
   );
@@ -209,6 +234,19 @@ function Companion() {
   const total = (item?.RunTimeTicks ?? 0) / TICKS_PER_SEC;
   const at = Math.min(total || Infinity, positionAt(s, clock.now()));
   const paused = s.phase === 'paused';
+  // the party has picked its first video: go along, unless this device is only here to chat
+  const empty = useRef(false);
+  useEffect(() => {
+    if (s.item && empty.current && follows()) nav(`/play/${s.item}`);
+    empty.current = !s.item;
+  }, [s.item, nav]);
+  if (!s.item)
+    return (
+      <div className="page party party--companion">
+        <Lobby party={party} />
+        <PartyPanel party={party} />
+      </div>
+    );
   return (
     <div className="page party party--companion">
       <div className="party__now">
@@ -227,6 +265,33 @@ function Companion() {
         </button>
       </div>
       <PartyPanel party={party} />
+    </div>
+  );
+}
+
+/** Nothing picked yet: gather ideas, then start one of them. */
+function Lobby({ party }: { party: Party }) {
+  const nav = useNavigate();
+  const first = party.queue[0];
+  const item = useItem(first?.item).data;
+  const at = party.info.startsAt;
+  return (
+    <div className="party__lobby">
+      <h1>What are we watching?</h1>
+      {at && <p className="party__k">{at > clock.now() ? `Planned for ${whenLabel(at)}, in ${timeLeft(at - clock.now())}` : "It's time"}</p>}
+      <p>
+        Everyone can add ideas below, or browse and press <IParty /> on anything.
+      </p>
+      <div className="actions">
+        {first && mayControl(party) && (
+          <button className="btn btn--play" disabled={party.status !== 'on'} onClick={() => control({ t: 'next', id: first.id })}>
+            <IPlay /> Watch {titleOf(item) || 'the first one'}
+          </button>
+        )}
+        <button className="btn" onClick={() => nav('/')}>
+          Browse
+        </button>
+      </div>
     </div>
   );
 }

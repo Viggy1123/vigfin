@@ -24,6 +24,9 @@ end sub
 sub onActive()
     m.party.observeField("status", "onStatus")
     m.party.observeField("over", "onOver")
+    m.party.observeField("state", "onPicked")
+    m.party.observeField("members", "onMembers")
+    m.lobby = inside() and not picked()
     paint()
     if inside() then m.mine.setFocus(true) else m.rows[1].setFocus(true)
     m.rows[1].index = 1
@@ -35,12 +38,31 @@ sub onGone()
     if m.top.visible then return
     m.party.unobserveField("status")
     m.party.unobserveField("over")
+    m.party.unobserveField("state")
+    m.party.unobserveField("members")
     m.again.control = "stop"
 end sub
 
 function inside() as boolean
     return m.party.status = "on" or m.party.status = "lost"
 end function
+
+' Whether the party has something to watch already
+function picked() as boolean
+    item = m.party.state.item
+    return item <> invalid and item <> ""
+end function
+
+sub onMembers()
+    if inside() and not picked() then paint()
+end sub
+
+' The party picked its first video while this Roku waited here
+sub onPicked()
+    if m.lobby <> true or not inside() or not picked() then return
+    m.lobby = false
+    openScreen("PlayerScreen", { id: m.party.state.item, start: "0" }, true)
+end sub
 
 sub paint()
     in = inside()
@@ -61,7 +83,12 @@ sub paint()
         who = nameList(names)
         if who = "" then who = "nobody else yet"
         m.text.text = "You are in party " + m.party.info.code + " with " + who + "."
-        m.mine.buttons = ["Back to it", "Leave"]
+        if picked()
+            m.mine.buttons = ["Back to it", "Leave"]
+        else
+            m.text.text = m.text.text + " Nothing is picked yet. When someone does, it opens here by itself."
+            m.mine.buttons = ["Leave"]
+        end if
         m.mine.visible = true
     else
         m.text.text = "Type the code a friend gave you. To start a party yourself, open a movie or episode and choose Watch party."
@@ -94,7 +121,7 @@ end sub
 sub onMine()
     i = m.mine.selected
     if inside()
-        if i = 0
+        if i = 0 and picked()
             openScreen("PlayerScreen", { id: m.party.state.item, start: "0" })
         else
             m.party.ask = { act: "leave" }
@@ -134,6 +161,12 @@ end sub
 sub onStatus()
     if m.joining = "" or m.party.status <> "on" then return
     m.joining = ""
+    if not picked()
+        m.lobby = true
+        paint()
+        m.mine.setFocus(true)
+        return
+    end if
     openScreen("PlayerScreen", { id: m.party.state.item, start: "0" }, true)
 end sub
 

@@ -59,7 +59,7 @@ function People({ p }: { p: Party }) {
         const on = all.filter((m) => m.online);
         const m = on[0] ?? all[0];
         const talk = on.find((x) => x.voice);
-        const how = !on.length ? 'Reconnecting' : on.map((x) => (x.watching ? STATUS[x.status] : 'Chat only') || DEVICE[x.device]).join(', ');
+        const how = !on.length ? 'Reconnecting' : on.map((x) => (!p.state.item ? '' : x.watching ? STATUS[x.status] : 'Chat only') || DEVICE[x.device]).join(', ');
         return (
           <div key={u} className="pp__person">
             <Avatar user={u} name={m.name} off={!on.length} />
@@ -134,7 +134,7 @@ const left = { tab: 'chat' as 'chat' | 'queue', text: '' };
 export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => void }) {
   const [text, setText] = useState(left.text);
   const [people, setPeople] = useState(false);
-  const [tab, setTab] = useState(left.tab);
+  const [tab, setTab] = useState(party.state.item ? left.tab : 'queue');
   useEffect(() => void Object.assign(left, { tab, text }), [tab, text]);
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -188,7 +188,7 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
         )}
       </div>
       {people && <People p={party} />}
-      <Invite code={party.info.code} big={users.length < 2 && tab === 'chat'} />
+      <Invite code={party.info.code} big={users.length < 2 && (tab === 'chat' || !party.state.item)} />
       <VoiceBar party={party} />
       <div className="pp__tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}>

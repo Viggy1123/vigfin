@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/jellyfin';
@@ -6,7 +6,7 @@ import { live } from '../api/livetv';
 import { useAuth } from '../lib/auth';
 import { useRemoteControl } from '../lib/remote';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { onPartyEvent, resumeParty } from '../lib/party';
+import { follows, onPartyEvent, resumeParty, useParty } from '../lib/party';
 import { showMessage } from '../lib/remote';
 import { RemoteMessage } from '../components/RemoteMessage';
 import { useTheme, type ThemeId } from '../lib/theme';
@@ -82,6 +82,7 @@ function Nav() {
 export function App() {
   const { session } = useAuth();
   const { pathname } = useLocation();
+  const nav = useNavigate();
   const back = useBack();
   const [leaving, setLeaving] = useState(false);
   useFocusMemory();
@@ -90,6 +91,14 @@ export function App() {
     resumeParty();
     return onPartyEvent((e) => e.type === 'over' && showMessage('Watch party', e.why, 6000));
   }, []);
+  // the party picked its first video while this TV was in it, on whatever page
+  const party = useParty();
+  const picked = party.status === 'on' ? party.state.item : undefined;
+  const empty = useRef(false);
+  useEffect(() => {
+    if (picked && empty.current && follows()) nav(`/play/${picked}`);
+    if (picked !== undefined) empty.current = !picked;
+  }, [picked, nav]);
   // Back: deeper pages go back, Home first returns to the menu bar, then offers to exit
   useKeys((a) => {
     if (a !== 'back') return false;
