@@ -191,7 +191,7 @@ export const Nav = memo(function Nav() {
   return (
     <header className={`nav ${theme === 'vig' ? 'nav--more' : ''}`} ref={header}>
       <Link to="/" className="nav__brand">
-        {theme === 'vig' && <img src="/icon.svg" alt="" width={26} height={26} />}
+        {theme === 'vig' && <img src="/icon.svg?v=2" alt="" width={26} height={26} />}
         <span>{BRAND[theme]}</span>
         {theme === 'disney' && <i className="nav__plus">+</i>}
       </Link>

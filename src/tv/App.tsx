@@ -63,7 +63,7 @@ function Nav() {
   return (
     <header className="nav" data-row>
       <span className="nav__brand">
-        {theme === 'vig' && <img src="/icon.svg" alt="" />}
+        {theme === 'vig' && <img src="/icon.svg?v=2" alt="" />}
         {BRAND[theme]}
       </span>
       {links.map((l) => {

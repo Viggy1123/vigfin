@@ -162,7 +162,7 @@ export function Intro() {
         <div className="vgi__lockup">
           <span className="vgi__mark">
             <span className="vgi__ring" />
-            <img className="vgi__icon" src="/icon.svg" alt="" />
+            <img className="vgi__icon" src="/icon.svg?v=2" alt="" />
           </span>
           <span className="vgi__word">
             <Letters text="Vig's Server" step={0.03} base={0.45} />

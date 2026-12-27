@@ -56,7 +56,7 @@ function QuickConnect({ usePassword }: { usePassword: () => void }) {
 
   return (
     <div className="login__box">
-      <img src="/icon.svg" alt="" />
+      <img src="/icon.svg?v=2" alt="" />
       <h1>{info.data?.ServerName ?? "Vig's Server"}</h1>
       <p>On your phone or computer, open Vigfin, then your profile picture, then Quick Connect, and type this code:</p>
       <div className="code">{code || (err ? '' : '······')}</div>
