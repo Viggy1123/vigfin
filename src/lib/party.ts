@@ -82,10 +82,15 @@ const KEY = 'vigfin.party';
 interface Seat {
   code: string;
   member?: { id: string; key: string };
+  /** Came to watch, not only to chat: goes to the video when the party picks one. */
+  follow?: boolean;
 }
 let seat: Seat | null = null;
 let ws: WebSocket | null = null;
 let watching = false;
+let follow = false;
+/** Whether this device goes along when the party picks its first video. */
+export const follows = () => !!seat?.follow;
 let tries = 0;
 let retryTimer = 0;
 let beat = 0;
@@ -185,7 +190,7 @@ function receive(m: ServerMsg) {
     case 'welcome':
       tries = 0;
       create = undefined;
-      remember({ code: m.info.code, member: { id: m.me, key: m.key } });
+      remember({ code: m.info.code, member: { id: m.me, key: m.key }, follow: seat?.follow ?? follow });
       set({ status: 'on', me: m.me, info: m.info, state: m.state, members: m.members, log: m.log, queue: m.queue ?? [] });
       tell({ type: 'welcome' });
       first?.ok();
@@ -243,20 +248,24 @@ function enter(watch: boolean) {
 
 // ---------- what the app calls ----------
 
-export function createParty(item: string, pos: number) {
+/** Without an item, people gather first and pick something together. */
+export function createParty(item = '', pos = 0) {
   if (party.status !== 'off') leaveParty();
   remember(null);
   create = { item, pos };
-  return enter(true);
+  follow = true;
+  return enter(!!item);
 }
-export function joinParty(code: string, watch: boolean) {
+/** `picked`: whether there is a video to open right away. */
+export function joinParty(code: string, watch: boolean, picked = true) {
   if (party.info.code === code && party.status !== 'off') {
-    setWatching(watch);
+    if (seat) remember({ ...seat, follow: watch });
+    setWatching(watch && !!party.state.item);
     return Promise.resolve();
   }
   if (party.status !== 'off') leaveParty();
-  remember({ code });
-  return enter(watch);
+  remember({ code, follow: watch });
+  return enter(watch && picked);
 }
 export function leaveParty() {
   send({ t: 'leave' });

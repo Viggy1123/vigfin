@@ -14,6 +14,7 @@ export const VOICE_MAX = 8;
  */
 export type Phase = 'paused' | 'waiting' | 'playing';
 export interface PartyState {
+  /** Empty while the party hasn't picked anything yet. */
   item: string;
   phase: Phase;
   pos: number;

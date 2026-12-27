@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { joinParty, leaveParty, myParties, names, peekParty, useParty, type PartySummary } from '../../lib/party';
+import { createParty, getParty, joinParty, leaveParty, myParties, names, peekParty, useParty, type PartySummary } from '../../lib/party';
 import { titleOf, useItem, whenLabel } from '../../lib/partyPlan';
 import { useAutoFocus } from '../focus';
 import { useKeys } from '../keys';
@@ -23,8 +23,9 @@ export default function Party() {
     setErr('');
     try {
       const { item } = await peekParty(c);
-      await joinParty(c, true);
-      nav(`/play/${item}`, { replace: true });
+      await joinParty(c, true, !!item);
+      const picked = getParty().state.item;
+      if (picked) nav(`/play/${picked}`, { replace: true });
     } catch (e) {
       setErr(e instanceof Error ? e.message : '');
       setCode('');
@@ -35,6 +36,11 @@ export default function Party() {
     if (code.length === 6 && !busy) join(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
+  const start = () => {
+    setBusy(true);
+    setErr('');
+    createParty().catch((e: Error) => setErr(e.message || "The watch party couldn't start.")).finally(() => setBusy(false));
+  };
   const press = (k: string) => !busy && setCode((c) => (k === '⌫' ? c.slice(0, -1) : (c + k).slice(0, 6)));
   // number buttons on the remote
   useKeys((_a, e) => {
@@ -50,9 +56,10 @@ export default function Party() {
         <p className="set__p">
           You are in party {party.info.code} with {names([...new Set(party.members.filter((m) => m.online && m.id !== party.me).map((m) => m.name))]) || 'nobody else yet'}.
         </p>
+        {!party.state.item && <p className="set__p">Nothing is picked yet. Open any movie or episode and choose Watch with party. If someone else picks first, it opens here by itself.</p>}
         <div data-row className="set">
-          <button className="btn" data-autofocus onClick={() => nav(`/play/${party.state.item}`)}>
-            Back to it
+          <button className="btn" data-autofocus onClick={() => nav(party.state.item ? `/play/${party.state.item}` : '/')}>
+            {party.state.item ? 'Back to it' : 'Browse'}
           </button>
           <button className="btn" onClick={leaveParty}>
             Leave
@@ -63,7 +70,12 @@ export default function Party() {
   return (
     <div className="page">
       <h1>Watch party</h1>
-      <p className="set__p">Type the code a friend gave you. To start a party yourself, open a movie or episode and choose Watch party.</p>
+      <p className="set__p">Type the code a friend gave you, or start a party and pick what to watch together.</p>
+      <div data-row className="set">
+        <button className="btn" disabled={busy} onClick={start}>
+          Start a party
+        </button>
+      </div>
       {mine.data?.map((r) => (
         <Mine key={r.code} r={r} onJoin={() => join(r.code)} />
       ))}

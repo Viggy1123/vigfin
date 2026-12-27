@@ -22,16 +22,17 @@ export function PartyBar() {
   if (/^\/(play|live|party)(\/|$)/.test(pathname)) return null;
   if (party.status === 'off') return <Soon />;
   if (party.status === 'connecting') return null;
+  const to = party.state.item ? `/play/${party.state.item}` : '/party';
   const n = new Set(party.members.filter((m) => m.online).map((m) => m.user)).size;
   return (
     <div className="pbar">
       <IParty />
-      <button className="pbar__go" onClick={() => nav(`/play/${party.state.item}`)}>
+      <button className="pbar__go" onClick={() => nav(to)}>
         <b>Watch party</b>
-        <small>{party.status === 'lost' ? 'Reconnecting' : `${n} ${n === 1 ? 'person' : 'people'}`}</small>
+        <small>{party.status === 'lost' ? 'Reconnecting' : `${n} ${n === 1 ? 'person' : 'people'}${party.state.item ? '' : ', nothing picked yet'}`}</small>
       </button>
       {voice.status === 'on' && <MicButton />}
-      <button className="btn btn--grad" onClick={() => nav(`/play/${party.state.item}`)}>
+      <button className="btn btn--grad" onClick={() => nav(to)}>
         Back to it
       </button>
       <button className="btn" onClick={leaveParty}>

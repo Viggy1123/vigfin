@@ -187,3 +187,13 @@
 .plan__sure { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
 .plan .party__hint { margin: 0; }
 .party__title > small { color: var(--muted); font-size: 13px; }
+
+/* ---------- nothing picked yet ---------- */
+.party > .psh__time { margin: 14px 0 0; }
+.party__or { margin: 30px 0 10px; color: var(--muted); font-weight: 600; }
+.party__lobby { margin-bottom: 16px; }
+.party__lobby h1 { font-size: clamp(24px, 6vw, 34px); }
+.party__lobby p { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.party__lobby p svg { vertical-align: -5px; }
+.party__lobby .actions { margin: 0; }
+.party__lobby .btn--play { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

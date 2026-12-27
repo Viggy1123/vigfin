@@ -239,6 +239,7 @@ export class Room {
     // the app has already acted on it, so a refusal must put it back
     const refuse = () => this.send({ t: 'state', state: this.state }, id);
     if (this.info.hostOnly && !this.isHost(p) && c.t !== 'ended') return refuse();
+    if (!s.item && c.t !== 'item' && c.t !== 'next') return refuse(); // nothing picked yet
     switch (c.t) {
       case 'play':
         if (s.phase !== 'paused') return refuse();
@@ -297,8 +298,9 @@ export class Room {
   private open(item: string, pos: number, entry = this.queue.find((x) => x.item === item)?.id) {
     for (const x of this.online()) if (x.status !== 'away') x.status = 'loading';
     if (entry) this.setQueue(this.queue.filter((x) => x.id !== entry));
-    // before a scheduled start this only changes what will be watched
-    this.jump({ phase: this.info.startsAt ? 'paused' : 'waiting', item, pos }, WAIT_ITEM);
+    // Before a scheduled start this only changes what will be watched. The first pick opens paused, because the
+    // others are still on their way from the lobby to the player.
+    this.jump({ phase: this.info.startsAt || !this.state.item ? 'paused' : 'waiting', item, pos }, WAIT_ITEM);
   }
 
   // ---------- what comes next ----------
@@ -494,7 +496,8 @@ export class Room {
     const t = this.now();
     if (this.info.startsAt && t >= this.info.startsAt) {
       const host = this.online().find(this.isHost);
-      if (host && this.online().some((p) => p.watching)) {
+      if (host && !this.state.item) this.unschedule();
+      else if (host && this.online().some((p) => p.watching)) {
         this.note('auto', host);
         this.begin();
       } else if (t - this.info.startsAt > HOST_LATE) this.unschedule();

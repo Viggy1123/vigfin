@@ -81,45 +81,47 @@ function Sheet({ id }: { id: string }) {
     }
   };
   const inParty = party.status === 'on' || party.status === 'lost';
+  const now = mayControl(party) && (
+    <button
+      key="now"
+      className="psh__opt"
+      onClick={() => {
+        close();
+        if (party.state.item !== id) control({ t: 'item', item: id, from: party.state.item });
+        nav(`/play/${id}`);
+      }}
+    >
+      <IPlay />
+      <span>
+        <b>{party.state.item ? 'Play it now for everyone' : 'Watch this together'}</b>
+        <small>{party.state.item ? 'The party switches to this right away.' : 'Opens it for everyone, paused until you press play.'}</small>
+      </span>
+    </button>
+  );
+  const add = (
+    <button
+      key="add"
+      className="psh__opt"
+      onClick={() => {
+        addToQueue([id]);
+        close();
+        showMessage(undefined, 'Added to Up next', 2500);
+      }}
+    >
+      <IPlus />
+      <span>
+        <b>Add to Up next</b>
+        <small>{party.state.item ? 'It plays after what you are watching now.' : 'As an idea, for the party to choose from.'}</small>
+      </span>
+    </button>
+  );
   return (
     <div className="sp__scrim" onClick={close}>
       <div className="sp psh" role="dialog" aria-modal aria-label="Watch party" onClick={(e) => e.stopPropagation()}>
         <h2>{inParty ? 'Your watch party' : 'Watch party'}</h2>
         <p className="sp__sub">{titleOf(it)}</p>
         {inParty ? (
-          <>
-            <button
-              className="psh__opt"
-              autoFocus
-              onClick={() => {
-                addToQueue([id]);
-                close();
-                showMessage(undefined, 'Added to Up next', 2500);
-              }}
-            >
-              <IPlus />
-              <span>
-                <b>Add to Up next</b>
-                <small>It plays after what you are watching now.</small>
-              </span>
-            </button>
-            {mayControl(party) && (
-              <button
-                className="psh__opt"
-                onClick={() => {
-                  close();
-                  if (party.state.item !== id) control({ t: 'item', item: id, from: party.state.item });
-                  nav(`/play/${id}`);
-                }}
-              >
-                <IPlay />
-                <span>
-                  <b>Play it now for everyone</b>
-                  <small>The party switches to this right away.</small>
-                </span>
-              </button>
-            )}
-          </>
+          party.state.item ? [add, now] : [now, add]
         ) : (
           <>
             <button

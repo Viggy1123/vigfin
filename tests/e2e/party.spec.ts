@@ -334,3 +334,69 @@ test('voice chat goes through the server when a direct connection is impossible'
   await expect(page.locator('.pv__face--talk', { hasText: 'B' })).toHaveCount(0, { timeout: 5000 });
   await bob.context().close();
 });
+
+test('a party without a movie: people gather, suggest, and the pick opens for everyone', async ({ page, browser, server }) => {
+  await page.goto('/party');
+  await page.getByRole('button', { name: 'Start a party' }).click();
+  await expect(page.getByRole('heading', { name: 'What are we watching?' })).toBeVisible();
+  const c = await code(page);
+  const bob = await friend(browser, server, 'bob', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await bob.goto(`/party/${c}`);
+  await expect(bob.getByText('ann invited you to a watch party')).toBeVisible();
+  await bob.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(bob.getByRole('heading', { name: 'What are we watching?' })).toBeVisible();
+  const cat = await friend(browser, server, 'cat');
+  await cat.goto(`/party/${c}`);
+  await cat.getByRole('button', { name: 'Chat only' }).click();
+  const tv = await friend(browser, server, 'dan', { viewport: { width: 1920, height: 1080 } });
+  await tv.goto('/tv/party');
+  await expect(tv.locator('.pkb')).toBeVisible();
+  await tv.keyboard.type(c);
+  await expect(tv.getByText(/Nothing is picked yet/)).toBeVisible();
+  // bob suggests from inside the party, ann starts it
+  await bob.getByPlaceholder('Find something to add').fill('movie 007');
+  await bob.locator('.pq__row--add').first().click();
+  await page.getByRole('button', { name: 'Watch Movie 007' }).click();
+  for (const p of [page, bob, tv]) await expect(p).toHaveURL(/play\/m7/);
+  await expect(page.getByText('Everyone is ready. Press play to start')).toBeVisible({ timeout: 15_000 });
+  expect((await video(bob)).paused).toBe(true);
+  await page.keyboard.press('k');
+  await inStep(page, bob);
+  await inStep(page, tv);
+  // who only came to chat stays with the chat
+  await expect(cat).toHaveURL(/party/);
+  await expect(cat.getByText('Movie 007').first()).toBeVisible();
+  for (const p of [bob, cat, tv]) await p.context().close();
+});
+
+test('picking the first movie while browsing, and joining it from another page', async ({ page, browser, server }) => {
+  await page.goto('/party');
+  await page.getByRole('button', { name: 'Start a party' }).click();
+  const c = await code(page);
+  const bob = await friend(browser, server, 'bob');
+  await bob.goto(`/party/${c}`);
+  await bob.getByRole('button', { name: 'Join', exact: true }).click();
+  await bob.getByRole('button', { name: 'Browse' }).click();
+  await expect(bob.locator('.pbar')).toContainText('2 people, nothing picked yet');
+  await page.goto('/item/m5'); // also a reload: the seat is kept
+  await page.getByRole('button', { name: 'Add to your watch party' }).click();
+  await page.getByRole('button', { name: /Watch this together/ }).click();
+  await expect(page).toHaveURL(/play\/m5/);
+  await bob.getByRole('button', { name: 'Back to it' }).click();
+  await expect(bob).toHaveURL(/play\/m5/);
+  await expect(page.getByText('Everyone is ready. Press play to start')).toBeVisible();
+  await page.keyboard.press('k');
+  await inStep(page, bob);
+  await bob.context().close();
+});
+
+test('a planned party can leave the choice open', async ({ page, server }) => {
+  await page.goto('/party');
+  await page.getByRole('button', { name: 'Plan one for later' }).click();
+  await page.getByRole('button', { name: /^Plan for/ }).click();
+  await expect(page.getByRole('timer')).toBeVisible();
+  const c = await code(page);
+  expect(server.party(c)!.state.item).toBe('');
+  await page.getByRole('button', { name: 'Join early' }).click();
+  await expect(page.getByText(/^Planned for/)).toBeVisible();
+});
