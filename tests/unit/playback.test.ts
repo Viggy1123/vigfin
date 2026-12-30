@@ -50,6 +50,18 @@ it('only offers the first audio track, and no 10-bit H.264 unless the browser ha
   expect(props()).toEqual(['IsSecondaryAudio']);
 });
 
+it('streams H.264 instead of HEVC to Firefox, which still gets HEVC files as they are', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+  const codecs = () => {
+    const p = deviceProfile();
+    return [p.DirectPlayProfiles[0].VideoCodec, p.TranscodingProfiles[0].VideoCodec];
+  };
+  expect(codecs()).toEqual(['h264,hevc,av1,vp9', 'h264,hevc']);
+  const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:154.0) Gecko/20100101 Firefox/154.0');
+  expect(codecs()).toEqual(['h264,hevc,av1,vp9', 'h264']);
+  ua.mockRestore();
+});
+
 describe('leaving', () => {
   it('identifies the device in the last reports', async () => {
     await reportStopped({ ItemId: 'a', MediaSourceId: 'a', PlaySessionId: 'p', PositionTicks: 5 });
