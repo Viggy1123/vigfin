@@ -29,7 +29,9 @@ export function deviceProfile() {
   const eac3 = canPlay('audio/mp4; codecs="ec-3"');
   const mp4Video = ['h264', hevc && 'hevc', av1 && 'av1', vp9 && 'vp9'].filter(Boolean).join(',');
   const mp4Audio = ['aac', 'mp3', 'flac', 'opus', ac3 && 'ac3', eac3 && 'eac3'].filter(Boolean).join(',');
-  const hlsVideo = ['h264', hevc && 'hevc'].filter(Boolean).join(',');
+  // Firefox (on Macs since 154, Mozilla bug 2065822) drops pieces of streamed HEVC: everything downloads, nothing plays.
+  // Whole HEVC files are fine there; streams come as H.264.
+  const hlsVideo = ['h264', hevc && !/Firefox\//.test(navigator.userAgent) && 'hevc'].filter(Boolean).join(',');
   return {
     MaxStreamingBitrate: 120_000_000,
     MaxStaticBitrate: 120_000_000,
