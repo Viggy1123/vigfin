@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
 import { channelLogo, chNum, closeChannel, live, openChannel, programImage, programSub, type LivePlan, type Program } from '../api/livetv';
 import { useBack } from '../lib/back';
-import { recoverHls } from '../lib/hlsErrors';
+import { playsHlsItself, recoverHls } from '../lib/hlsErrors';
 import { IBack, IChevDown, IChevUp, IClose, IFull, IPause, IPlay } from '../components/Icons';
 import { Spinner } from '../components/Status';
 
@@ -111,7 +111,7 @@ export default function LiveTv() {
         if (dead) return closeChannel(p, id);
         plan.current = p;
         reach(0.3, 0.6);
-        if (!v.canPlayType('application/vnd.apple.mpegurl')) {
+        if (!playsHlsItself(v)) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
           if (dead) return;
           const h = new HlsCtor({

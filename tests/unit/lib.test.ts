@@ -84,7 +84,7 @@ it('a season counts as requested unless the request was declined or failed', () 
 });
 
 describe('stream recovery', () => {
-  const Ctor = { Events: { ERROR: 'e', FRAG_BUFFERED: 'b', DESTROYING: 'd' }, ErrorTypes: { NETWORK_ERROR: 'net', MEDIA_ERROR: 'media' } };
+  const Ctor = { Events: { ERROR: 'e', FRAG_BUFFERED: 'b', DESTROYING: 'd', MEDIA_ATTACHING: 'a' }, ErrorTypes: { NETWORK_ERROR: 'net', MEDIA_ERROR: 'media' } };
   const setup = () => {
     const on: Record<string, (...a: unknown[]) => void> = {};
     const h = { on: (e: string, f: (...a: unknown[]) => void) => (on[e] = f), startLoad: vi.fn(), loadSource: vi.fn(), recoverMediaError: vi.fn() };
@@ -118,6 +118,21 @@ describe('stream recovery', () => {
     on.b();
     for (let i = 0; i < 6; i++) error('net');
     expect(fail).not.toHaveBeenCalled();
+  });
+  it('starts the video again after a glitch, unless the person had paused it', () => {
+    const { on, error } = setup();
+    const v = Object.assign(new EventTarget(), { currentTime: 40, error: null as { code: number } | null, play: vi.fn(async () => {}) });
+    on.a('a', { media: v });
+    v.dispatchEvent(new Event('playing'));
+    // the browser pauses by itself when it can't decode something
+    v.error = { code: 3 };
+    v.dispatchEvent(new Event('pause'));
+    error('media');
+    expect(v.play).toHaveBeenCalledTimes(1);
+    v.error = null;
+    v.dispatchEvent(new Event('pause'));
+    error('media');
+    expect(v.play).toHaveBeenCalledTimes(1);
   });
   it('gives up on a stream that keeps breaking the decoder, but forgives one glitch an hour', () => {
     const { h, on, fail, error } = setup();

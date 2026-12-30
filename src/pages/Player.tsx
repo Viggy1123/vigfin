@@ -23,7 +23,7 @@ import { usePartyPlayer } from '../lib/usePartyPlayer';
 import { titleOf, useItem } from '../lib/partyPlan';
 import { duckLevel, onDuck, useVoice } from '../lib/voice';
 import { MicButton, VoiceTalkers } from '../components/PartyVoice';
-import { recoverHls } from '../lib/hlsErrors';
+import { playsHlsItself, recoverHls } from '../lib/hlsErrors';
 import { refreshUserData } from '../lib/refresh';
 import { hasKeys } from '../lib/input';
 import { languageName, trackLabel } from '../lib/tracks';
@@ -200,7 +200,7 @@ export default function Player() {
         const startAt = opts.startTicks / TICKS_PER_SEC;
         tv.current.settled = false;
         // Safari (Mac, iPhone, iPad) plays HLS natively, which is also what makes AirPlay work.
-        if (p.isHls && !v.canPlayType('application/vnd.apple.mpegurl')) {
+        if (p.isHls && !playsHlsItself(v)) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
           if (me !== gen.current) return;
           const h = new HlsCtor({ startPosition: startAt, maxBufferLength: 30, backBufferLength: 30, enableWorker: true });
