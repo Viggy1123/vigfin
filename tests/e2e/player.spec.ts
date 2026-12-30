@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 
 const S = 10_000_000;
 const clock = (page: Page) => page.evaluate(() => document.querySelector('video')?.currentTime ?? -1);
-const playing = (page: Page, from = 0) => expect.poll(() => clock(page), { timeout: 15_000 }).toBeGreaterThan(from + 0.5);
+const playing = (page: Page, from = 0, timeout = 15_000) => expect.poll(() => clock(page), { timeout }).toBeGreaterThan(from + 0.5);
 
 test('plays, and saves the position when leaving the page', async ({ page, server }) => {
   await page.goto('/item/m1');
@@ -70,6 +70,18 @@ test('a file the browser cannot decode is converted instead', async ({ page, ser
   await page.goto('/play/m1');
   await playing(page);
   expect(server.calls(/PlaybackInfo/).map((c) => c.body.AllowVideoStreamCopy)).toEqual([true, false]);
+  await expect(page.locator('.player__error')).toHaveCount(0);
+});
+
+test('a damaged piece of video does not leave the player paused', async ({ page, server }) => {
+  server.options.glitch = true;
+  await page.goto('/play/m1');
+  await playing(page);
+  await page.mouse.move(400, 400);
+  await page.getByRole('button', { name: 'Audio track' }).click();
+  await page.getByRole('button', { name: 'French' }).click(); // comes as a stream
+  await playing(page, 13, 25_000);
+  expect(await page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
   await expect(page.locator('.player__error')).toHaveCount(0);
 });
 

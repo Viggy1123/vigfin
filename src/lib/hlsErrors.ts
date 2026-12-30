@@ -4,6 +4,13 @@ const NETWORK_TRIES = 6;
 const MEDIA_TRIES = 2;
 
 /**
+ * Whether to hand HLS to the browser itself. Only Apple's player: AirPlay needs it. Chrome says it can play HLS too
+ * since version 142, but its player freezes on gaps and gives up on glitches that hls.js gets past.
+ */
+export const playsHlsItself = (v: HTMLVideoElement) =>
+  !!v.canPlayType('application/vnd.apple.mpegurl') && ('webkitShowPlaybackTargetPicker' in v || !('MediaSource' in window));
+
+/**
  * Keeps an hls.js stream going through hiccups, and calls `fail` once it is really broken.
  * `played` tells whether any video had arrived by then.
  */
@@ -13,11 +20,55 @@ export function recoverHls(h: Hls, Ctor: typeof Hls, url: string, fail: (played:
   let mediaAt = 0;
   let played = false;
   let timer = 0;
+  let glitchAt = NaN;
+  /** The person wants it playing. The browser also pauses by itself when it hits video it can't decode. */
+  let wanted = false;
+  let video: HTMLMediaElement | null = null;
+
+  const glitch = () => {
+    const at = video?.currentTime ?? NaN;
+    const resume = wanted;
+    // a rare glitch in a long movie is fine; several in a row means this browser can't decode the stream
+    const now = performance.now();
+    if (now - mediaAt > 60_000 || at > glitchAt + 5) media = 0;
+    mediaAt = now;
+    if (media++ >= MEDIA_TRIES) return fail(played);
+    const stuck = Math.abs(at - glitchAt) < 2;
+    glitchAt = at;
+    console.warn(`Vigfin: video glitch at ${at.toFixed(1)} s, ${stuck ? 'skipping past it' : 'loading it again'}`, video?.error?.message ?? '');
+    h.recoverMediaError();
+    if (stuck) {
+      // broken in the file itself: carry on from the next piece, a few seconds on (decoding can only start at the start of one)
+      const next = h.levels?.[Math.max(0, h.loadLevel)]?.details?.fragments.find((f) => f.start > at);
+      h.startLoad(next ? next.start + 0.1 : at + 2);
+    }
+    // starting over leaves the video paused
+    if (resume) video?.play().catch(() => {});
+  };
+  const onPlaying = () => void (wanted = true);
+  const onPause = () => void (video?.error || (wanted = false));
+  // hls.js doesn't notice when the browser fails to decode something it had already accepted
+  const onError = () => video?.error?.code === 3 && glitch(); // MEDIA_ERR_DECODE
+  const unbind = () => {
+    video?.removeEventListener('playing', onPlaying);
+    video?.removeEventListener('pause', onPause);
+    video?.removeEventListener('error', onError);
+  };
+  h.on(Ctor.Events.MEDIA_ATTACHING, (_e, d) => {
+    unbind();
+    video = d.media;
+    video.addEventListener('playing', onPlaying);
+    video.addEventListener('pause', onPause);
+    video.addEventListener('error', onError);
+  });
   h.on(Ctor.Events.FRAG_BUFFERED, () => {
     played = true;
     network = 0;
   });
-  h.on(Ctor.Events.DESTROYING, () => window.clearTimeout(timer));
+  h.on(Ctor.Events.DESTROYING, () => {
+    window.clearTimeout(timer);
+    unbind();
+  });
   h.on(Ctor.Events.ERROR, (_e, d) => {
     if (!d.fatal) return;
     // a stream that is just starting on the server can take a few seconds to answer
@@ -29,13 +80,7 @@ export function recoverHls(h: Hls, Ctor: typeof Hls, url: string, fail: (played:
       }, 1500);
       return;
     }
-    if (d.type === Ctor.ErrorTypes.MEDIA_ERROR) {
-      // a rare glitch in a long movie is fine; several in a row means this browser can't decode the stream
-      const now = performance.now();
-      if (now - mediaAt > 60_000) media = 0;
-      mediaAt = now;
-      if (media++ < MEDIA_TRIES) return h.recoverMediaError();
-    }
+    if (d.type === Ctor.ErrorTypes.MEDIA_ERROR) return glitch();
     fail(played);
   });
 }

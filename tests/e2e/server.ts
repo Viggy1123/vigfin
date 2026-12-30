@@ -44,7 +44,7 @@ export async function startServer() {
   let calls: Call[] = [];
   let users: Record<string, Record<string, any>> = {};
   /** What tests can change. */
-  const options = { playbackDelay: 0, brokenFile: false, seerr: true, status: {} as Record<string, number> };
+  const options = { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, status: {} as Record<string, number> };
 
   const withUser = (it: It, user: string) => ({ ...it, UserData: { Played: false, IsFavorite: false, PlaybackPositionTicks: 0, ...users[user]?.[it.Id] } });
   const streams = [
@@ -153,6 +153,17 @@ export async function startServer() {
         res.writeHead(200, { 'Content-Type': 'video/mp4' });
         return res.end('this is not a video');
       }
+      if (options.glitch && r.file === 'stream.m4s') {
+        // the second piece (6 to 12 s) arrives, but its last two thirds can't be decoded
+        const b = readFileSync(join(MEDIA, r.file));
+        const at = b.indexOf('mdat', 10390);
+        const size = b.readUInt32BE(at - 4);
+        for (let i = at + 4 + Math.floor(size / 3); i < at + size - 8; i++) b[i] = (i * 73 + 19) & 255;
+        const [from, to] = (req.headers.range ?? `bytes=0-${b.length - 1}`).slice(6).split('-').map(Number);
+        const end = to || b.length - 1;
+        res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': end - from + 1, 'Content-Range': `bytes ${from}-${end}/${b.length}` });
+        return res.end(b.subarray(from, end + 1));
+      }
       if (r.file) return sendFile(join(MEDIA, r.file));
       res.writeHead(r.status ?? 200, { 'Content-Type': 'application/json' });
       return res.end(r.json === undefined ? '' : JSON.stringify(r.json));
@@ -193,7 +204,7 @@ export async function startServer() {
       items = library();
       calls = [];
       users = {};
-      Object.assign(options, { playbackDelay: 0, brokenFile: false, seerr: true, status: {} });
+      Object.assign(options, { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, status: {} });
     },
     close: () => new Promise((ok) => (hub.stop(), server.closeAllConnections(), server.close(ok))),
   };
