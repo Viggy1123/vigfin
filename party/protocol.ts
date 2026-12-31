@@ -50,7 +50,7 @@ export interface Member {
   online: boolean;
   status: Status;
   /** In the voice chat. `sid` is new each time someone joins it, so the others know to connect again. */
-  voice?: { sid: string; muted: boolean };
+  voice?: { sid: string; muted: boolean; /** The camera is on. */ cam?: boolean };
 }
 
 /** Something to watch after this. */
@@ -122,8 +122,8 @@ export type ClientMsg =
   | { t: 'queue-add'; items: string[]; first?: boolean }
   | { t: 'queue-remove'; id: string }
   | { t: 'queue-move'; id: string; to: number }
-  /** Joins the voice chat, or changes `muted`. Without `sid`: leaves it. */
-  | { t: 'voice'; sid?: string; muted?: boolean }
+  /** Joins the voice chat, or changes `muted` or `cam`. Without `sid`: leaves it. */
+  | { t: 'voice'; sid?: string; muted?: boolean; cam?: boolean }
   /** Passed on to one other member, for setting up the direct connection between the two. */
   | { t: 'signal'; to: string; data: unknown }
   /** Members heard over a direct connection. The sound of everyone else has to come through the server. */

@@ -11,7 +11,7 @@ import { positionAt, type Status } from '../../party/protocol';
  * Connects a player page to the watch party. While the party watches this video, `active` is true and the player
  * hands play, pause, seek, speed and "next episode" to the functions here instead of doing them itself.
  */
-export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: string, o: { canNudge: () => boolean; background?: boolean; onRate: (r: number) => void }) {
+export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: string, o: { canNudge: () => boolean; background?: boolean; onRate: (r: number) => void; reopen?: () => void }) {
   const nav = useNavigate();
   const party = useParty();
   const [blocked, setBlocked] = useState(false);
@@ -54,6 +54,7 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
       onBlocked: setBlocked,
       inBackground: () => cur.current.o.background !== false,
       canNudge: () => cur.current.o.canNudge(),
+      reopen: () => cur.current.o.reopen?.(),
     });
     /** Runs `fn` for the party. False: not in a party, do it the normal way. */
     const shared = (fn: () => void) => {

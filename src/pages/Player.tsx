@@ -22,6 +22,7 @@ import { control, createParty } from '../lib/party';
 import { usePartyPlayer } from '../lib/usePartyPlayer';
 import { titleOf, useItem } from '../lib/partyPlan';
 import { duckLevel, onDuck, useVoice } from '../lib/voice';
+import { CamFloats } from '../components/PartyCams';
 import { MicButton, VoiceTalkers } from '../components/PartyVoice';
 import { clockFor, movieTime, watchShift } from '../lib/movieClock';
 import { playsHlsItself, recoverHls } from '../lib/hlsErrors';
@@ -118,7 +119,8 @@ export default function Player() {
   const live = useRef({ audioIdx, subIdx, quality, autoBps });
   live.current = { audioIdx, subIdx, quality, autoBps };
 
-  const party = usePartyPlayer(video, id, { canNudge: () => !wireless.current, onRate: applySpeed });
+  const reopen = useRef(() => {});
+  const party = usePartyPlayer(video, id, { canNudge: () => !wireless.current, onRate: applySpeed, reopen: () => reopen.current() });
   const { toggle: partyToggle, seek: partySeek, loadAt: partyLoadAt } = party;
   const setSpeed = (x: number) => void (party.rate(x) || applySpeed(x));
   const [chat, setChat] = useState(true);
@@ -251,6 +253,7 @@ export default function Player() {
     },
     [load],
   );
+  reopen.current = reloadHere;
 
   // initial load + cleanup
   useEffect(() => {
@@ -1209,6 +1212,7 @@ export default function Player() {
       {!started && !error && <PlayerLoader item={it} />}
       {party.active && <PartyOverlay player={party} chat={!chatOpen} />}
       {party.active && !chatOpen && <VoiceTalkers />}
+      {party.active && <CamFloats panel={chatOpen} />}
       {party.blocked && (
         <button className="btn btn--grad ptap" onClick={party.unblock}>
           <IPlay /> Tap to join in
@@ -1500,7 +1504,7 @@ export default function Player() {
           )}
         </div>
       )}
-      {chatOpen && <PartyPanel party={party.party} onClose={() => setChat(false)} />}
+      {chatOpen && <PartyPanel party={party.party} onClose={() => setChat(false)} movie={{ volume: muted ? 0 : volume, set: (x) => (setVolume(x), setMuted(false)) }} />}
     </div>
   );
 }

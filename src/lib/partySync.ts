@@ -1,5 +1,5 @@
 import { positionAt, type Command, type PartyState, type Status } from '../../party/protocol';
-import { clockFor, movieTime, shiftAt } from './movieClock';
+import { clockFor, movieTime, shiftAt, wentAstray } from './movieClock';
 
 type Video = HTMLVideoElement & { webkitDisplayingFullscreen?: boolean; webkitCurrentPlaybackTargetIsWireless?: boolean; webkitPresentationMode?: string };
 
@@ -18,6 +18,8 @@ export interface SyncDeps {
   onBlocked(b: boolean): void;
   /** Changing the speed slightly to catch up doesn't work on TV sets' own players and over AirPlay. */
   canNudge(): boolean;
+  /** Load the video again, at where the party is. */
+  reopen?(): void;
   /** Browser tabs may keep playing out of sight. A TV app must not. */
   inBackground(): boolean;
 }
@@ -30,10 +32,16 @@ const STALL = 1100;
 /** Further off than IN_STEP for this long, although it tries: the group stops for a moment so everyone lines up again. */
 const IN_STEP = 1;
 const REGROUP = 7000;
+/** Nothing at the new spot for this long, although other pieces came in: open a new stream. */
+const ASTRAY = 4000;
 
 const isBuffered = (v: HTMLVideoElement, t: number) => {
   for (let i = 0; i < v.buffered.length; i++) if (t >= v.buffered.start(i) && t + 1 < v.buffered.end(i)) return true;
   return false;
+};
+/** Where the next loaded part begins. */
+const after = (v: HTMLVideoElement, t: number) => {
+  for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) > t) return v.buffered.start(i);
 };
 const ahead = (v: HTMLVideoElement) => {
   for (let i = 0; i < v.buffered.length; i++) if (v.currentTime >= v.buffered.start(i) - 0.1 && v.currentTime <= v.buffered.end(i)) return v.buffered.end(i) - v.currentTime;
@@ -74,6 +82,7 @@ export class PartySync {
   /** What the last jump assumed about the stream (see movieClock.ts), and how often that was wrong in a row. */
   private jumpShift = 0;
   private aims = 0;
+  private reopened = -Infinity;
   /** The device itself stopped the video, because the phone was locked or the app was left. */
   private suspended = false;
 
@@ -209,6 +218,7 @@ export class PartySync {
       this.aims = 0;
     }
     if (v.readyState < 1) return this.report('loading', s, v);
+    if (v.seeking && t - this.ownSeek > ASTRAY && !isBuffered(v, v.currentTime) && wentAstray(v, this.ownSeek) && this.reopen(t)) return this.report('loading', s, v);
     const now = this.d.now();
     clearTimeout(this.startTimer);
     if (s.phase === 'playing' && now >= s.at) this.follow(v, s, now, t);
@@ -218,27 +228,48 @@ export class PartySync {
     }
   }
 
+  /** Not again and again: opening a stream takes a while too. */
+  private reopen(t: number) {
+    if (!this.d.reopen || t - this.reopened < 15_000) return false;
+    this.reopened = t;
+    this.d.reopen();
+    return true;
+  }
+
   /** Paused, or waiting for the others: be stopped at exactly the right spot. */
   private stand(v: Video, s: PartyState, t: number) {
     this.halt(v);
     this.nudging = false;
     this.rate(v, s.rate);
     const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
-    const off = Math.abs(v.currentTime - this.place(v, s.pos));
+    const want = this.place(v, s.pos);
+    const off = Math.abs(v.currentTime - want);
+    // two pieces don't quite meet, and the spot is in between: a browser that is paused waits there forever
+    if (v.seeking && t - this.ownSeek > 1200) {
+      const next = after(v, want);
+      if (next !== undefined && next - want < 2) {
+        this.fixes = 3;
+        this.ownSeek = t;
+        v.currentTime = next + 0.02;
+        return this.report('loading', s, v);
+      }
+    }
     // a few tries only: over AirPlay the position is never exact
-    if (off > (this.d.canNudge() ? 0.05 : 0.2) && !v.seeking && this.fixes < 3 && t - this.fixAt > 700) {
+    if (off > (this.d.canNudge() ? 0.05 : 0.2) && (!v.seeking || isBuffered(v, want)) && this.fixes < 3 && t - this.fixAt > 700) {
       this.fixes++;
       this.fixAt = t;
       this.jump(v, s.pos);
       return this.report('loading', s, v);
     }
     if (v.seeking) return this.report('loading', s, v);
+    // it can't get to that spot in this stream
+    if (off > 3 && this.d.canNudge() && this.reopen(t)) return this.report('loading', s, v);
     const waited = t - this.epochSince;
     // iPhones load nothing more while paused, so don't insist
     const enough = v.readyState >= 3 || waited > 4000;
     // after running dry, collect a few seconds first or it happens again right away
-    const want = Math.min(20, 4 * 2 ** (this.dry - 1));
-    const cushion = !this.rebuffer || ahead(v) > want || waited > Math.min(15_000, want * 1500) || v.currentTime + ahead(v) > end - 1;
+    const store = Math.min(20, 4 * 2 ** (this.dry - 1));
+    const cushion = !this.rebuffer || ahead(v) > store || waited > Math.min(15_000, store * 1500) || v.currentTime + ahead(v) > end - 1;
     if (enough && cushion) {
       this.catching = false;
       if (s.phase === 'playing') this.rebuffer = false;
@@ -268,6 +299,13 @@ export class PartySync {
     if (this.blocked) return this.report('blocked', s, v);
 
     if (v.readyState < 3 || v.seeking) {
+      // the server put this moment somewhere else than asked, so waiting here would take forever
+      const there = this.place(v, target);
+      if (Math.abs(there - v.currentTime) > 0.3 && isBuffered(v, there) && this.aims < 4 && t - this.fixAt > 700) {
+        this.aims++;
+        this.fixAt = t;
+        this.jump(v, target);
+      }
       this.stalledSince ||= t;
       if (this.catching) return this.report('loading', s, v);
       if (t - this.stalledSince > STALL) {
@@ -319,7 +357,11 @@ export class PartySync {
       const missed = Math.abs(shiftAt(v) - this.jumpShift) > 0.3 && this.aims < 2;
       if (missed) this.aims++;
       else {
-        if (t - this.fixAt < Math.min(30_000, 2500 * 2 ** this.backoff)) return;
+        if (t - this.fixAt < Math.min(30_000, 2500 * 2 ** this.backoff)) {
+          // it did land, but nowhere near
+          if (nudge && size > 8 && t - this.fixAt > 1500) this.reopen(t);
+          return;
+        }
         this.backoff++;
       }
       this.fixAt = t;

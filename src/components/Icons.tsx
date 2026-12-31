@@ -91,6 +91,15 @@ export const IMic = ({ off }: { off?: boolean }) => (
     {off && <path d="M4 3.5 20 20.5" />}
   </svg>
 );
+export const ICam = ({ off }: { off?: boolean }) => (
+  <svg {...p} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2.5" y="6" width="13" height="12" rx="2.5" fill={off ? 'none' : 'currentColor'} />
+    <path d="m15.5 10.5 6-3.5v10l-6-3.5" />
+    {off && <path d="M4 3.5 20 20.5" />}
+  </svg>
+);
+export const IPin = () => (<svg {...o}><rect x="2.5" y="4.5" width="19" height="15" rx="2" /><rect x="12" y="7.5" width="6.5" height="5" rx="1" fill="currentColor" /></svg>);
+export const IPopOut = () => (<svg {...o}><path d="M10 5H5a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 5 20h12a1.5 1.5 0 0 0 1.5-1.5V14" /><path d="M14 3.5h6.5V10M20 4l-8.5 8.5" /></svg>);
 export const IHangUp = () => (
   <svg {...p}>
     <path d="M12 9.2c-3.6 0-6.8 1-9.2 2.9a1.6 1.6 0 0 0-.5 1.8l.8 2.2c.3.7 1 1.1 1.7 1l2.7-.6c.7-.2 1.2-.8 1.2-1.5v-1.6a12 12 0 0 1 6.6 0V15c0 .7.5 1.3 1.2 1.5l2.7.6c.7.1 1.4-.3 1.7-1l.8-2.2a1.6 1.6 0 0 0-.5-1.8A15 15 0 0 0 12 9.2Z" />

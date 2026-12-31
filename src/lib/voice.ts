@@ -8,6 +8,7 @@ import { VOICE_ID } from '../../party/protocol';
   Voice chat of a watch party. Everyone's sound goes to everyone else directly (WebRTC) where the two networks allow
   it, and through the server where they don't. It starts through the server, so people are heard at once, and moves to
   the direct connection as soon as that stands; when that breaks, it falls back the same way.
+  Cameras only go directly: pictures are too much for the server's connection.
   Like the party itself it lives outside React, so it goes on when the player closes.
 */
 
@@ -28,6 +29,14 @@ export interface Voice {
   relayed: string[];
   mics: { id: string; name: string }[];
   mic: string;
+  /** The camera: 'starting' until the browser hands it over. */
+  cam: 'off' | 'starting' | 'on';
+  cams: { id: string; name: string }[];
+  camId: string;
+  /** Everyone's picture that is on, by member id, my own included. */
+  pictures: Record<string, MediaStream>;
+  /** How loud all the others are together: 0 to 2. */
+  people: number;
   /** Make the movie quieter while others talk. */
   duck: boolean;
   error: string;
@@ -48,24 +57,31 @@ const store = (k: string, v: string) => {
   }
 };
 
-let voice: Voice = { status: 'off', muted: false, ptt: stored('ptt') === '1', held: false, talking: [], relayed: [], mics: [], mic: stored('mic'), duck: stored('duck') !== '0', error: '' };
+let voice: Voice = { status: 'off', muted: false, ptt: stored('ptt') === '1', held: false, talking: [], relayed: [], mics: [], mic: stored('mic'), cam: 'off', cams: [], camId: stored('cam'), pictures: {}, people: Number(stored('people') || 1), duck: stored('duck') !== '0', error: '' };
 const subs = new Set<() => void>();
 function set(v: Partial<Voice>) {
   voice = { ...voice, ...v };
   subs.forEach((f) => f());
 }
-const subscribe = (f: () => void) => {
+export const subscribeVoice = (f: () => void) => {
   subs.add(f);
   return () => void subs.delete(f);
 };
 export const getVoice = () => voice;
-export const useVoice = () => useSyncExternalStore(subscribe, getVoice);
+export const useVoice = () => useSyncExternalStore(subscribeVoice, getVoice);
 
 /** How loud each person is for me: 0 to 2, by user id. */
 export const personVolume = (user: string) => Number(stored(`vol.${user}`) || 1);
 export function setPersonVolume(user: string, x: number) {
   store(`vol.${user}`, String(x));
   for (const p of peers.values()) if (p.user === user) p.out.gain.value = x;
+}
+
+/** How loud all the others are together, next to the movie. */
+export function setPeople(x: number) {
+  store('people', String(x));
+  if (master) master.gain.value = x;
+  set({ people: x });
 }
 
 interface Peer {
@@ -75,6 +91,8 @@ interface Peer {
   out: GainNode;
   meter: AnalyserNode;
   pc?: RTCPeerConnection;
+  /** Their picture. Only shown while they say their camera is on. */
+  picture?: MediaStream;
   /** Heard over the direct connection. */
   direct: boolean;
   /** Number of the last offer, so a late answer to an earlier one is not taken for it. */
@@ -98,6 +116,8 @@ let stream: MediaStream | null = null;
 let micNodes: AudioNode[] = [];
 let micMeter: AnalyserNode | null = null;
 let hush: GainNode | null = null;
+let master: GainNode | null = null;
+let camera: MediaStreamTrack | null = null;
 let worklet = false;
 let uplink = false;
 let meterTimer = 0;
@@ -107,7 +127,7 @@ let joined = false;
 let round = 0; // goes up when voice stops, so that steps still underway notice
 
 const live = () => !voice.muted && (!voice.ptt || voice.held);
-const announce = () => send({ t: 'voice', sid, muted: voice.muted });
+const announce = () => send({ t: 'voice', sid, muted: voice.muted, cam: voice.cam === 'on' });
 
 // ---------- in and out ----------
 
@@ -124,7 +144,7 @@ const listen = (mic: string) =>
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(mic ? { deviceId: { ideal: mic } } : {}) } });
 
 /** Call this from a tap: phones only start sound then. */
-export async function joinVoice() {
+export async function joinVoice(withCamera = false) {
   if (voice.status !== 'off' || getParty().status !== 'on') return;
   const mine = ++round;
   set({ status: 'joining', error: '' });
@@ -150,6 +170,9 @@ export async function joinVoice() {
   hush = c.createGain();
   hush.gain.value = 0;
   hush.connect(c.destination);
+  master = c.createGain();
+  master.gain.value = voice.people;
+  master.connect(c.destination);
   wireMic();
   joined = false;
   sid = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -159,6 +182,7 @@ export async function joinVoice() {
   meterTimer = window.setInterval(measure, 100);
   void listMics();
   follow();
+  if (withCamera) await setCamera(true);
 }
 
 export function stopVoice(error = '') {
@@ -170,15 +194,16 @@ export function stopVoice(error = '') {
     t.onended = null;
     t.stop();
   });
+  dropCamera();
   micNodes.forEach((n) => n.disconnect());
   micNodes = [];
   micMeter = null;
   ctx?.close().catch(() => {});
-  ctx = stream = hush = null;
+  ctx = stream = hush = master = null;
   uplink = false;
   sid = '';
   send({ t: 'voice' });
-  set({ status: 'off', talking: [], relayed: [], held: false, error });
+  set({ status: 'off', talking: [], relayed: [], held: false, cam: 'off', pictures: {}, error });
   setDuck(1);
 }
 
@@ -242,10 +267,82 @@ export async function useMic(id: string) {
 }
 async function listMics() {
   const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const cams = all.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` }));
   const mics = all.filter((d) => d.kind === 'audioinput' && d.deviceId).map((d, i) => ({ id: d.deviceId, name: d.label || `Microphone ${i + 1}` }));
-  set({ mics, mic: stream?.getAudioTracks()[0]?.getSettings().deviceId ?? voice.mic });
+  set({ cams, mics, mic: stream?.getAudioTracks()[0]?.getSettings().deviceId ?? voice.mic });
 }
 if (typeof navigator !== 'undefined') navigator.mediaDevices?.addEventListener?.('devicechange', () => voice.status === 'on' && void listMics());
+
+// ---------- the camera ----------
+
+const CAM_WHY: Record<string, string> = {
+  NotAllowedError: 'Vigfin may not use the camera. Allow it in the browser (next to the address), then try again.',
+  NotFoundError: 'No camera was found.',
+  NotReadableError: 'Another app is using the camera.',
+};
+function dropCamera() {
+  if (!camera) return;
+  camera.onended = null;
+  camera.stop();
+  camera = null;
+}
+/** Every picture goes to everyone separately, so the more people, the smaller it is. The movie needs the connection too. */
+function fitPicture() {
+  const n = peers.size;
+  const [maxBitrate, scaleResolutionDownBy] = n < 2 ? [1_200_000, 1] : n < 4 ? [600_000, 1.5] : [300_000, 2.5];
+  for (const p of peers.values()) {
+    const s = pictureSender(p);
+    const q = s?.getParameters();
+    if (!s || !q?.encodings?.length || q.encodings[0].maxBitrate === maxBitrate) continue;
+    Object.assign(q.encodings[0], { maxBitrate, scaleResolutionDownBy });
+    s.setParameters(q).catch(() => {}); // then the browser decides by itself
+  }
+}
+const pictureWay = (p: Peer) => p.pc?.getTransceivers().find((t) => t.receiver.track.kind === 'video');
+const pictureSender = (p: Peer) => pictureWay(p)?.sender;
+/** No new connection needed: the place for a picture is there from the start, and stays empty until now. */
+const givePicture = (p: Peer) => pictureSender(p)?.replaceTrack(camera).then(fitPicture, () => {});
+
+export async function setCamera(on: boolean, id = voice.camId) {
+  if (voice.status !== 'on' || voice.cam === 'starting') return;
+  const mine = round;
+  if (!on) {
+    dropCamera();
+    set({ cam: 'off' });
+  } else {
+    const was = voice.cam;
+    set({ cam: 'starting', error: '' });
+    // most cameras can't be opened twice, for example by phones to switch from front to back
+    dropCamera();
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 }, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } });
+      if (mine !== round) return s.getTracks().forEach((t) => t.stop());
+      camera = s.getVideoTracks()[0];
+      camera.onended = () => void setCamera(false); // unplugged, or taken away by the system
+      const camId = camera.getSettings().deviceId ?? id;
+      if (id) store('cam', camId);
+      set({ cam: 'on', camId });
+      void listMics(); // names only show once a camera is allowed
+    } catch (e) {
+      if (mine !== round) return;
+      set({ cam: 'off', error: CAM_WHY[(e as DOMException).name] ?? "The camera couldn't be started." });
+      if (was === 'off') return;
+    }
+  }
+  for (const p of peers.values()) void givePicture(p);
+  announce();
+  showPictures();
+}
+
+/** Works out which pictures there are to see. */
+function showPictures() {
+  const party = getParty();
+  const now: Voice['pictures'] = {};
+  if (camera) now[party.me] = voice.pictures[party.me]?.getVideoTracks()[0] === camera ? voice.pictures[party.me] : new MediaStream([camera]);
+  for (const p of peers.values()) if (p.direct && p.picture && party.members.find((m) => m.id === p.id)?.voice?.cam) now[p.id] = p.picture;
+  const [a, b] = [Object.keys(now), Object.keys(voice.pictures)];
+  if (a.length !== b.length || a.some((k) => now[k] !== voice.pictures[k])) set({ pictures: now });
+}
 
 const gate = () => stream?.getAudioTracks().forEach((t) => (t.enabled = live()));
 export function setMuted(muted: boolean) {
@@ -302,6 +399,7 @@ function follow() {
   const there = new Map(party.members.filter((m) => m.voice && m.id !== party.me).map((m) => [m.id, m]));
   for (const p of [...peers.values()]) if (there.get(p.id)?.voice!.sid !== p.sid) close(p);
   for (const m of there.values()) if (!peers.has(m.id)) open(m);
+  showPictures();
 }
 
 function open(m: Member) {
@@ -310,7 +408,7 @@ function open(m: Member) {
   out.gain.value = personVolume(m.user);
   const meter = c.createAnalyser();
   meter.fftSize = 1024;
-  meter.connect(out).connect(c.destination);
+  meter.connect(out).connect(master!);
   const p: Peer = { id: m.id, user: m.user, sid: m.voice!.sid, out, meter, direct: false, n: 0, offered: -Infinity, retry: 0, retryTimer: 0, chain: Promise.resolve(), loudAt: 0, loudFor: 0 };
   peers.set(m.id, p);
   heardHow();
@@ -318,8 +416,14 @@ function open(m: Member) {
   const pc = new RTCPeerConnection({ iceServers: STUN, bundlePolicy: 'max-bundle' });
   p.pc = pc;
   pc.addTrack(stream!.getAudioTracks()[0], stream!);
+  const first = getParty().me < p.id; // one of the two has to begin
+  if (first) pc.addTransceiver('video', { direction: 'sendrecv', streams: [stream!] });
   pc.ontrack = (e) => {
-    const s = e.streams[0] ?? new MediaStream([e.track]);
+    const s = new MediaStream([e.track]);
+    if (e.track.kind === 'video') {
+      p.picture = s;
+      return showPictures();
+    }
     // Chrome only passes the sound on when some element plays it too, so a muted one does
     p.el = new Audio();
     p.el.muted = true;
@@ -347,8 +451,8 @@ function open(m: Member) {
     }
     if (pc.connectionState === 'failed') offerSoon(p, 1000);
   };
-  // one of the two has to begin
-  if (getParty().me < p.id) p.chain = p.chain.then(() => offer(p)).catch(() => {});
+  if (first) void givePicture(p);
+  if (first) p.chain = p.chain.then(() => offer(p)).catch(() => {});
 }
 
 function close(p: Peer) {
@@ -371,6 +475,8 @@ function heardHow() {
   const all = [...peers.values()];
   send({ t: 'direct', from: all.filter((p) => p.direct).map((p) => p.id) });
   set({ relayed: all.filter((p) => !p.direct).map((p) => p.id) });
+  fitPicture();
+  showPictures();
 }
 
 interface Signal {
@@ -405,6 +511,13 @@ async function onSignal(p: Peer, d: Signal) {
   if (!pc || peers.get(p.id) !== p) return;
   if (d.sdp?.type === 'offer') {
     await pc.setRemoteDescription(d.sdp);
+    // the place for a picture that the other side made: use it both ways
+    const way = pictureWay(p);
+    if (way && way.direction !== 'sendrecv') {
+      way.direction = 'sendrecv';
+      way.sender.setStreams?.(stream!);
+    }
+    void givePicture(p);
     await pc.setLocalDescription(await pc.createAnswer());
     signal(p, { n: d.n, sdp: { type: 'answer', sdp: pc.localDescription!.sdp } });
   } else if (d.sdp?.type === 'answer') {

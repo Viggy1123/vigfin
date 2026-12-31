@@ -318,6 +318,56 @@ test('voice chat: people hear each other directly, can mute, and the movie makes
   await bob.context().close();
 });
 
+test('cameras: people see each other, float over the movie, and open in a window', async ({ page, browser, server }) => {
+  // the system's floating window doesn't exist in a test browser, an ordinary one does
+  const plain = () => {
+    delete (window as unknown as { documentPictureInPicture?: unknown }).documentPictureInPicture;
+    Object.defineProperty(document, 'pictureInPictureEnabled', { value: false });
+  };
+  await page.addInitScript(plain);
+  const { bob } = await party(page, browser, server);
+  const sees = (p: Page, sel: string) => expect.poll(() => p.evaluate((s) => document.querySelector<HTMLVideoElement>(s)?.videoWidth ?? 0, sel), { timeout: 15_000 }).toBeGreaterThan(0);
+  await joinVoice(page);
+  await bob.getByRole('button', { name: 'Join with camera' }).click();
+  await sees(page, 'video[aria-label="Camera of bob"]');
+  // ann turns hers on later, over the same connection
+  await page.getByRole('button', { name: 'Turn camera on' }).click();
+  await sees(bob, 'video[aria-label="Camera of ann"]');
+  await sees(page, 'video[aria-label="Camera of ann"]');
+  // the movie and the people each have their own volume
+  await page.getByLabel('Movie volume').fill('0.3');
+  await page.getByLabel('People volume').fill('1.5');
+  await page.getByRole('button', { name: 'Mute microphone' }).click();
+  await bob.getByRole('button', { name: 'Mute microphone' }).click();
+  await expect.poll(() => page.evaluate(() => document.querySelector<HTMLVideoElement>('.player__video')!.volume)).toBeCloseTo(0.3);
+  // over the movie, dragged to the left
+  await page.locator('.pcam', { hasText: 'bob' }).hover();
+  await page.getByRole('button', { name: 'Put bob over the movie' }).click();
+  const float = page.locator('.pcam--float');
+  await expect(float).toBeVisible();
+  const from = (await float.boundingBox())!;
+  await page.mouse.move(from.x + 50, from.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 350, from.y + 100, { steps: 5 });
+  await page.mouse.up();
+  expect((await float.boundingBox())!.x).toBeCloseTo(from.x - 400, -1);
+  expect((await video(page)).paused).toBe(false); // a drag is no click on the movie
+  // into a window, and back by closing it
+  await float.hover();
+  const opened = page.waitForEvent('popup');
+  await float.getByRole('button', { name: 'Open bob in a window' }).click();
+  const win = await opened;
+  await sees(win, 'video');
+  await expect(float).toHaveCount(0);
+  await win.close();
+  await expect(float).toBeVisible();
+  // bob turns his camera off
+  await bob.getByRole('button', { name: 'Turn camera off' }).click();
+  await expect(page.locator('.pcam', { hasText: 'bob' })).toHaveCount(0);
+  await sees(bob, 'video[aria-label="Camera of ann"]');
+  await bob.context().close();
+});
+
 test('voice chat goes through the server when a direct connection is impossible', async ({ page, browser, server }) => {
   // like two strict networks: connections are tried, but never stand
   const strict = () => {

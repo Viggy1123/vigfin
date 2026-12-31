@@ -128,7 +128,7 @@ export function createHub(o: HubOptions) {
   const lines = new Map<string, { line: Line; conn: Conn }>();
   const known = new Map<string, { user: User; at: number }>();
   const guesses = new Map<string, { n: number; at: number }>();
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 65_536 /* an offer with sound and picture can be over 16 KB */ });
   const log = o.log ?? (() => {});
   const now = Date.now;
   const newId = () => randomBytes(9).toString('base64url');
@@ -284,7 +284,7 @@ export function createHub(o: HubOptions) {
       case 'queue-move':
         return room.queueMove(member, m.id, m.to);
       case 'voice':
-        room.voice(member, m.sid, m.muted);
+        room.voice(member, m.sid, m.muted, m.cam);
         return uplinks(room);
       case 'direct':
         c.direct = new Set(Array.isArray(m.from) ? m.from.slice(0, 50).map(String) : []);
