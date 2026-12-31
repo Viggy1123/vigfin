@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyText } from '../lib/clipboard';
 import { changeSettings, endParty, eventText, inviteLink, isHost, leaveParty, send, type LogEntry, type Member, type Party } from '../lib/party';
-import { CHAT_MAX, REACTIONS } from '../../party/protocol';
+import { CHAT_MAX } from '../../party/protocol';
 import { setPersonVolume, personVolume, useVoice } from '../lib/voice';
+import { PartyReacts } from './PartyReacts';
 import { PartyQueue } from './PartyQueue';
 import { VoiceBar } from './PartyVoice';
 import { Avatar } from './PartyPerson';
@@ -211,13 +212,7 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
           <Line key={e.id} e={e} prev={party.log[i - 1]} me={me} />
         ))}
       </div>
-      <div className="pp__reacts">
-        {REACTIONS.map((r) => (
-          <button key={r} onClick={() => send({ t: 'react', e: r })} aria-label={`React ${r}`}>
-            {r}
-          </button>
-        ))}
-      </div>
+      <PartyReacts />
       <form className="pp__form" onSubmit={submit}>
         <input
           value={text}

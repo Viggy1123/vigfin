@@ -1,5 +1,6 @@
 import type { HlsConfig } from 'hls.js';
 import { recoverHls } from '../lib/hlsErrors';
+import { watchShift } from '../lib/movieClock';
 import { nativeHls } from './platform';
 
 /**
@@ -39,6 +40,7 @@ export function attachStream(
       v.removeEventListener('playing', playing);
       v.removeEventListener('error', err);
     };
+    watchShift(v);
     v.src = o.url;
     v.play().catch(() => {});
   };
@@ -48,6 +50,7 @@ export function attachStream(
     if (dead) return;
     const h = new HlsCtor({ startPosition: o.startAt || -1, maxBufferLength: 30, backBufferLength: 10, enableWorker: true, ...o.config });
     undo = () => h.destroy();
+    watchShift(v, h);
     recoverHls(h, HlsCtor, o.url, (played) => fail('Playback stopped.', played));
     h.loadSource(o.url);
     h.attachMedia(v);

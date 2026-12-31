@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { shiftAt } from '../lib/movieClock';
 
 type WebkitVideo = HTMLVideoElement & { webkitPresentationMode?: string };
 
@@ -85,6 +86,23 @@ export function Captions({ video, index, rev, quiet }: { video: RefObject<HTMLVi
         if (box) (atTop(c) ? top : bottom).current!.appendChild(box);
       }
     };
+    // a converted stream's clock can be seconds away from its picture, and the lines go by the clock
+    let moved = 0;
+    const align = () => {
+      const by = shiftAt(v);
+      if (Math.abs(by - moved) < 0.05 || !track.cues?.length) return;
+      for (const c of Array.from(track.cues)) {
+        c.startTime += moved - by;
+        c.endTime += moved - by;
+      }
+      moved = by;
+      draw();
+    };
+    const onLoad = () => {
+      moved = 0;
+      align();
+      draw();
+    };
     const setMode = (e?: Event) => {
       if (e?.type === 'webkitbeginfullscreen') phoneFull = true;
       if (e?.type === 'webkitendfullscreen') phoneFull = false;
@@ -116,14 +134,17 @@ export function Captions({ video, index, rev, quiet }: { video: RefObject<HTMLVi
     const viewEvents = ['webkitbeginfullscreen', 'webkitendfullscreen', 'webkitpresentationmodechanged', 'enterpictureinpicture', 'leavepictureinpicture'];
     viewEvents.forEach((e) => v.addEventListener(e, setMode));
     track.addEventListener('cuechange', draw);
-    el.addEventListener('load', draw);
+    el.addEventListener('load', onLoad);
+    v.addEventListener('timeupdate', align);
     v.addEventListener('seeked', draw);
     return () => {
       stop.abort();
       window.clearTimeout(noteTimer);
       viewEvents.forEach((e) => v.removeEventListener(e, setMode));
       track.removeEventListener('cuechange', draw);
-      el.removeEventListener('load', draw);
+      el.removeEventListener('load', onLoad);
+      v.removeEventListener('timeupdate', align);
+      for (const c of moved ? Array.from(track.cues ?? []) : []) [c.startTime, c.endTime] = [c.startTime + moved, c.endTime + moved]; // chosen again later: as it was
       v.removeEventListener('seeked', draw);
     };
   }, [video, index, rev]);

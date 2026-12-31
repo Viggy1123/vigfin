@@ -45,6 +45,21 @@
 .pp__reacts button { flex: 1; height: 42px; padding: 0; border: 0; background: none; font-size: 22px; cursor: pointer; transition: transform 0.12s; }
 .pp__reacts button:hover { transform: scale(1.2); }
 .pp__reacts button:active { transform: scale(0.85); }
+.pp__reacts .pp__edit { flex: 0 0 34px; display: grid; place-items: center; color: #ffffff8c; }
+.pp__reacts .pp__edit:hover { color: #fff; }
+.pp__edit svg { width: 17px; height: 17px; }
+/* over the chat, because a phone has no room for both */
+.pp__pick { position: absolute; z-index: 1; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 10px; border: 1px solid #ffffff1f; border-radius: 16px; background: #1b1b22; }
+.pp__pick p { margin: 0 2px 8px; font-size: 13px; color: #ffffffa6; }
+.pp__slots { display: flex; gap: 4px; }
+.pp__slots button { flex: 1; min-width: 0; height: 40px; padding: 0; border: 1px solid #ffffff1f; border-radius: 10px; background: #ffffff0a; font-size: 20px; cursor: pointer; }
+.pp__slots button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #ffffff1a; }
+.pp__grid { display: grid; grid-template-columns: repeat(8, 1fr); max-height: min(190px, 30vh); margin: 8px 0; overflow-y: auto; overscroll-behavior: contain; }
+.pp__grid button { height: 38px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 21px; cursor: pointer; }
+.pp__grid button:hover { background: #ffffff1f; }
+.pp__own { display: flex; align-items: center; gap: 8px; }
+.pp__own input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid #ffffff1f; border-radius: 10px; background: #ffffff0f; color: #fff; font: inherit; font-size: 16px; }
+.pp__own .btn { height: 38px; padding: 0 16px; }
 .pp__form { display: flex; gap: 8px; padding: 6px 14px calc(14px + env(safe-area-inset-bottom)); }
 .pp__form input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid #ffffff1f; border-radius: 99px; background: #ffffff0f; color: #fff; font: inherit; font-size: 16px; /* smaller makes iPhones zoom in */ }
 .pp__form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -103,7 +118,7 @@
 .party__mine > span:first-child { display: grid; gap: 2px; min-width: 0; }
 .party__mine small { color: var(--muted); }
 .party--companion { display: flex; flex-direction: column; height: calc(var(--seen, 100dvh) - 84px); padding-bottom: 12px; }
-.party--companion .pp { flex: 1; border-radius: var(--radius); overflow: hidden; }
+.party--companion .pp { position: relative; flex: 1; border-radius: var(--radius); overflow: hidden; }
 .party__now { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .party__title { flex: 1; min-width: 0; }
 .party__title b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

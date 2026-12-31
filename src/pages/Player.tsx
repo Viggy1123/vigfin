@@ -23,6 +23,7 @@ import { usePartyPlayer } from '../lib/usePartyPlayer';
 import { titleOf, useItem } from '../lib/partyPlan';
 import { duckLevel, onDuck, useVoice } from '../lib/voice';
 import { MicButton, VoiceTalkers } from '../components/PartyVoice';
+import { clockFor, movieTime, watchShift } from '../lib/movieClock';
 import { playsHlsItself, recoverHls } from '../lib/hlsErrors';
 import { refreshUserData } from '../lib/refresh';
 import { hasKeys } from '../lib/input';
@@ -204,11 +205,13 @@ export default function Player() {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
           if (me !== gen.current) return;
           const h = new HlsCtor({ startPosition: startAt, maxBufferLength: 30, backBufferLength: 30, enableWorker: true });
+          watchShift(v, h);
           recoverHls(h, HlsCtor, p.url, () => me === gen.current && setError('The video stopped loading. The server may be busy or out of reach.'));
           h.loadSource(p.url);
           h.attachMedia(v);
           hls.current = h;
         } else {
+          watchShift(v);
           v.src = p.url;
           v.addEventListener('loadedmetadata', () => (v.currentTime = startAt), { once: true });
         }
@@ -412,18 +415,19 @@ export default function Player() {
     (t: number) => {
       const v = video.current;
       if (!v) return;
-      if (!partySeek(t)) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, t));
-      setTime(v.currentTime);
-      pos.current = Math.round(v.currentTime * TICKS_PER_SEC);
+      if (!partySeek(t)) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, clockFor(v, t)));
+      const at = Math.max(0, movieTime(v));
+      setTime(at);
+      pos.current = Math.round(at * TICKS_PER_SEC);
       poke();
     },
     [poke, partySeek],
   );
-  const seek = useCallback((d: number) => seekTo((video.current?.currentTime ?? 0) + d), [seekTo]);
+  const seek = useCallback((d: number) => seekTo((video.current ? movieTime(video.current) : 0) + d), [seekTo]);
 
   const chapters = (it?.Chapters ?? []).map((c) => c.StartPositionTicks / TICKS_PER_SEC).filter((t) => t > 1);
   const chapterJump = (dir: 1 | -1) => {
-    const t = video.current?.currentTime ?? 0;
+    const t = video.current ? movieTime(video.current) : 0;
     const all = [0, ...chapters];
     if (dir === 1) {
       const n = all.find((c) => c > t + 1);
@@ -1177,18 +1181,21 @@ export default function Player() {
           const v = e.currentTarget;
           // while a stream loads its clock reads 0, which must not be shown or saved as the position
           if (v.readyState >= 2 && !v.seeking) {
-            pos.current = Math.round(v.currentTime * TICKS_PER_SEC);
-            setTime(v.currentTime);
+            const at = Math.max(0, movieTime(v));
+            pos.current = Math.round(at * TICKS_PER_SEC);
+            setTime(at);
           }
           if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
         }}
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onEnded={() => {
           if (repeat && !party.active) return;
-          if (queued && party.ended()) return;
-          if (upNext) goTo(upNext.Id);
-          else if (party.ended()) setChat(true); // stay to talk about it
-          else leave();
+          party.atEnd(() => {
+            if (queued && party.ended()) return;
+            if (upNext) goTo(upNext.Id);
+            else if (party.ended()) setChat(true); // stay to talk about it
+            else leave();
+          });
         }}
         onError={(e) => {
           const v = e.currentTarget;

@@ -3,6 +3,9 @@ import { positionAt, type PartyState, type ServerMsg, type Status } from '../../
 import { Room } from '../../party/room';
 import { PartyClock } from '../../src/lib/partyClock';
 import { PartySync } from '../../src/lib/partySync';
+import { clockFor, movieTime, setShift, watchShift } from '../../src/lib/movieClock';
+import { isReaction } from '../../party/emoji';
+import { CHOICES, place } from '../../src/lib/reactions';
 
 let t = 1_000_000;
 let room: Room;
@@ -89,7 +92,7 @@ describe('party rules', () => {
 
   it('stops waiting for a connection that keeps failing', () => {
     start();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       say(bob, 'buffering', at());
       say(ann, 'ready');
       say(bob, 'ready');
@@ -337,5 +340,81 @@ describe('keeping a video in step', () => {
     online = true;
     expect(Math.abs(go(15))).toBeLessThan(0.13);
     expect(v.paused).toBe(false);
+  });
+
+  const el = () => v as unknown as HTMLVideoElement;
+  const picture = () => positionAt(s, now) - movieTime(el());
+
+  it('goes by the picture, not by the clock, when a converted stream starts early', () => {
+    setShift(el(), -7.1);
+    go(20);
+    expect(Math.abs(picture())).toBeLessThan(0.1);
+    // stopped: at exactly the same frame as the others, and what this person does is told in movie time
+    s = { ...s, phase: 'paused', pos: 300, epoch: 2 };
+    go(3);
+    expect(movieTime(el())).toBeCloseTo(300, 2);
+    s = { ...s, phase: 'playing', at: now, epoch: 3 };
+    go(5);
+    const was = positionAt(s, now);
+    sync.pause();
+    expect((commands[0] as { pos: number }).pos).toBeCloseTo(was, 0);
+  });
+
+  it('aims again at once when a jump lands in a part that starts elsewhere', () => {
+    go(10);
+    s = { ...s, pos: 900, at: now, epoch: 2 };
+    setShift(el(), -7.1);
+    v.latency = 500;
+    go(6);
+    expect(Math.abs(picture())).toBeLessThan(0.3);
+  });
+
+  it('asks the group to line up again when it can not get back in step by itself', () => {
+    go(10);
+    v.latency = 1e9; // every jump takes forever
+    (v as unknown as { pos: number }).pos -= 60;
+    v.stalled = false;
+    go(1);
+    v.readyState = 4;
+    v.seeking = false;
+    v.latency = 0;
+    Object.defineProperty(v, 'currentTime', { get: () => positionAt(s, now) - 20, set: () => {} });
+    reports = [];
+    go(9);
+    expect(reports).toContain('buffering');
+  });
+});
+
+describe('movie time', () => {
+  it('learns from hls.js what each piece really shows', () => {
+    const v = { currentTime: 100 } as HTMLVideoElement;
+    const on: Record<string, (e: string, d: unknown) => void> = {};
+    watchShift(v, { on: (e: string, f: () => void) => (on[e] = f) } as never);
+    expect(movieTime(v)).toBe(100);
+    on.hlsInitPtsFound('', { initPTS: -314187.9, timescale: 44100 });
+    on.hlsFragParsed('', { frag: { sn: 33, start: 99, duration: 3 } });
+    expect(movieTime(v)).toBeCloseTo(92.876, 2);
+    expect(clockFor(v, 92.876)).toBeCloseTo(100, 2);
+    // after a jump far away the difference is another one, and the first part keeps its own
+    on.hlsInitPtsFound('', { initPTS: -90000, timescale: 90000 });
+    on.hlsFragParsed('', { frag: { sn: 200, start: 600, duration: 3 } });
+    expect(movieTime(v)).toBeCloseTo(92.876, 2);
+    expect(clockFor(v, 600)).toBe(601);
+    // the next file plays as it is
+    watchShift(v);
+    expect(movieTime(v)).toBe(100);
+  });
+});
+
+describe('reactions', () => {
+  it('takes any one emoji, and nothing else', () => {
+    for (const e of ['😂', '❤️', '👍🏽', '🇲🇽', '👨‍👩‍👧', '🏳️‍🌈', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '1️⃣', '✌️']) expect(isReaction(e), e).toBe(true);
+    for (const e of ['', 'a', '1', '😂😂', 'lol 😂', '<b>', ' ', null, 5, '👨‍'.repeat(30)]) expect(isReaction(e), String(e)).toBe(false);
+    expect(CHOICES.filter((e) => !isReaction(e))).toEqual([]);
+    expect(new Set(CHOICES).size).toBe(CHOICES.length);
+  });
+  it('never puts the same one on two buttons', () => {
+    expect(place(['a', 'b', 'c'], 0, 'x')).toEqual(['x', 'b', 'c']);
+    expect(place(['a', 'b', 'c'], 0, 'c')).toEqual(['c', 'b', 'a']);
   });
 });

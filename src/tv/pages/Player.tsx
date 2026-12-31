@@ -15,6 +15,7 @@ import { markUnplayable } from '../../api/playback';
 import { setRemotePlayer } from '../../lib/remote';
 import { ensureFocus, focusEl } from '../focus';
 import { createParty, endParty, isHost, leaveParty, send } from '../../lib/party';
+import { clockFor, movieTime } from '../../lib/movieClock';
 import { usePartyPlayer } from '../../lib/usePartyPlayer';
 import { clockTime, useItem } from '../../lib/partyPlan';
 import { REACTIONS } from '../../../party/protocol';
@@ -239,7 +240,7 @@ export default function Player() {
     if (!v) return;
     const to = Math.max(0, Math.min(t, (v.duration || Infinity) - 1));
     net.current.seekAt = performance.now();
-    if (!partySeek(to)) v.currentTime = to;
+    if (!partySeek(to)) v.currentTime = clockFor(v, to);
     pos.current = to;
     setTime(to);
   }, [partySeek]);
@@ -442,8 +443,8 @@ export default function Player() {
           const v = e.currentTarget;
           // before the resume point is reached the clock reads 0, which must not be saved as progress
           if (v.seeking || v.readyState < 2) return;
-          pos.current = v.currentTime;
-          setTime(v.currentTime);
+          pos.current = Math.max(0, movieTime(v));
+          setTime(pos.current);
         }}
         onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
         onPlay={(e) => {
@@ -472,7 +473,7 @@ export default function Player() {
         }}
         onSeeked={() => setBusy(false)}
         onCanPlay={(e) => e.currentTarget.paused && setBusy(false)}
-        onEnded={() => (queued && party.ended()) || (upNext ? goTo(upNext.Id) : party.ended() || back())}
+        onEnded={() => party.atEnd(() => void ((queued && party.ended()) || (upNext ? goTo(upNext.Id) : party.ended() || back())))}
       />
       {busy && !err && <div className="spin" />}
       {err && (

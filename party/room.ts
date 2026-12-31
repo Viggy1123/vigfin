@@ -1,4 +1,6 @@
-import { CHAT_MAX, positionAt, QUEUE_MAX, REACTIONS, VOICE_MAX, type Command, type Device, type ErrorCode, type EventKind, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg, type Status } from './protocol';
+import { CHAT_MAX, positionAt, QUEUE_MAX, VOICE_MAX, type Command, type Device, type ErrorCode, type EventKind, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg, type Status } from './protocol';
+
+import { isReaction } from './emoji';
 
 // The rules of one watch party. No sockets or timers in here: the hub passes messages in, calls tick() a few
 // times a second, and delivers what `send` is given. That keeps all of it testable with a fake clock.
@@ -6,9 +8,11 @@ import { CHAT_MAX, positionAt, QUEUE_MAX, REACTIONS, VOICE_MAX, type Command, ty
 /** How long the group waits for slow members before going on without them. They catch up by themselves. */
 const WAIT_START = 15_000;
 const WAIT_ITEM = 25_000;
-const WAIT_JUMP = 12_000;
+const WAIT_JUMP = 20_000;
+/** Someone who ran dry first collects some video, more each time, so that it doesn't happen again right away. */
+const WAIT_DRY = 25_000;
 /** Someone who stalls this often in this time no longer pauses the group. */
-const HOLDS = 4;
+const HOLDS = 8;
 const HOLDS_WINDOW = 5 * 60_000;
 const LOST_AFTER = 30_000;
 const HOST_GONE = 60_000;
@@ -413,7 +417,7 @@ export class Room {
     p.holds.push(t);
     const here = positionAt(this.state, t);
     this.note('hold', p);
-    this.jump({ phase: 'waiting', pos: round(Math.max(0, here - 6, okPos(pos) ? Math.min(pos, here) : here)) }, WAIT_JUMP);
+    this.jump({ phase: 'waiting', pos: round(Math.max(0, here - 6, okPos(pos) ? Math.min(pos, here) : here)) }, WAIT_DRY);
   }
 
   // ---------- the rest ----------
@@ -437,7 +441,7 @@ export class Room {
   }
   react(id: string, e: unknown) {
     const p = this.people.get(id);
-    if (p && REACTIONS.includes(e as string)) this.send({ t: 'react', user: p.user, name: p.name, e: e as string });
+    if (p && isReaction(e)) this.send({ t: 'react', user: p.user, name: p.name, e: e as string });
   }
   rtt(id: string, ms: unknown) {
     const p = this.people.get(id);
