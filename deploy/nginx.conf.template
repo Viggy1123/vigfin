@@ -28,6 +28,13 @@ server {
     return 200 '{"lanOrigin":"${LAN_ORIGIN}","publicOrigin":"${PUBLIC_ORIGIN}"}';
   }
 
+  # The picture a TV shows over AirPlay until a movie is picked. The page may be open under another name for this server.
+  location = /airplay.mp4 {
+    add_header Access-Control-Allow-Origin *;
+    add_header Cache-Control "public, max-age=86400";
+    try_files $uri =404;
+  }
+
   location = /healthz { return 200 'ok'; add_header Content-Type text/plain; }
 
   # Hashed build assets: cache forever in the browser

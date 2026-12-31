@@ -14,6 +14,7 @@ import { Home } from './pages/Home';
 import { Intro } from './components/Intro';
 import { PartyBar } from './components/PartyBar';
 import { PartySheet } from './components/PartySheet';
+import { PlayRoute } from './components/PlayRoute';
 import { RemoteMessage } from './components/RemoteMessage';
 import { useRemoteControl } from './lib/remote';
 import { Login } from './pages/Login';
@@ -75,7 +76,7 @@ export function App() {
             <Route path="/discover/:type/:id" element={<DiscoverDetail />} />
             <Route path="/explore/:key" element={<Explore />} />
             <Route path="/search" element={<Search />} />
-            <Route path="/play/:id" element={<Player />} />
+            <Route path="/play/:id" element={<PlayRoute><Player /></PlayRoute>} />
             <Route path="/party" element={<Party />} />
             <Route path="/party/:code" element={<Party />} />
             <Route path="/guide" element={<Guide />} />

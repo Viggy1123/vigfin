@@ -89,7 +89,7 @@ export function useRemoteControl(signedIn: boolean) {
         case 'Play': {
           // "Play on this device" from another Jellyfin app
           const id = d.ItemIds?.[0];
-          if (id) nav(`/play/${id}${d.StartPositionTicks ? `?t=${d.StartPositionTicks}` : ''}`);
+          if (id) nav(`/play/${id}${d.StartPositionTicks ? `?t=${d.StartPositionTicks}` : ''}`, { state: { here: true } }); // not on to the TV chosen here
           break;
         }
         case 'GeneralCommand': {

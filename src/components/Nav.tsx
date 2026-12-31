@@ -6,6 +6,7 @@ import { live } from '../api/livetv';
 import { useTheme, type ThemeId } from '../lib/theme';
 import { IBookmark, IDownload, IHeart, ISearch } from './Icons';
 import { ThemePicker } from './ThemePicker';
+import { TvButton } from './TvButton';
 import { UserMenu } from './UserMenu';
 
 const LibIcon = () => (
@@ -205,6 +206,7 @@ export const Nav = memo(function Nav() {
       {theme === 'vig' && <MoreMenu items={VIG_MORE} />}
       <div className="nav__right">
         <ThemePicker />
+        <TvButton />
         {theme === 'vig' && (
           <NavLink to="/favorites" className="iconbtn nav__fav" aria-label="Favorites" title="Favorites">
             <IHeart />
