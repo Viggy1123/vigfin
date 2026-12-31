@@ -28,9 +28,13 @@ export function recoverHls(h: Hls, Ctor: typeof Hls, url: string, fail: (played:
   /** Set when hls.js asked for a restart just now: where it carries on, or NaN if it was given up. */
   let asked: number | undefined;
 
+  /** Where the last restart carried on. 0 before that. */
+  let sentTo = 0;
+
   const restart = h.recoverMediaError.bind(h);
   const glitch = () => {
-    const at = video?.currentTime ?? NaN;
+    // a video that was just started over says 0 until it has jumped to its spot
+    const at = video?.currentTime || sentTo;
     const resume = wanted;
     // a rare glitch in a long movie is fine; several in a row means this browser can't decode the stream
     const now = performance.now();
@@ -41,12 +45,15 @@ export function recoverHls(h: Hls, Ctor: typeof Hls, url: string, fail: (played:
     glitchAt = at;
     console.warn(`Vigfin: video glitch at ${at.toFixed(1)} s, ${stuck ? 'skipping past it' : 'loading it again'}`, video?.error?.message ?? '');
     restart();
-    let from = at;
+    let from = at || -1; // -1: where the stream was going to start
     if (stuck) {
       // broken in the file itself: carry on from the next piece, a few seconds on (decoding can only start at the start of one)
       const next = h.levels?.[Math.max(0, h.loadLevel)]?.details?.fragments.find((f) => f.start > at);
-      h.startLoad((from = next ? next.start + 0.1 : at + 2));
+      from = next ? next.start + 0.1 : at + 2;
     }
+    // hls.js doesn't load anything by itself when the clock says 0
+    h.startLoad(from);
+    sentTo = Math.max(0, from);
     // starting over leaves the video paused
     if (resume) video?.play().catch(() => {});
     return from;
