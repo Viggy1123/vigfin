@@ -13,7 +13,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - "Because you watched" rows on Home: unwatched titles that go with what you watched last, from their tags and genres plus TMDB's recommendations
 - Search across your library and Seerr at the same time, by title, person or description: "90s heist movies", "funny shows under 30 minutes", "space movies I haven't seen", "movies like Heat", "comedies with Tom Hanks". Matched in the browser with the tags Jellyfin has (`src/lib/describe.ts`); no AI service or key
 - Trailers (YouTube) that play when the mouse rests on a card. Switch them off in the account menu
-- Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
+- Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts, volume boost up to 800% for when a FaceTime call turns the movie down (not in Safari)
 - Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
 - Watch parties: play, pause and skip together, with voice chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
 - Arrow-key / remote navigation for TV browsers
