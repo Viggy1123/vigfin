@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,9 +15,9 @@ import { Logo } from './Logo';
 
 // a trailer is an extra: when it can't load, the picture is all there is
 const LazyTrailer = lazy(() => import('./Trailer').catch(() => ({ default: () => null })));
-const Trailer = ({ item }: { item: Item }) => (
+const Trailer = ({ item, over }: ComponentProps<typeof LazyTrailer>) => (
   <Suspense fallback={null}>
-    <LazyTrailer item={item} />
+    <LazyTrailer item={item} over={over} />
   </Suspense>
 );
 
@@ -28,12 +28,15 @@ const Circle = ({ children, title, onClick, solid }: { children: React.ReactNode
 );
 const svg = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
+// to React the trailer is not inside the card it is drawn in, so going onto its button looks like leaving the card
+const overButton = { onMouseEnter: previewKeep, onMouseLeave: previewLeave };
+
 export function HoverPreview() {
   const p = usePreview();
   const theme = useTheme();
   const { pathname } = useLocation();
   useEffect(hidePreview, [pathname]); // a card that is gone never reports the mouse leaving
-  if (p?.inline) return createPortal(<Trailer key={p.item.Id} item={p.item} />, p.inline);
+  if (p?.inline) return createPortal(<Trailer key={p.item.Id} item={p.item} over={overButton} />, p.inline);
   if (!p || (theme !== 'netflix' && theme !== 'prime')) return null;
   return <PreviewBody key={p.item.Id} item={p.item} rect={p.rect} track={p.track} prime={theme === 'prime'} />;
 }

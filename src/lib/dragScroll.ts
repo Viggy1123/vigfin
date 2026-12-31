@@ -68,7 +68,10 @@ export function useDragScroll(ref: RefObject<HTMLElement | null>, remountKey?: u
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const down = (e: PointerEvent) => beginDrag(el, e);
+    const down = (e: PointerEvent) => {
+      // a click on a trailer's sound button with a slightly moving hand is not a drag, which would close the trailer
+      if (!(e.target as HTMLElement).closest('.trailer__sound')) beginDrag(el, e);
+    };
     const noNativeDrag = (e: DragEvent) => e.preventDefault();
     const stop = () => cancelAnimationFrame(glides.get(el) ?? 0);
     el.addEventListener('pointerdown', down);

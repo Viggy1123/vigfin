@@ -77,6 +77,36 @@ test('people are found by name', async ({ page }) => {
   await expect(page.locator('.row', { hasText: 'People' }).locator('.card__title')).toHaveText('Pat Actor');
 });
 
+for (const theme of ['vig', 'disney', 'netflix', 'prime'])
+  test(`the sound button can be reached and used at a normal pace (${theme})`, async ({ page }) => {
+    const asked = await fakeYouTube(page);
+    await page.addInitScript((t) => localStorage.setItem('vigfin.theme', t), theme);
+    await page.goto('/');
+    const card = page.locator('.row:has(.card--land)').first().locator('.card').first();
+    await card.hover();
+    await expect(page.locator('.trailer--on')).toHaveCount(1);
+    const sound = page.locator('.trailer__sound');
+    const b = (await sound.boundingBox())!;
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y, { steps: 10 });
+    await page.waitForTimeout(400); // longer than it takes a preview to close
+    await expect(sound).toHaveCount(1);
+    await page.mouse.down();
+    await page.mouse.move(x - 8, y + 4, { steps: 3 }); // a hand is never quite still
+    await page.mouse.up();
+    await expect(sound).toHaveAttribute('aria-label', 'Mute trailer');
+    // back over the picture: the same trailer goes on
+    await page.mouse.move(x - 80, y + 50, { steps: 10 });
+    await page.waitForTimeout(1200);
+    await expect(sound).toHaveAttribute('aria-label', 'Mute trailer');
+    expect(asked).toHaveLength(1);
+    await expect(page).toHaveURL(/\/$/);
+    // straight out of the card from the button
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.trailer')).toHaveCount(0);
+  });
+
 for (const theme of ['vig', 'netflix'])
   test(`a trailer plays on hover and stops after (${theme})`, async ({ page }) => {
     const asked = await fakeYouTube(page);

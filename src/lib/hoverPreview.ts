@@ -25,6 +25,7 @@ export function previewEnter(item: Item, el: HTMLElement, context?: 'resume') {
   window.clearTimeout(timer);
   window.clearTimeout(hideTimer);
   if (t !== 'netflix' && t !== 'prime') {
+    if (state?.inline === el) return; // back from the trailer's sound button
     if (state) hidePreview();
     // posters are the wrong shape for a trailer
     if (!trailersOn() || el.offsetWidth < el.offsetHeight) return;

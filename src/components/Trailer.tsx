@@ -5,6 +5,8 @@ import { trailersOf } from '../lib/trailers';
 import './trailer.css';
 
 const YT = 'https://www.youtube-nocookie.com';
+/** the mouse going on and off the sound button, for a parent that React doesn't see around it */
+type Over = { onMouseEnter: () => void; onMouseLeave: () => void };
 let sound = false; // stays on for the next trailer, until the page is reloaded
 
 /**
@@ -12,19 +14,19 @@ let sound = false; // stays on for the next trailer, until the page is reloaded
  * missing, blocked or slow leaves the picture underneath as it was. YouTube's player is driven with the messages its
  * own script uses, which saves loading that script.
  */
-export default function Trailer({ item, bare }: { item: Item; bare?: boolean }) {
+export default function Trailer({ item, bare, over }: { item: Item; bare?: boolean; over?: Over }) {
   const id = item.SeriesId && item.Type === 'Episode' ? item.SeriesId : item.Id;
   const q = useQuery({ queryKey: ['trailer', id], queryFn: () => trailersOf(item), staleTime: 60 * 60_000, retry: false });
   const [at, setAt] = useState(0);
   const key = q.data?.[at];
-  return key ? <Video key={key} id={key} bare={bare} failed={() => setAt((n) => n + 1)} /> : null;
+  return key ? <Video key={key} id={key} bare={bare} over={over} failed={() => setAt((n) => n + 1)} /> : null;
 }
 
 /**
  * One YouTube video. `full` is the TV app's trailer page: with sound from the start, and the whole picture instead of
  * the cropped one.
  */
-export function Video({ id, failed, ended, full, bare }: { id: string; failed: () => void; ended?: () => void; full?: boolean; /** no sound button */ bare?: boolean }) {
+export function Video({ id, failed, ended, full, bare, over }: { id: string; failed: () => void; ended?: () => void; full?: boolean; /** no sound button */ bare?: boolean; over?: Over }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [playing, setPlaying] = useState(false);
   const [loud, setLoud] = useState(full || sound);
@@ -84,6 +86,7 @@ export function Video({ id, failed, ended, full, bare }: { id: string; failed: (
         <button
           type="button"
           className="trailer__sound"
+          {...over}
           tabIndex={-1}
           aria-label={loud ? 'Mute trailer' : 'Trailer sound on'}
           title={loud ? 'Mute' : 'Sound on'}
