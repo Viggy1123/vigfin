@@ -41,3 +41,23 @@ test('a glitch before the restarted video is back at its spot does not lose the 
   video.dispatchEvent(new Event('error'));
   expect(load).toHaveBeenLastCalledWith(9.6); // past the broken part
 });
+
+test('a glitch in a hole between two pieces carries on from the next piece', () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const h = new Hls();
+  vi.spyOn(h, 'recoverMediaError').mockImplementation(() => {});
+  const load = vi.spyOn(h, 'startLoad').mockImplementation(() => {});
+  const fragments = [{ start: 0, end: 6 }, { start: 7, end: 13 }, { start: 13, end: 19 }];
+  Object.defineProperty(h, 'levels', { value: [{ details: { fragments } }] });
+  let time = 4;
+  const video = document.createElement('video');
+  Object.defineProperty(video, 'currentTime', { get: () => time });
+  Object.defineProperty(video, 'error', { get: () => ({ code: 3, message: '' }) });
+  recoverHls(h as never, Hls as never, 'x', vi.fn());
+  h.trigger(Hls.Events.MEDIA_ATTACHING, { media: video });
+  video.dispatchEvent(new Event('error'));
+  expect(load).toHaveBeenLastCalledWith(4);
+  time = 6.66;
+  video.dispatchEvent(new Event('error'));
+  expect(load).toHaveBeenLastCalledWith(7.1);
+});
