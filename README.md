@@ -99,6 +99,11 @@ AirPlay works from Safari on Mac, iPhone and iPad (Apple only allows it there; C
 
 In every other browser the same button opens "Play on a TV" instead: it lists your TVs and devices that have Vigfin (or another Jellyfin app) open with your account and starts the movie there at the same spot. The Roku app does not take remote commands yet, so it is not listed (Roku TVs can still use AirPlay). On a Mac it can also copy a link that continues in Safari, for AirPlay.
 
+You can also choose the TV first: the same button is in the menu bar at the top of every page.
+- In Safari it opens Apple's list of TVs. The TV then shows "Pick something to watch", and whatever you play goes there until you turn AirPlay off or reload the page (Safari doesn't let a page reconnect by itself).
+- In other browsers it lists the TVs that have Vigfin open. That choice is remembered. Play then starts the video on the TV and leaves this page where it was.
+- Live TV channels and watch parties don't follow the choice made in the other browsers.
+
 Why it works here when most web players fail: the Apple TV downloads the video itself, so the player
 1. uses Safari's native HLS instead of a JavaScript player (JavaScript-fed video cannot be AirPlayed),
 2. on hand-off, asks Jellyfin again for a stream the Apple TV plays natively (MP4 or HLS, HEVC, Dolby audio, subtitles inside the stream), and

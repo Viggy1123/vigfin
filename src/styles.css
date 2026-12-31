@@ -1790,6 +1790,13 @@ a, button, [role='button'], [role='slider'] { touch-action: manipulation; }
 .nav__moreitem { display: flex !important; align-items: center; gap: 10px; color: var(--text); font-size: 14px; font-weight: 550; }
 .nav__moreitem svg { width: 18px; height: 18px; color: var(--muted); }
 .nav__moreitem.active { background: var(--bg3); }
+.nav__tv.on { color: var(--accent2); }
+.nav__tvwrap { position: relative; }
+.nav__tvmenu { width: 290px; }
+@media (max-width: 760px) { .nav__tvmenu { position: fixed; top: calc(var(--nav-h) + 4px); right: 12px; } }
+.nav__tvmenu h3 { margin: 6px 14px; font-size: 13px; color: var(--muted); font-weight: 600; }
+/* the AirPlay video while no movie is open: Safari must see it as part of the page */
+.airvideo { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
 .nav__fav { display: grid; place-items: center; color: var(--muted); }
 .nav__fav.active, .nav__fav:hover { color: #f43f5e; }
 @media (max-width: 760px) { .nav__morebtn { padding: 0 8px; } }

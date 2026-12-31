@@ -71,7 +71,7 @@
 /* a full-screen element always fills the screen, so there the panel goes inside it */
 .player.player--party:fullscreen > .pp { left: auto; right: 0; }
 .player.player--party:fullscreen > *:not(.pp):not(.pov) { max-width: calc(100% - min(350px, 44vw)); }
-.player.player--party:fullscreen > .player__video { width: calc(100% - min(350px, 44vw)); }
+.player.player--party:fullscreen .player__video { width: calc(100% - min(350px, 44vw)); }
 .player.player--party:fullscreen > .player__mid { left: calc(50% - min(175px, 22vw)); }
 .player.player--party:fullscreen > .pmenu, .player.player--party:fullscreen > .ppanel, .player.player--party:fullscreen > .skipbtn, .player.player--party:fullscreen > .player__next { margin-right: min(350px, 44vw); }
 .player.player--party:fullscreen > .pov { right: min(350px, 44vw); }

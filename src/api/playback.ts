@@ -214,13 +214,15 @@ export const stopEncoding = (playSessionId: string) => {
 /** Another signed-in Jellyfin app that can be told to play something. */
 export interface CastTarget {
   Id: string;
+  DeviceId: string;
   DeviceName: string;
   Client: string;
+  LastActivityDate?: string;
 }
 /** This user's other open apps. Admins could control everyone's, but nobody wants a movie on a friend's TV. */
 export async function castTargets(): Promise<CastTarget[]> {
   const { userId } = session();
-  const all = await jf<(CastTarget & { UserId?: string; DeviceId?: string; SupportsRemoteControl?: boolean; PlayableMediaTypes?: string[] })[]>('/Sessions', {
+  const all = await jf<(CastTarget & { UserId?: string; SupportsRemoteControl?: boolean; PlayableMediaTypes?: string[] })[]>('/Sessions', {
     query: { controllableByUserId: userId },
   });
   const isTv = (t: CastTarget) => /TV|Roku|Vizio|webOS|Tizen/i.test(`${t.DeviceName} ${t.Client}`);
