@@ -372,7 +372,7 @@ export class Room {
   // ---------- voice ----------
 
   /** Only who is in it is kept here. The sound goes directly between people, or through the hub. */
-  voice(id: string, sid: unknown, muted: unknown) {
+  voice(id: string, sid: unknown, muted: unknown, cam?: unknown) {
     const p = this.people.get(id);
     if (!p) return;
     if (typeof sid !== 'string' || !/^[\w-]{1,24}$/.test(sid)) {
@@ -386,7 +386,7 @@ export class Room {
     if (!p.voice && others.filter((x) => x.voice).length >= VOICE_MAX) return this.send({ t: 'voice-full' }, id);
     const before = [...this.log].reverse().find((e) => e.ev === 'voice' && e.user === p.user);
     if (!p.voice && (!before || this.now() - before.at > 5 * 60_000)) this.note('voice', p);
-    p.voice = { sid, muted: muted === true };
+    p.voice = { sid, muted: muted === true, ...(cam === true ? { cam } : {}) };
     this.sendMembers();
   }
 

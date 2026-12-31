@@ -265,6 +265,8 @@ describe('over the network', () => {
     // the same person on another device takes over
     const phone = new Someone('ann', info.code);
     await phone.until('welcome');
+    bob.say({ t: 'voice', sid: 'b1', cam: true });
+    await expect.poll(() => ann.last('members')!.members.find((m) => m.user === 'bob')!.voice).toEqual({ sid: 'b1', muted: false, cam: true });
     phone.say({ t: 'voice', sid: 'a2' });
     await expect.poll(() => bob.last('members')!.members.filter((m) => m.user === 'ann' && m.voice).map((m) => m.voice!.sid)).toEqual(['a2']);
     for (const x of [ann, bob, cat, dan, phone]) x.ws.close();

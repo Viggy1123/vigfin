@@ -3,7 +3,7 @@ import { positionAt, type PartyState, type ServerMsg, type Status } from '../../
 import { Room } from '../../party/room';
 import { PartyClock } from '../../src/lib/partyClock';
 import { PartySync } from '../../src/lib/partySync';
-import { clockFor, movieTime, setShift, watchShift } from '../../src/lib/movieClock';
+import { clockFor, movieTime, setShift, shiftAt, watchShift } from '../../src/lib/movieClock';
 import { isReaction } from '../../party/emoji';
 import { CHOICES, place } from '../../src/lib/reactions';
 
@@ -360,6 +360,17 @@ describe('keeping a video in step', () => {
     expect((commands[0] as { pos: number }).pos).toBeCloseTo(was, 0);
   });
 
+  it('opens a new stream when this one can not get to the spot, instead of saying it is ready', () => {
+    go(5);
+    let opened = 0;
+    (sync as unknown as { d: { reopen: () => void } }).d.reopen = () => void opened++;
+    Object.defineProperty(v, 'currentTime', { get: () => 495, set: () => {} });
+    s = { ...s, phase: 'waiting', pos: 416, epoch: 2 };
+    reports = [];
+    go(5);
+    expect(opened).toBe(1);
+  });
+
   it('aims again at once when a jump lands in a part that starts elsewhere', () => {
     go(10);
     s = { ...s, pos: 900, at: now, epoch: 2 };
@@ -392,14 +403,18 @@ describe('movie time', () => {
     watchShift(v, { on: (e: string, f: () => void) => (on[e] = f) } as never);
     expect(movieTime(v)).toBe(100);
     on.hlsInitPtsFound('', { initPTS: -314187.9, timescale: 44100 });
-    on.hlsFragParsed('', { frag: { sn: 33, start: 99, duration: 3 } });
+    on.hlsLevelPtsUpdated('', { start: 99, end: 102 });
+    on.hlsLevelPtsUpdated('', { start: 102, end: 105 });
     expect(movieTime(v)).toBeCloseTo(92.876, 2);
     expect(clockFor(v, 92.876)).toBeCloseTo(100, 2);
     // after a jump far away the difference is another one, and the first part keeps its own
     on.hlsInitPtsFound('', { initPTS: -90000, timescale: 90000 });
-    on.hlsFragParsed('', { frag: { sn: 200, start: 600, duration: 3 } });
+    on.hlsLevelPtsUpdated('', { start: 600, end: 603 });
     expect(movieTime(v)).toBeCloseTo(92.876, 2);
     expect(clockFor(v, 600)).toBe(601);
+    // skipped back: loaded again over the middle of the first part, and now it shows something else there
+    on.hlsLevelPtsUpdated('', { start: 100.5, end: 101.5 });
+    expect([100, 101, 102].map((t) => Math.round(shiftAt(v, t)))).toEqual([-7, -1, -7]);
     // the next file plays as it is
     watchShift(v);
     expect(movieTime(v)).toBe(100);

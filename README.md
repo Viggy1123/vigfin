@@ -15,7 +15,7 @@ A fast, custom web client for Jellyfin with Seerr (Jellyseerr) built in. Runs on
 - Trailers (YouTube) that play when the mouse rests on a card. Switch them off in the account menu
 - Player: direct play when the browser can, HLS remux/transcode when it cannot, resume, progress sync, audio and subtitle switching (image subtitles are burned in by the server), next episode, keyboard shortcuts
 - Sign in with username and password (also signs in to Seerr with the same account) or Quick Connect
-- Watch parties: play, pause and skip together, with voice chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
+- Watch parties: play, pause and skip together, with voice and video chat, text chat, reactions, a shared queue and planned parties, on computers, phones and TVs
 - Arrow-key / remote navigation for TV browsers
 - TV apps for Roku, Samsung, LG, Android TV, Google TV, Fire TV and (experimental) Vizio: see [docs/tv.md](docs/tv.md)
 - iPhone and iPad app with downloads, Picture in Picture, lock screen controls and AirPlay: see [docs/ios.md](docs/ios.md)
@@ -76,6 +76,7 @@ Friends with an account on the server watch the same thing in step, wherever the
 - Plan: choose Plan it for later instead. Friends get an invite page with a countdown, can say they are coming, and can put it in their calendar. Vigfin reminds them 15 minutes before. It starts by itself once the host is there; if the host is late, anyone can press play.
 - Up next: everyone can add movies and shows from the panel next to the video, or from any poster's menu. The queue plays before the next episode does.
 - Voice chat: press Join voice chat in the panel, for up to 8 people. V mutes (or talks, with push to talk on). The movie gets quieter while others talk. Each person's volume is under the faces at the top.
+- Cameras: the camera button next to the microphone. Movie and People set how loud each is. Point at someone to put them over the movie (drag them anywhere, resize at the corner) or in a window of their own. Cameras only go straight from person to person, so on a few strict networks only the sound gets through.
 - Invite: send the link, or the 6 digit code. On a TV: Watch Party in the menu, then the code. Chat only turns a phone into the keyboard for the TV.
 - Everyone can pause and skip unless the host turns that off. The next episode opens for everyone.
 - When someone buffers, the others wait for them, for 12 seconds at most and only a few times in 5 minutes. After that they catch up by themselves.

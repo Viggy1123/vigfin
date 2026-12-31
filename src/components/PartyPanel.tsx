@@ -5,7 +5,7 @@ import { CHAT_MAX } from '../../party/protocol';
 import { setPersonVolume, personVolume, useVoice } from '../lib/voice';
 import { PartyReacts } from './PartyReacts';
 import { PartyQueue } from './PartyQueue';
-import { VoiceBar } from './PartyVoice';
+import { VoiceBar, type MovieVolume } from './PartyVoice';
 import { Avatar } from './PartyPerson';
 import { IClose, ICrown, IParty } from './Icons';
 import './party.css';
@@ -68,7 +68,7 @@ function People({ p }: { p: Party }) {
               <b>
                 {m.name} {u === p.info.host && <ICrown />}
               </b>
-              <small>{how}{talk && `, ${talk.voice!.muted ? 'muted' : 'in voice chat'}${voice.relayed.includes(talk.id) ? ' through the server' : ''}`}</small>
+              <small>{how}{talk && `, ${talk.voice!.muted ? 'muted' : talk.voice!.cam ? 'on camera' : 'in voice chat'}${voice.relayed.includes(talk.id) ? ' through the server' : ''}`}</small>
               {talk && voice.status === 'on' && u !== mine && (
                 <input type="range" className="pp__vol" min={0} max={2} step={0.05} defaultValue={personVolume(u)} onChange={(e) => setPersonVolume(u, Number(e.target.value))} aria-label={`Volume of ${m.name}`} title={`Volume of ${m.name}`} />
               )}
@@ -132,7 +132,7 @@ function Line({ e, prev, me }: { e: LogEntry; prev?: LogEntry; me?: string }) {
 const left = { tab: 'chat' as 'chat' | 'queue', text: '' };
 
 /** Everything about the party except the video: who is here, invite, chat and reactions. */
-export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => void }) {
+export function PartyPanel({ party, onClose, movie }: { party: Party; onClose?: () => void; movie?: MovieVolume }) {
   const [text, setText] = useState(left.text);
   const [people, setPeople] = useState(false);
   const [tab, setTab] = useState(party.state.item ? left.tab : 'queue');
@@ -190,7 +190,7 @@ export function PartyPanel({ party, onClose }: { party: Party; onClose?: () => v
       </div>
       {people && <People p={party} />}
       <Invite code={party.info.code} big={users.length < 2 && (tab === 'chat' || !party.state.item)} />
-      <VoiceBar party={party} />
+      <VoiceBar party={party} movie={movie} />
       <div className="pp__tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}>
           Chat
