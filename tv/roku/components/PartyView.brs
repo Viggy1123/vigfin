@@ -78,7 +78,10 @@ end sub
 sub onEvent()
     x = m.top.event
     if x.t = "react"
-        show({ name: x.name, text: "", icon: m.emoji[x.e], lasts: 4000 })
+        ' people can pick any emoji, and Roku only has pictures of the usual ones
+        what = ""
+        if m.emoji[x.e] = invalid then what = "sent a reaction"
+        show({ name: x.name, text: what, icon: m.emoji[x.e], lasts: 4000 })
     else if x.entry.text <> invalid
         show({ name: x.entry.name, text: x.entry.text, lasts: 8000 })
     else

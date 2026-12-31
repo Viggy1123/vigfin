@@ -75,12 +75,25 @@ test('a file the browser cannot decode is converted instead', async ({ page, ser
 
 test('a damaged piece of video does not leave the player paused', async ({ page, server }) => {
   server.options.glitch = true;
+  // what the video went through, shown when this fails
+  const story: string[] = [];
+  page.on('console', (m) => /^(VIDEO|Vigfin)/.test(m.text()) && story.push(m.text()));
+  await page.addInitScript(() => {
+    for (const e of ['play', 'playing', 'pause', 'error', 'emptied', 'loadedmetadata', 'seeking', 'seeked', 'waiting'])
+      document.addEventListener(
+        e,
+        ({ target: v }) => v instanceof HTMLVideoElement && console.log('VIDEO', Math.round(performance.now()), e, v.currentTime, v.paused ? 'paused' : '', v.buffered.length ? `${v.buffered.start(0)}-${v.buffered.end(v.buffered.length - 1)}` : 'empty', v.error?.message ?? ''),
+        true,
+      );
+  });
   await page.goto('/play/m1');
   await playing(page);
   await page.mouse.move(400, 400);
   await page.getByRole('button', { name: 'Audio track' }).click();
   await page.getByRole('button', { name: 'French' }).click(); // comes as a stream
-  await playing(page, 13, 25_000);
+  await playing(page, 13, 20_000).catch(async (e: Error) => {
+    throw new Error(`${e.message}\n${story.join('\n')}\n${await page.locator('.player__error').allTextContents()}`);
+  });
   expect(await page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
   await expect(page.locator('.player__error')).toHaveCount(0);
 });

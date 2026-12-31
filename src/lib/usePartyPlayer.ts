@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { TICKS_PER_SEC } from '../api/jellyfin';
 import { clock, control, getParty, mayControl, mayStart, send, setWatching, useParty } from './party';
 import { clockTime } from './partyPlan';
+import { movieTime } from './movieClock';
 import { PartySync } from './partySync';
-import type { Status } from '../../party/protocol';
+import { positionAt, type Status } from '../../party/protocol';
 
 /**
  * Connects a player page to the watch party. While the party watches this video, `active` is true and the player
@@ -22,6 +23,7 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
 
   const api = useMemo(() => {
     let timer = 0;
+    let endTimer = 0;
     let sent = { s: '' as Status | '', epoch: 0, at: 0 };
     const mine = () => {
       const p = getParty();
@@ -89,8 +91,21 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
       ended: () => {
         const p = mine();
         if (!p) return false;
-        control({ t: 'ended', item: p.state.item, pos: video.current?.currentTime ?? p.state.pos });
+        control({ t: 'ended', item: p.state.item, pos: video.current ? Math.max(0, movieTime(video.current)) : p.state.pos });
         return true;
+      },
+      /** A converted stream can run out a few seconds before the movie does. Runs `fn` once the others are there too. */
+      atEnd: (fn: () => void) => {
+        const p = mine();
+        const len = video.current?.duration ?? 0;
+        const left = p?.state.phase === 'playing' ? (len - positionAt(p.state, clock.now())) / p.state.rate : 0;
+        if (!p || !(left > 0.7)) return fn();
+        window.clearTimeout(endTimer);
+        const { epoch, item } = p.state;
+        endTimer = window.setTimeout(() => {
+          const s = mine()?.state;
+          if (s?.item === item && s.epoch === epoch && s.phase === 'playing') fn();
+        }, Math.min(left, 12) * 1000);
       },
       /** A stream is about to load: where it should start, or undefined outside a party. */
       loadAt: () => {

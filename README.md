@@ -82,6 +82,7 @@ Friends with an account on the server watch the same thing in step, wherever the
 - Lost connections and server restarts don't end a party: the movie keeps playing and everyone falls back into step.
 - For friends outside your home the link needs a public address. Open Vigfin at that address, or set `PUBLIC_ORIGIN` in `.env` if it leads to Vigfin.
 - Voice needs the https address, because browsers don't allow the microphone on plain http pages. It is for computers and phones: next to a TV, join on the phone with Chat only.
+- The pencil next to the reactions swaps them for any emoji you like. Everyone picks their own, per device; TVs offer the usual eight.
 - In the Roku app the chat can be read, and answered with reactions. Not for Live TV.
 
 How it works: a small service in the same container (`party/`, passed on by nginx at `/watch-party/`) holds the position of each party and asks Jellyfin who

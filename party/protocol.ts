@@ -1,6 +1,7 @@
 // What the watch party service and the apps say to each other. Shared by both sides.
 
 export const PROTOCOL = 1;
+/** The ones everybody starts with. People can pick others in the web player (see emoji.ts). */
 export const REACTIONS = ['😂', '❤️', '😱', '👏', '😢', '🔥', '🍿', '👎'];
 export const CHAT_MAX = 500;
 export const QUEUE_MAX = 50;

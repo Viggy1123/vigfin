@@ -89,7 +89,10 @@ for (const theme of ['vig', 'netflix'])
     await page.locator('.trailer__sound').click();
     await expect(page.locator('.trailer__sound')).toHaveAttribute('aria-label', 'Mute trailer');
     await expect(page).toHaveURL(/\/$/);
-    expect(await page.frames().find((f) => /youtube/.test(f.url()))!.evaluate(() => (window as any).got)).toContain('unMute');
+    // the message takes a moment to reach the video's own page
+    await expect(async () => {
+      expect(await page.frames().find((f) => /youtube/.test(f.url()))!.evaluate(() => (window as any).got)).toContain('unMute');
+    }).toPass({ timeout: 5000 });
     await page.mouse.move(5, 5);
     await expect(page.locator('.trailer')).toHaveCount(0);
   });

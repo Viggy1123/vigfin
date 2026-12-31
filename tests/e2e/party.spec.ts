@@ -61,6 +61,25 @@ test('friends watch in step: play, pause, seek, chat and reactions', async ({ pa
   await bob.context().close();
 });
 
+test('everyone can choose their own reactions', async ({ page, browser, server }) => {
+  const { bob } = await party(page, browser, server);
+  await bob.getByRole('button', { name: 'Change the reactions' }).click();
+  await bob.getByRole('button', { name: 'Replace 👏' }).click();
+  await bob.getByRole('button', { name: 'Use 💀' }).click();
+  await bob.getByLabel('Any other emoji').fill('nope');
+  await expect(bob.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
+  await bob.getByLabel('Any other emoji').fill('🦥');
+  await bob.getByRole('button', { name: 'Use', exact: true }).click();
+  await bob.getByRole('button', { name: 'Done' }).click();
+  await bob.getByRole('button', { name: 'React 🦥' }).click();
+  await expect(page.locator('.pov__floats span', { hasText: '🦥' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'React 💀' })).toHaveCount(0); // ann keeps her own
+  // still there after a reload
+  await bob.reload();
+  await expect(bob.getByRole('button', { name: 'React 💀' })).toBeVisible();
+  await bob.context().close();
+});
+
 test('the next episode opens for everyone', async ({ page, browser, server }) => {
   const { bob } = await party(page, browser, server, 'a-s1e1');
   await page.evaluate(() => (document.querySelector('video') as HTMLVideoElement).focus());

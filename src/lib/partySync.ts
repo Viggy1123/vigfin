@@ -1,4 +1,5 @@
 import { positionAt, type Command, type PartyState, type Status } from '../../party/protocol';
+import { clockFor, movieTime, shiftAt } from './movieClock';
 
 type Video = HTMLVideoElement & { webkitDisplayingFullscreen?: boolean; webkitCurrentPlaybackTargetIsWireless?: boolean; webkitPresentationMode?: string };
 
@@ -22,10 +23,13 @@ export interface SyncDeps {
 }
 
 /** In step: people in different rooms can't tell. Speed correction starts above the first and stops below the second. */
-const DRIFT_START = 0.12;
-const DRIFT_STOP = 0.04;
+const DRIFT_START = 0.08;
+const DRIFT_STOP = 0.025;
 /** Out of video for this long counts as buffering. Shorter hiccups are caught up without bothering anyone. */
 const STALL = 1100;
+/** Further off than IN_STEP for this long, although it tries: the group stops for a moment so everyone lines up again. */
+const IN_STEP = 1;
+const REGROUP = 7000;
 
 const isBuffered = (v: HTMLVideoElement, t: number) => {
   for (let i = 0; i < v.buffered.length; i++) if (t >= v.buffered.start(i) && t + 1 < v.buffered.end(i)) return true;
@@ -62,6 +66,14 @@ export class PartySync {
   private ownSeek = -Infinity;
   private startTimer: ReturnType<typeof setTimeout> | undefined;
   private rebuffer = false;
+  /** How many times it ran dry lately: a connection that keeps failing needs more in store. */
+  private dry = 0;
+  private dryAt = -Infinity;
+  /** Since when it has been playing out of step. */
+  private offSince = 0;
+  /** What the last jump assumed about the stream (see movieClock.ts), and how often that was wrong in a row. */
+  private jumpShift = 0;
+  private aims = 0;
   /** The device itself stopped the video, because the phone was locked or the app was left. */
   private suspended = false;
 
@@ -103,7 +115,7 @@ export class PartySync {
     const v = this.d.video();
     if (!v) return;
     this.halt(v);
-    if (this.d.online()) this.d.control({ t: 'pause', pos: v.currentTime });
+    if (this.d.online()) this.d.control({ t: 'pause', pos: Math.max(0, movieTime(v)) });
     else this.solo = true;
   }
   seek(to: number) {
@@ -149,7 +161,8 @@ export class PartySync {
     const v = this.d.video();
     const s = this.d.state();
     if (!v || !s || this.t() - this.ownSeek < 1500 || !this.native(v) || v.readyState < 1) return;
-    if (Math.abs(v.currentTime - positionAt(s, this.d.now())) > 2 && this.d.mayControl()) this.seek(v.currentTime);
+    const at = movieTime(v);
+    if (Math.abs(at - positionAt(s, this.d.now())) > 2 && this.d.mayControl()) this.seek(at);
   }
 
   // ---------- keeping in step ----------
@@ -157,10 +170,16 @@ export class PartySync {
     this.wantPaused = true;
     if (!v.paused) v.pause();
   }
+  /** The clock position for a moment of the movie, or the nearest there is. */
+  private place(v: Video, movie: number) {
+    const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
+    return Math.max(0, Math.min(end, clockFor(v, movie)));
+  }
   private jump(v: Video, to: number) {
     this.ownSeek = this.t();
-    const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
-    v.currentTime = Math.max(0, Math.min(end, to));
+    const clock = this.place(v, to);
+    this.jumpShift = to - clock;
+    v.currentTime = clock;
   }
   private rate(v: Video, r: number) {
     if (Math.abs(v.playbackRate - r) > 0.004) v.playbackRate = r;
@@ -171,7 +190,7 @@ export class PartySync {
     this.d.onBlocked(b);
   }
   private report(status: Status, s: PartyState, v: Video) {
-    this.d.report(status, s.epoch, v.currentTime);
+    this.d.report(status, s.epoch, Math.max(0, movieTime(v)));
   }
 
   tick() {
@@ -186,6 +205,8 @@ export class PartySync {
       this.epochSince = t;
       this.fixes = 0;
       this.stalledSince = 0;
+      this.offSince = 0;
+      this.aims = 0;
     }
     if (v.readyState < 1) return this.report('loading', s, v);
     const now = this.d.now();
@@ -203,9 +224,9 @@ export class PartySync {
     this.nudging = false;
     this.rate(v, s.rate);
     const end = isFinite(v.duration) && v.duration > 0 ? v.duration - 0.05 : Infinity;
-    const off = Math.abs(v.currentTime - Math.min(s.pos, end));
+    const off = Math.abs(v.currentTime - this.place(v, s.pos));
     // a few tries only: over AirPlay the position is never exact
-    if (off > 0.2 && !v.seeking && this.fixes < 3 && t - this.fixAt > 700) {
+    if (off > (this.d.canNudge() ? 0.05 : 0.2) && !v.seeking && this.fixes < 3 && t - this.fixAt > 700) {
       this.fixes++;
       this.fixAt = t;
       this.jump(v, s.pos);
@@ -216,7 +237,8 @@ export class PartySync {
     // iPhones load nothing more while paused, so don't insist
     const enough = v.readyState >= 3 || waited > 4000;
     // after running dry, collect a few seconds first or it happens again right away
-    const cushion = !this.rebuffer || ahead(v) > 4 || waited > 6000 || v.currentTime + ahead(v) > end - 1;
+    const want = Math.min(20, 4 * 2 ** (this.dry - 1));
+    const cushion = !this.rebuffer || ahead(v) > want || waited > Math.min(15_000, want * 1500) || v.currentTime + ahead(v) > end - 1;
     if (enough && cushion) {
       this.catching = false;
       if (s.phase === 'playing') this.rebuffer = false;
@@ -227,7 +249,7 @@ export class PartySync {
   private follow(v: Video, s: PartyState, now: number, t: number) {
     const end = isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
     const target = positionAt(s, now);
-    if (v.ended || target >= end) return; // the end of the video is the player's business
+    if (v.ended || clockFor(v, target) >= end) return; // the end of the video is the player's business
     this.wantPaused = false;
     if (!document.hidden) this.suspended = false;
     if (document.hidden && v.paused && (this.suspended || !this.d.inBackground())) return this.report('away', s, v);
@@ -250,6 +272,8 @@ export class PartySync {
       if (this.catching) return this.report('loading', s, v);
       if (t - this.stalledSince > STALL) {
         this.rebuffer = true;
+        this.dry = t - this.dryAt < 5 * 60_000 ? this.dry + 1 : 1;
+        this.dryAt = t;
         this.catching = true; // say it once; from here on it is catching up
         this.report('buffering', s, v);
       }
@@ -263,7 +287,7 @@ export class PartySync {
     }
     this.stalledSince = 0;
 
-    const drift = target - v.currentTime; // above 0: behind
+    const drift = target - movieTime(v); // above 0: behind
     const size = Math.abs(drift);
     if (size < 1.5) {
       this.catching = false;
@@ -275,16 +299,30 @@ export class PartySync {
       this.calmSince = 0;
       this.report('loading', s, v);
     }
+    if (size < IN_STEP) this.offSince = this.aims = 0;
+    else {
+      this.offSince ||= t;
+      // chasing a movie that keeps running can take a slow connection forever, and meanwhile people see different things
+      if (t - this.offSince > REGROUP) {
+        this.offSince = 0;
+        return this.report('buffering', s, v);
+      }
+    }
 
     const nudge = this.d.canNudge();
-    const kind = isBuffered(v, target) ? 'near' : 'far';
-    if (size > (!nudge ? 0.8 : kind === 'near' && this.lag.near < 0.5 ? 1 : 2.5)) {
+    const kind = isBuffered(v, clockFor(v, target)) ? 'near' : 'far';
+    if (size > (!nudge ? 0.8 : kind === 'near' && this.lag.near < 0.5 ? 0.8 : 2)) {
       this.nudging = false;
       this.rate(v, s.rate);
       // back off when jumping doesn't help, or a slow connection would never get to play at all
-      if (t - this.fixAt < Math.min(30_000, 2500 * 2 ** this.backoff)) return;
+      // but a stream that turned out to start somewhere else than it said only needs aiming again
+      const missed = Math.abs(shiftAt(v) - this.jumpShift) > 0.3 && this.aims < 2;
+      if (missed) this.aims++;
+      else {
+        if (t - this.fixAt < Math.min(30_000, 2500 * 2 ** this.backoff)) return;
+        this.backoff++;
+      }
       this.fixAt = t;
-      this.backoff++;
       this.catching = true;
       this.seekSent = t;
       this.jumpKind = kind;
@@ -294,7 +332,7 @@ export class PartySync {
     if (size > DRIFT_START) this.nudging = true;
     else if (size < DRIFT_STOP) this.nudging = false;
     // up to 6% faster or slower is not noticeable; use more only when far off
-    const max = size > 0.8 ? 0.15 : 0.06;
+    const max = size > 0.8 ? 0.15 : size > 0.3 ? 0.1 : 0.06;
     this.rate(v, this.nudging ? s.rate * (1 + Math.max(-max, Math.min(max, drift * 0.4))) : s.rate);
   }
 }
