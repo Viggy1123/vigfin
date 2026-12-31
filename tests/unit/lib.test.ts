@@ -88,13 +88,14 @@ describe('stream recovery', () => {
   const setup = () => {
     const on: Record<string, (...a: unknown[]) => void> = {};
     const h = { on: (e: string, f: (...a: unknown[]) => void) => (on[e] = f), startLoad: vi.fn(), loadSource: vi.fn(), recoverMediaError: vi.fn() };
+    const restart = h.recoverMediaError; // recoverHls puts its own in front
     const fail = vi.fn();
     recoverHls(h as never, Ctor as never, 'url', fail);
     const error = (type: string, details = 'fragLoadError', fatal = true) => {
       on.e('e', { type, details, fatal });
       vi.advanceTimersByTime(1500);
     };
-    return { h, on, fail, error };
+    return { h, on, fail, error, restart };
   };
   beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
   afterEach(() => void vi.useRealTimers());
@@ -135,13 +136,13 @@ describe('stream recovery', () => {
     expect(v.play).toHaveBeenCalledTimes(1);
   });
   it('gives up on a stream that keeps breaking the decoder, but forgives one glitch an hour', () => {
-    const { h, on, fail, error } = setup();
+    const { on, fail, error, restart } = setup();
     on.b();
     for (let i = 0; i < 5; i++) {
       error('media');
       vi.advanceTimersByTime(3_600_000);
     }
-    expect(h.recoverMediaError).toHaveBeenCalledTimes(5);
+    expect(restart).toHaveBeenCalledTimes(5);
     for (let i = 0; i < 3; i++) error('media');
     expect(fail).toHaveBeenCalledWith(true);
   });
