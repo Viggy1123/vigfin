@@ -15,7 +15,9 @@ import { PlayerLoader } from '../components/PlayerLoader';
 import { VolumeBar } from '../components/VolumeBar';
 import { PartyOverlay } from '../components/PartyOverlay';
 import { PartyPanel } from '../components/PartyPanel';
-import { hasAirPlay, TvPicker } from '../components/TvPicker';
+import { PlayerVideo } from '../components/PlayerVideo';
+import { TvPicker } from '../components/TvPicker';
+import { endStill, hasAirPlay, isOnTv, isStill, parkAirVideo, setOnTv } from '../lib/airplay';
 import { tvBase } from '../lib/config';
 import { useBack } from '../lib/back';
 import { control, createParty } from '../lib/party';
@@ -73,8 +75,8 @@ export default function Player() {
   const hls = useRef<Hls | null>(null);
   const plan = useRef<PlaybackPlan | null>(null);
   /** The stream is made for a TV (AirPlay). Stays true while Safari briefly drops the TV during a stream change. */
-  const wireless = useRef(false);
-  const tv = useRef({ settled: false, timer: 0 });
+  const wireless = useRef(isOnTv()); // chosen before the movie was
+  const tv = useRef({ settled: false, timer: 0, expect: () => {} });
   /**
    * The real position in ticks. Not read from the video when needed, because its clock says 0 until a stream has
    * loaded (which would erase the resume point), and React has already let go of the video when the page closes.
@@ -104,7 +106,7 @@ export default function Player() {
   const [started, setStarted] = useState(false);
   const abr = useRef({ loadedAt: 0, seekAt: 0, stallAt: 0, stalls: [] as number[], timer: 0, maxUsed: 0, probing: false, serverToast: false });
   const [netBps, setNetBps] = useState<number>();
-  const [airplayOn, setAirplayOn] = useState(false);
+  const [airplayOn, setAirplayOn] = useState(isOnTv);
   const [method, setMethod] = useState('');
   const hideTimer = useRef<number | undefined>(undefined);
   const skin = useTheme();
@@ -159,7 +161,7 @@ export default function Player() {
       if (joinAt !== undefined) opts = { ...opts, startTicks: joinAt ?? opts.startTicks, autoplay: false };
       setReady(false);
       // keep the current picture on screen while the new stream loads (quality/audio changes)
-      if (v.readyState >= 2 && v.videoWidth) {
+      if (v.readyState >= 2 && v.videoWidth && !isStill(v)) {
         try {
           const c = document.createElement('canvas');
           c.width = v.videoWidth;
@@ -202,6 +204,7 @@ export default function Player() {
         v.querySelectorAll('track').forEach((t) => t.remove());
         const startAt = opts.startTicks / TICKS_PER_SEC;
         tv.current.settled = false;
+        endStill(v);
         // Safari (Mac, iPhone, iPad) plays HLS natively, which is also what makes AirPlay work.
         if (p.isHls && !playsHlsItself(v)) {
           const { default: HlsCtor } = await import('hls.js/dist/hls.light.mjs');
@@ -217,7 +220,8 @@ export default function Player() {
           v.src = p.url;
           v.addEventListener('loadedmetadata', () => (v.currentTime = startAt), { once: true });
         }
-        if (!airplay) {
+        if (airplay) tv.current.expect();
+        else {
           for (const s of p.source.MediaStreams ?? []) {
             if (s.Type === 'Subtitle' && s.DeliveryMethod === 'External' && s.DeliveryUrl) {
               const t = document.createElement('track');
@@ -286,12 +290,14 @@ export default function Player() {
       removeEventListener('pageshow', onShow);
       const saved = stop();
       plan.current = null;
+      tv.current.settled = false; // taking the movie out isn't the TV being switched off
       window.clearTimeout(abr.current.timer);
       hls.current?.destroy();
       hls.current = null;
       if (v) {
         v.removeAttribute('src');
         v.load();
+        if (!v.isConnected) parkAirVideo(v);
       }
       // once the server has the final position, or Continue Watching would show the old one
       Promise.resolve(saved).then(() => refreshUserData(qc));
@@ -310,6 +316,7 @@ export default function Player() {
       const t = tv.current;
       window.clearTimeout(t.timer);
       if (v.webkitCurrentPlaybackTargetIsWireless) {
+        setOnTv(true);
         if (wireless.current) {
           t.settled = true; // the TV picked up the stream made for it
           return;
@@ -322,18 +329,26 @@ export default function Player() {
       if (!wireless.current) return;
       // Every new stream makes Safari report "TV off", then "on" again once the stream is ready. Reloading on that
       // "off" would start another stream and loop forever, so only believe it when it lasts.
-      const { settled } = t;
+      giveUp(t.settled);
+    };
+    const giveUp = (settled: boolean) => {
+      const t = tv.current;
+      window.clearTimeout(t.timer);
       t.timer = window.setTimeout(
         () => {
           if (v.webkitCurrentPlaybackTargetIsWireless) return;
           wireless.current = false;
           setAirplayOn(false);
+          setOnTv(false);
           if (settled) reloadHere();
-          else setError('The TV did not start this video.'); // no automatic reload: it could loop
+          // no automatic reload from here on: it could loop
+          else if (!v.paused && v.readyState >= 3) showMessage(undefined, "The TV isn't connected any more, so this plays here.", 6000);
+          else setError('The TV did not start this video.');
         },
         settled ? 1500 : 30_000,
       );
     };
+    tv.current.expect = () => giveUp(false);
     v.addEventListener('webkitplaybacktargetavailabilitychanged', onAvail);
     v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', onWireless);
     return () => {
@@ -1090,10 +1105,10 @@ export default function Player() {
   const tapState = useRef({ at: 0, side: '' as '' | 'l' | 'r', timer: 0 });
   const [ripple, setRipple] = useState<{ side: 'l' | 'r'; secs: number; key: number } | null>(null);
   const rippleTimer = useRef(0);
-  const onTouchTap = (e: React.PointerEvent<HTMLVideoElement>) => {
+  const onTouchTap = (e: PointerEvent, v: HTMLVideoElement) => {
     const now = performance.now();
     lastTouch.current = now;
-    const r = e.currentTarget.getBoundingClientRect();
+    const r = v.getBoundingClientRect();
     const f = (e.clientX - r.left) / r.width;
     const side: '' | 'l' | 'r' = f < 0.36 ? 'l' : f > 0.64 ? 'r' : '';
     const t = tapState.current;
@@ -1125,88 +1140,85 @@ export default function Player() {
 
   return (
     <div className={`player player--${skin} player--subs-${subSize} ${ui || paused || menu ? 'player--ui' : ''} ${chatOpen ? 'player--party' : ''}`} data-player-root onMouseMove={poke} onTouchStart={(e) => e.target !== video.current && poke()}>
-      <video
-        ref={video}
-        className="player__video"
-        style={{ objectFit: aspect }}
-        playsInline
-        preload="auto"
-        crossOrigin="anonymous"
-        onPointerUp={(e) => e.pointerType === 'touch' && onTouchTap(e)}
-        // stop the browser's follow-up click, which would land on the controls that this tap just revealed
-        onTouchEnd={(e) => e.cancelable && e.preventDefault()}
-        onClick={() => {
-          if (lastTouch.current && performance.now() - lastTouch.current < 800) return; // handled by onTouchTap
-          if (menu) setMenu(null);
-          else toggle();
-        }}
-        onDoubleClick={() => !(lastTouch.current && performance.now() - lastTouch.current < 800) && fullscreen()}
-        onPlay={() => {
-          setPaused(false);
-          poke();
-          const r = report({ IsPaused: false });
-          if (r) reportProgress(r);
-        }}
-        onPause={() => {
-          setPaused(true);
-          setUi(true);
-          const r = report({ IsPaused: true });
-          if (r) reportProgress(r);
-        }}
-        onLoadedData={(e) => {
-          if (e.currentTarget.getAttribute('poster')) e.currentTarget.removeAttribute('poster');
-          if (e.currentTarget.paused) setStarted(true);
-        }}
-        onSeeking={() => (abr.current.seekAt = performance.now())}
-        onWaiting={() => {
-          if (ignoringStalls() || quality !== undefined) return;
-          const a = abr.current;
-          a.stallAt = performance.now();
-          window.clearTimeout(a.timer);
-          // one long stall (2.5s) is enough to step down
-          a.timer = window.setTimeout(() => video.current && !video.current.paused && video.current.readyState < 3 && stepDown(), 2500);
-        }}
-        onPlaying={(e) => {
-          setStarted(true);
-          if (e.currentTarget.getAttribute('poster')) e.currentTarget.removeAttribute('poster');
-          const a = abr.current;
-          window.clearTimeout(a.timer);
-          if (!a.stallAt) return;
-          const len = performance.now() - a.stallAt;
-          a.stallAt = 0;
-          if (len < 300) return;
-          const now = performance.now();
-          a.stalls = [...a.stalls.filter((t) => now - t < 60_000), now];
-          // or two shorter stalls within a minute
-          if (a.stalls.length >= 2) stepDown();
-        }}
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget;
-          // while a stream loads its clock reads 0, which must not be shown or saved as the position
-          if (v.readyState >= 2 && !v.seeking) {
-            const at = Math.max(0, movieTime(v));
-            pos.current = Math.round(at * TICKS_PER_SEC);
-            setTime(at);
-          }
-          if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
-        }}
-        onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDur(e.currentTarget.duration)}
-        onEnded={() => {
-          if (repeat && !party.active) return;
-          party.atEnd(() => {
-            if (queued && party.ended()) return;
-            if (upNext) goTo(upNext.Id);
-            else if (party.ended()) setChat(true); // stay to talk about it
-            else leave();
-          });
-        }}
-        onError={(e) => {
-          const v = e.currentTarget;
-          if (hls.current || !v.getAttribute('src')) return; // hls.js handles its own, and emptying the player is not an error
-          // the browser said it plays this kind of file but can't: let the server convert it
-          const cantDecode = (v.error?.code ?? 0) >= 3; // MEDIA_ERR_DECODE or MEDIA_ERR_SRC_NOT_SUPPORTED
-          if (!wireless.current && cantDecode && plan.current?.playMethod === 'DirectPlay' && markUnplayable(id)) return reloadHere({ autoplay: true });
-          setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.');
+      <PlayerVideo
+        video={video}
+        fit={aspect}
+        on={{
+          pointerup: (e, v) => e.pointerType === 'touch' && onTouchTap(e, v),
+          // stop the browser's follow-up click, which would land on the controls that this tap just revealed
+          touchend: (e) => e.cancelable && e.preventDefault(),
+          click: () => {
+            if (lastTouch.current && performance.now() - lastTouch.current < 800) return; // handled by onTouchTap
+            if (menu) setMenu(null);
+            else toggle();
+          },
+          dblclick: () => !(lastTouch.current && performance.now() - lastTouch.current < 800) && fullscreen(),
+          play: () => {
+            setPaused(false);
+            poke();
+            const r = report({ IsPaused: false });
+            if (r) reportProgress(r);
+          },
+          pause: () => {
+            setPaused(true);
+            setUi(true);
+            const r = report({ IsPaused: true });
+            if (r) reportProgress(r);
+          },
+          loadeddata: (_, v) => {
+            if (v.getAttribute('poster')) v.removeAttribute('poster');
+            if (v.paused) setStarted(true);
+          },
+          seeking: () => (abr.current.seekAt = performance.now()),
+          waiting: () => {
+            if (ignoringStalls() || quality !== undefined) return;
+            const a = abr.current;
+            a.stallAt = performance.now();
+            window.clearTimeout(a.timer);
+            // one long stall (2.5s) is enough to step down
+            a.timer = window.setTimeout(() => video.current && !video.current.paused && video.current.readyState < 3 && stepDown(), 2500);
+          },
+          playing: (_, v) => {
+            setStarted(true);
+            if (v.webkitCurrentPlaybackTargetIsWireless) tv.current.settled = wireless.current;
+            if (v.getAttribute('poster')) v.removeAttribute('poster');
+            const a = abr.current;
+            window.clearTimeout(a.timer);
+            if (!a.stallAt) return;
+            const len = performance.now() - a.stallAt;
+            a.stallAt = 0;
+            if (len < 300) return;
+            const now = performance.now();
+            a.stalls = [...a.stalls.filter((t) => now - t < 60_000), now];
+            // or two shorter stalls within a minute
+            if (a.stalls.length >= 2) stepDown();
+          },
+          timeupdate: (_, v) => {
+            // while a stream loads its clock reads 0, which must not be shown or saved as the position
+            if (v.readyState >= 2 && !v.seeking) {
+              const at = Math.max(0, movieTime(v));
+              pos.current = Math.round(at * TICKS_PER_SEC);
+              setTime(at);
+            }
+            if (v.buffered.length) setBuffered(v.buffered.end(v.buffered.length - 1));
+          },
+          durationchange: (_, v) => isFinite(v.duration) && setDur(v.duration),
+          ended: () => {
+            if (repeat && !party.active) return;
+            party.atEnd(() => {
+              if (queued && party.ended()) return;
+              if (upNext) goTo(upNext.Id);
+              else if (party.ended()) setChat(true); // stay to talk about it
+              else leave();
+            });
+          },
+          error: (_, v) => {
+            if (hls.current || !v.getAttribute('src')) return; // hls.js handles its own, and emptying the player is not an error
+            // the browser said it plays this kind of file but can't: let the server convert it
+            const cantDecode = (v.error?.code ?? 0) >= 3; // MEDIA_ERR_DECODE or MEDIA_ERR_SRC_NOT_SUPPORTED
+            if (!wireless.current && cantDecode && plan.current?.playMethod === 'DirectPlay' && markUnplayable(id)) return reloadHere({ autoplay: true });
+            setError(wireless.current ? 'The TV could not play this video.' : 'This file could not be played here.');
+          },
         }}
       />
       {!started && !error && <PlayerLoader item={it} />}

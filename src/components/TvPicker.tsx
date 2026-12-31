@@ -3,9 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { copyText } from '../lib/clipboard';
 import { castTargets, playOn, type CastTarget } from '../api/playback';
 
-/** Safari only: Apple gives no other browser a way to start AirPlay. */
-export const hasAirPlay = 'webkitShowPlaybackTargetPicker' in HTMLVideoElement.prototype;
-const isMac = /Macintosh/.test(navigator.userAgent);
+export const isMac = /Macintosh/.test(navigator.userAgent);
 
 /** "Play on a TV" menu for browsers without AirPlay: TVs with Vigfin open, plus a way over to Safari. */
 export function TvPicker({ itemId, ticks, onSent }: { itemId: string; ticks: () => number; onSent: (t: CastTarget) => void }) {
