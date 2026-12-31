@@ -46,11 +46,12 @@ export function recoverHls(h: Hls, Ctor: typeof Hls, url: string, fail: (played:
     console.warn(`Vigfin: video glitch at ${at.toFixed(1)} s, ${stuck ? 'skipping past it' : 'loading it again'}`, video?.error?.message ?? '');
     restart();
     let from = at || -1; // -1: where the stream was going to start
-    if (stuck) {
-      // broken in the file itself: carry on from the next piece, a few seconds on (decoding can only start at the start of one)
-      const next = h.levels?.[Math.max(0, h.loadLevel)]?.details?.fragments.find((f) => f.start > at);
-      from = next ? next.start + 0.1 : at + 2;
-    }
+    const pieces = h.levels?.[Math.max(0, h.loadLevel)]?.details?.fragments ?? [];
+    const next = pieces.find((f) => f.start > at);
+    // Broken in the file itself: carry on from the next piece, a few seconds on (decoding can only start at the start of
+    // one). The same in a hole between two pieces, where hls.js finds nothing to load and waits forever.
+    if (stuck) from = next ? next.start + 0.1 : at + 2;
+    else if (next && at > 0 && !pieces.some((f) => f.start <= at && f.end > at)) from = next.start + 0.1;
     // hls.js doesn't load anything by itself when the clock says 0
     h.startLoad(from);
     sentTo = Math.max(0, from);
