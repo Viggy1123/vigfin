@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { channelLogo, chNum, live, programImage, programSub, type Channel, type Program } from '../../api/livetv';
+import { channelLogo, chNum, live, programBackdrop, programImage, programSub, type Channel, type Program } from '../../api/livetv';
 import { useAutoFocus } from '../focus';
 import { clock, Pic, Spinner } from '../ui';
 
@@ -40,7 +40,10 @@ export default function Guide() {
   return (
     <div className="page guide">
       <div className="guide__info">
-        <span className="guide__pic">{p && <Pic src={programImage(p, 480)} />}</span>
+        <span className="guide__pic">
+          {p && <Pic src={programBackdrop(p)} className="fit__bg" />}
+          {p && <Pic src={programImage(p, 480)} className="fit__art" />}
+        </span>
         <div>
           <p className="meta">
             {sel && `${chNum(sel.c)} · ${sel.c.Name}`}

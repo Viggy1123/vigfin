@@ -76,6 +76,8 @@ export function channelLogo(c: Channel, h = 80) {
 export function programImage(p: Program, w = 400) {
   return p.ImageTags?.Primary ? `${JF}/Items/${p.Id}/Images/Primary?tag=${p.ImageTags.Primary}&fillWidth=${w}&quality=85` : undefined;
 }
+/** A tiny copy, stretched into a soft backdrop behind art that does not fill its frame (guide art is often a tall poster). */
+export const programBackdrop = (p: Program) => programImage(p, 40);
 export function programSub(p: Program) {
   if (p.IsMovie) return [p.ProductionYear, p.OfficialRating].filter(Boolean).join(' · ');
   const se = p.ParentIndexNumber && p.IndexNumber ? `S${p.ParentIndexNumber} E${p.IndexNumber}` : '';

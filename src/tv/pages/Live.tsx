@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { channelLogo, chNum, closeChannel, live, openChannel, programImage, programSub, type LivePlan } from '../../api/livetv';
+import { channelLogo, chNum, closeChannel, live, openChannel, programBackdrop, programImage, programSub, type LivePlan } from '../../api/livetv';
 import { useBack, useKeys } from '../keys';
 import { keepScreenOn } from '../platform';
 import { attachStream } from '../stream';
@@ -141,7 +141,12 @@ export default function Live() {
       {state === 'wait' && !err && <div className="spin" />}
       {upNext && (
         <div className="upnext" key={upNext.Id}>
-          {upArt && <img src={upArt} alt="" />}
+          {upArt && (
+            <span className="upnext__art">
+              <img src={programBackdrop(upNext)} alt="" className="fit__bg" />
+              <img src={upArt} alt="" className="fit__art" />
+            </span>
+          )}
           <div>
             <p className="upnext__lbl">
               Up next <span>in {mmss(ms(upNext.StartDate) - now)}</span>
