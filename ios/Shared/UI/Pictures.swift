@@ -77,9 +77,9 @@ struct TitleArt: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 300, maxHeight: height, alignment: .bottomLeading).accessibilityLabel(name)
+                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 300 * Look.scale, maxHeight: height, alignment: .bottomLeading).accessibilityLabel(name)
             } else {
-                Text(name).font(.system(size: 34, weight: .heavy)).lineLimit(3).minimumScaleFactor(0.6).opacity(done || url == nil ? 1 : 0)
+                Text(name).font(.system(size: 34 * Look.scale, weight: .heavy)).lineLimit(3).minimumScaleFactor(0.6).opacity(done || url == nil ? 1 : 0)
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 8)

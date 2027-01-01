@@ -26,7 +26,9 @@ final class QuickSignIn {
             if Task.isCancelled { return }
             do {
                 guard try await Jellyfin.quickConnectReady(secret) else { continue }
-                await app.welcome(try await Jellyfin.quickConnectFinish(secret))
+                let session = try await Jellyfin.quickConnectFinish(secret)
+                // on its own: this task ends with the sign-in page, which goes away halfway through
+                Task { await app.welcome(session) }
                 return
             } catch is HTTPError {
                 // the server forgets a code after a while
