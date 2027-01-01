@@ -20,6 +20,10 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
   const active = here && party.status !== 'connecting';
   const cur = useRef({ id, o, nav });
   cur.current = { id, o, nav };
+  /** The party's video as this page last acted on it, and the one it is leaving to follow the party. */
+  const was = useRef(party.state.item);
+  const leaving = useRef('');
+  useEffect(() => void (leaving.current = ''), [id]);
 
   const api = useMemo(() => {
     let timer = 0;
@@ -97,6 +101,10 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
       },
       /** A converted stream can run out a few seconds before the movie does. Runs `fn` once the others are there too. */
       atEnd: (fn: () => void) => {
+        // someone else's player got to the end first and the party is already on to the next video, which opens here in a moment
+        const { id } = cur.current;
+        const { status, state } = getParty();
+        if (status !== 'off' && state.item && state.item !== id && (was.current === id || leaving.current === id)) return;
         const p = mine();
         const len = video.current?.duration ?? 0;
         const left = p?.state.phase === 'playing' ? (len - positionAt(p.state, clock.now())) / p.state.rate : 0;
@@ -173,11 +181,13 @@ export function usePartyPlayer(video: RefObject<HTMLVideoElement | null>, id: st
   }, [active, party.state.rate]);
 
   // the party moved on to another video: follow it
-  const was = useRef(party.state.item);
   useEffect(() => {
     const before = was.current;
     was.current = party.state.item;
-    if (before && before === cur.current.id && party.state.item && party.state.item !== before) cur.current.nav(`/play/${party.state.item}`, { replace: true });
+    if (before && before === cur.current.id && party.state.item && party.state.item !== before) {
+      leaving.current = before;
+      cur.current.nav(`/play/${party.state.item}`, { replace: true });
+    }
   }, [party.state.item]);
 
   return { ...api, active, party, blocked: blocked && active, notice };
