@@ -54,6 +54,7 @@ struct SettingsView: View {
                     }
                     .disabled(code.count < 6)
                 } header: { Text("Sign in on a TV") } footer: { Text(codeResult ?? "Type the Quick Connect code the TV shows.") }
+                Section { Link("Privacy", destination: Server.privacy) } footer: { Text("No analytics, ads or tracking. The app only sends what you do to your own server.") }
                 Section {
                     Button("Sign out", role: .destructive) { leaving = true }
                 } header: { Text("Signed in as \(app.session?.userName ?? "")") } footer: { Text("Vigfin \(Server.version)") }

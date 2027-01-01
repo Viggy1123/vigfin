@@ -39,6 +39,9 @@ struct TVSettings: View {
                 } header: { Text("Server") } footer: {
                     Text(app.looking ? "Looking for the server." : app.endpoint.map { "Connected to \($0.origin)." } ?? "Neither address answers right now.")
                 }
+                Section {} header: { Text("Privacy") } footer: {
+                    Text("No analytics, ads or tracking. What you watch and search for goes only to your own server. Posters on Discover come from The Movie Database. The whole text is in docs/privacy.md at github.com/Viggy1123/vigfin.")
+                }
                 Section { Button("Sign out", role: .destructive) { leaving = true } }
             }
             .scrollClipDisabled()

@@ -22,6 +22,18 @@ The account owner does this once, on a Mac with the current Xcode (Apple refuses
 
 Everyone else installs TestFlight from the App Store, on the iPhone and on the Apple TV, and finds Vigfin in it. For a new version, raise the build number (General > Build) and do step 4 again.
 
+### Will Apple let it through?
+
+**TestFlight Internal Only is the sure way:** App Review doesn't look at those builds. Apple's computers only check the file on upload (built with Xcode 26 or later, privacy file, icons), and every build on GitHub checks the same things. The people on it have to be users in the account owner's App Store Connect, so give them a role that can't change much. Builds sent this way can't be given to anyone else later.
+
+**A public TestFlight link or the App Store is reviewed by a person**, and nobody can promise the outcome. What helps:
+
+- Give them a server to sign in to, reachable from the internet, with a user name and password in the review notes. Apple turns down apps it can't get into. Use a separate Jellyfin with films that are free to share, such as Blender's open movies, never the one at home.
+- In the notes, say that the app is a player for the user's own Jellyfin server, has no content of its own and plays over plain http because servers at home have no certificate. Downloads only come from that server.
+- Leave Seerr off on that server, so there is no Discover page. Asking for movies to be added is what looks most like piracy to a reviewer.
+- Use [privacy.md](privacy.md) as the privacy policy, and answer "Data Not Collected".
+- Screenshots and the description must not have real posters or the names of streaming services.
+
 The server stays at home: the account only signs and hands out the app. It has no addresses or passwords in it.
 
 ## With a free account: iPhone and iPad

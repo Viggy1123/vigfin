@@ -36,6 +36,8 @@ final class Server {
     /// Called when the server no longer accepts the sign-in.
     var onSignedOut: () -> Void = {}
 
+    static let privacy = URL(string: "https://github.com/Viggy1123/vigfin/blob/main/docs/privacy.md")!
+
     nonisolated static let http: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpShouldSetCookies = false // Seerr's cookie is handled by hand, see Seerr

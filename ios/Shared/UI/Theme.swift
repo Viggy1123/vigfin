@@ -7,6 +7,7 @@ extension Color {
 }
 
 /// The web app's five looks, with the same colors as src/styles.css.
+/// The names are plain ones: Apple turns down apps that use other companies' names.
 struct Theme: Identifiable, Equatable {
     static func == (a: Theme, b: Theme) -> Bool { a.id == b.id }
 
@@ -32,13 +33,13 @@ struct Theme: Identifiable, Equatable {
     static let all = [
         Theme(id: "vig", name: "Vig's", background: Color(0x0D0D10), card: Color(0x16161B), raised: Color(0x1F1F26), line: Color(0x2A2A33), muted: Color(0x9A9AA6),
               accent: Color(0x22D3EE), fills: [Color(0x8B5CF6), Color(0x22D3EE)], bar: Color(0x0D0D10), rowMark: Color(0x3B82F6), radius: 14, gap: 12, buttonRadius: 24),
-        Theme(id: "netflix", name: "Netflix style", background: Color(0x141414), card: Color(0x1F1F1F), raised: Color(0x2B2B2B), line: Color(0x333333), muted: Color(0xA3A3A3),
+        Theme(id: "netflix", name: "Red", background: Color(0x141414), card: Color(0x1F1F1F), raised: Color(0x2B2B2B), line: Color(0x333333), muted: Color(0xA3A3A3),
               accent: Color(0xE50914), fills: [Color(0xE50914), Color(0xE50914)], bar: Color(0x141414), rowMark: nil, radius: 4, gap: 7, buttonRadius: 4),
-        Theme(id: "apple", name: "Apple TV style", background: .black, card: Color(0x1C1C1E), raised: Color(0x2C2C2E), line: Color(0x38383A), muted: Color(0x8E8E93),
+        Theme(id: "apple", name: "Silver", background: .black, card: Color(0x1C1C1E), raised: Color(0x2C2C2E), line: Color(0x38383A), muted: Color(0x8E8E93),
               accent: Color(0xF5F5F7), fills: [Color(0xF5F5F7), Color(0xD1D1D6)], bar: .black, rowMark: nil, radius: 14, gap: 16, buttonRadius: 24),
-        Theme(id: "prime", name: "Prime Video style", background: Color(0x0F171E), card: Color(0x1B2530), raised: Color(0x263241), line: Color(0x33404F), muted: Color(0x8197A4),
+        Theme(id: "prime", name: "Sky", background: Color(0x0F171E), card: Color(0x1B2530), raised: Color(0x263241), line: Color(0x33404F), muted: Color(0x8197A4),
               accent: Color(0x1A98FF), fills: [Color(0x1A98FF), Color(0x79B8F3)], bar: Color(0x0F171E), rowMark: nil, radius: 8, gap: 12, buttonRadius: 8),
-        Theme(id: "disney", name: "Disney+ style", background: Color(0x1A1D29), card: Color(0x252833), raised: Color(0x31343E), line: Color(0x3D404A), muted: Color(0xCACACA),
+        Theme(id: "disney", name: "Navy", background: Color(0x1A1D29), card: Color(0x252833), raised: Color(0x31343E), line: Color(0x3D404A), muted: Color(0xCACACA),
               accent: Color(0xF9F9F9), fills: [Color(0x0063E5), Color(0x0063E5)], bar: Color(0x090B13), rowMark: nil, radius: 6, gap: 14, buttonRadius: 6),
     ]
 
