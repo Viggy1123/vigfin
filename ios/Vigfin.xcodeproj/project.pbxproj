@@ -20,13 +20,38 @@
 			remoteGlobalIDString = 56494746494E000000000100;
 			remoteInfo = Vigfin;
 		};
+		56494746494E000000000508 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 56494746494E000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 56494746494E000000000400;
+			remoteInfo = VigfinTV;
+		};
 		56494746494E000000000101 /* Vigfin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vigfin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		56494746494E000000000201 /* VigfinTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VigfinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		56494746494E000000000301 /* VigfinUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VigfinUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		56494746494E000000000401 /* VigfinTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VigfinTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		56494746494E000000000501 /* VigfinTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VigfinTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		56494746494E000000000440 /* InfoTV.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = InfoTV.plist; sourceTree = "<group>"; };
 		56494746494E000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		56494746494E000000000102 /* Vigfin */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Vigfin;
+			sourceTree = "<group>";
+		};
+		56494746494E000000000110 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		56494746494E000000000402 /* VigfinTV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VigfinTV;
+			sourceTree = "<group>";
+		};
+		56494746494E000000000502 /* VigfinTVUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VigfinTVUITests;
 			sourceTree = "<group>";
 		};
 		56494746494E000000000202 /* VigfinTests */ = {
@@ -102,6 +127,48 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		56494746494E000000000403 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		56494746494E000000000404 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		56494746494E000000000405 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		56494746494E000000000503 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		56494746494E000000000504 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		56494746494E000000000505 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		56494746494E000000000002 = {
 			isa = PBXGroup;
 			children = (
@@ -109,6 +176,10 @@
 				56494746494E000000000202 /* VigfinTests */,
 				56494746494E000000000302 /* VigfinUITests */,
 				56494746494E000000000004 /* Info.plist */,
+				56494746494E000000000110 /* Shared */,
+				56494746494E000000000402 /* VigfinTV */,
+				56494746494E000000000502 /* VigfinTVUITests */,
+				56494746494E000000000440 /* InfoTV.plist */,
 				56494746494E000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -119,6 +190,8 @@
 				56494746494E000000000101 /* Vigfin.app */,
 				56494746494E000000000201 /* VigfinTests.xctest */,
 				56494746494E000000000301 /* VigfinUITests.xctest */,
+				56494746494E000000000401 /* VigfinTV.app */,
+				56494746494E000000000501 /* VigfinTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,6 +210,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				56494746494E000000000102 /* Vigfin */,
+				56494746494E000000000110 /* Shared */,
 			);
 			name = Vigfin;
 			productName = Vigfin;
@@ -185,6 +259,48 @@
 			productReference = 56494746494E000000000301 /* VigfinUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		56494746494E000000000400 /* VigfinTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 56494746494E00000000040A;
+			buildPhases = (
+				56494746494E000000000405 /* Sources */,
+				56494746494E000000000403 /* Frameworks */,
+				56494746494E000000000404 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				56494746494E000000000402 /* VigfinTV */,
+				56494746494E000000000110 /* Shared */,
+			);
+			name = VigfinTV;
+			productName = VigfinTV;
+			productReference = 56494746494E000000000401 /* VigfinTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		56494746494E000000000500 /* VigfinTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 56494746494E00000000050A;
+			buildPhases = (
+				56494746494E000000000505 /* Sources */,
+				56494746494E000000000503 /* Frameworks */,
+				56494746494E000000000504 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				56494746494E000000000509,
+			);
+			fileSystemSynchronizedGroups = (
+				56494746494E000000000502 /* VigfinTVUITests */,
+			);
+			name = VigfinTVUITests;
+			productName = VigfinTVUITests;
+			productReference = 56494746494E000000000501 /* VigfinTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		56494746494E000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
@@ -196,6 +312,9 @@
 					};
 					56494746494E000000000300 = {
 						TestTargetID = 56494746494E000000000100;
+					};
+					56494746494E000000000500 = {
+						TestTargetID = 56494746494E000000000400;
 					};
 				};
 			};
@@ -215,6 +334,8 @@
 				56494746494E000000000100 /* Vigfin */,
 				56494746494E000000000200 /* VigfinTests */,
 				56494746494E000000000300 /* VigfinUITests */,
+				56494746494E000000000400 /* VigfinTV */,
+				56494746494E000000000500 /* VigfinTVUITests */,
 			);
 		};
 		56494746494E000000000209 = {
@@ -226,6 +347,11 @@
 			isa = PBXTargetDependency;
 			target = 56494746494E000000000100 /* Vigfin */;
 			targetProxy = 56494746494E000000000308;
+		};
+		56494746494E000000000509 = {
+			isa = PBXTargetDependency;
+			target = 56494746494E000000000400 /* VigfinTV */;
+			targetProxy = 56494746494E000000000508;
 		};
 		56494746494E000000000006 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -350,6 +476,72 @@
 			};
 			name = Release;
 		};
+		56494746494E000000000406 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = InfoTV.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Vigfin;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.viggy1123.vigfin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		56494746494E000000000407 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = InfoTV.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Vigfin;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.viggy1123.vigfin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		56494746494E000000000506 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.viggy1123.vigfin.tvuitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				TEST_TARGET_NAME = VigfinTV;
+			};
+			name = Debug;
+		};
+		56494746494E000000000507 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.viggy1123.vigfin.tvuitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				TEST_TARGET_NAME = VigfinTV;
+			};
+			name = Release;
+		};
 		56494746494E000000000005 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -382,6 +574,24 @@
 			buildConfigurations = (
 				56494746494E000000000306 /* Debug */,
 				56494746494E000000000307 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		56494746494E00000000040A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				56494746494E000000000406 /* Debug */,
+				56494746494E000000000407 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		56494746494E00000000050A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				56494746494E000000000506 /* Debug */,
+				56494746494E000000000507 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

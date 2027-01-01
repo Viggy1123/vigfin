@@ -155,7 +155,9 @@ final class AppModel {
         if env["VIGFIN_TEST_RESET"] != nil {
             Keychain.set(nil, for: "session")
             Keychain.set(nil, for: "seerr")
+            #if os(iOS)
             try? FileManager.default.removeItem(at: Download.root)
+            #endif
             for k in ["theme", "subtitles", "quality", "away"] { UserDefaults.standard.removeObject(forKey: k) }
             away = ""
         }

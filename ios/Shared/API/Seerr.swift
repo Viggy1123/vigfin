@@ -4,7 +4,7 @@ import Foundation
 /// at the home address and at the away address, and the system ties cookies to one address.
 @MainActor
 enum Seerr {
-    private static var cookie: String? = Keychain.get("seerr").flatMap { String(data: $0, encoding: .utf8) }
+    private(set) static var cookie: String? = Keychain.get("seerr").flatMap { String(data: $0, encoding: .utf8) }
     static var available: Bool { Server.shared.endpoint?.seerr != nil }
 
     private static func send(_ path: String, method: String = "GET", query: Query = [:], body: Any? = nil) async throws -> Data {

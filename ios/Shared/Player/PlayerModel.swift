@@ -49,16 +49,21 @@ final class PlayerModel: NSObject {
     /// nil is Auto.
     private(set) var quality = UserDefaults.standard.object(forKey: "quality") as? Int
     private(set) var autoCap = Playback.original
+    #if os(iOS)
     var fill = false { didSet { surface.playerLayer.videoGravity = fill ? .resizeAspectFill : .resizeAspect } }
+    #endif
 
     var onClose: () -> Void = {}
     /// Show the player screen again, after Picture in Picture.
     var onRestore: () -> Void = {}
     var onMinimize: () -> Void = {}
 
+    // on Apple TV the system's own player screen draws the picture, see TVPlayer
+    #if os(iOS)
     @ObservationIgnored let surface = PlayerSurfaceView()
     @ObservationIgnored private var pip: AVPictureInPictureController?
     @ObservationIgnored private var restoring = false
+    #endif
     @ObservationIgnored private var watchers: Set<AnyCancellable> = []
     @ObservationIgnored private var itemWatchers: Set<AnyCancellable> = []
     @ObservationIgnored private var ticker: Any?
@@ -86,7 +91,9 @@ final class PlayerModel: NSObject {
 
     var isLive: Bool { channel != nil }
     var isOffline: Bool { download != nil }
+    #if os(iOS)
     var canPiP: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+    #endif
 
     init(item: Item, from start: Double? = nil) {
         self.item = item
@@ -110,6 +117,7 @@ final class PlayerModel: NSObject {
         // subtitles are drawn by the app; the system must not switch on its own
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.allowsExternalPlayback = true
+        #if os(iOS)
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
         if UserDefaults.standard.bool(forKey: "playLocked") { player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible }
         surface.playerLayer.player = player
@@ -118,6 +126,7 @@ final class PlayerModel: NSObject {
             pip?.canStartPictureInPictureAutomaticallyFromInline = true
             pip?.delegate = self
         }
+        #endif
         player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] s in
             guard let self else { return }
             let was = playing
@@ -407,8 +416,10 @@ final class PlayerModel: NSObject {
         ticker = nil
         watchers = []
         itemWatchers = []
+        #if os(iOS)
         pip?.stopPictureInPicture()
         pip = nil
+        #endif
         player.pause()
         player.replaceCurrentItem(with: nil)
         nowPlaying.stop()
@@ -615,7 +626,10 @@ final class PlayerModel: NSObject {
             if moves { await load(autoplay: true) } else { updateSystemCaptions() }
         }
     }
+}
 
+#if os(iOS)
+extension PlayerModel {
     func startPiP() { pip?.startPictureInPicture() }
 }
 
@@ -659,3 +673,4 @@ struct PlayerSurface: UIViewRepresentable {
     func makeUIView(context _: Context) -> PlayerSurfaceView { view }
     func updateUIView(_: PlayerSurfaceView, context _: Context) {}
 }
+#endif

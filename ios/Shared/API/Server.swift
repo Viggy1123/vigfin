@@ -55,7 +55,11 @@ final class Server {
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"
 
     var authorization: String {
-        let device = UIDevice.current.userInterfaceIdiom == .pad ? "Vigfin iPad" : "Vigfin iPhone"
+        let device = switch UIDevice.current.userInterfaceIdiom {
+        case .pad: "Vigfin iPad"
+        case .tv: "Vigfin Apple TV"
+        default: "Vigfin iPhone"
+        }
         var h = "MediaBrowser Client=\"Vigfin\", Device=\"\(device)\", DeviceId=\"\(Self.deviceId)\", Version=\"\(Self.version)\""
         if let session { h += ", Token=\"\(session.token)\"" }
         return h

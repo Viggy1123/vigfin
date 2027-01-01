@@ -71,12 +71,6 @@ struct SettingsView: View {
     }
 }
 
-enum CaptionSize: String, CaseIterable {
-    case small, medium, large
-    /// Part of the picture's height, like the web player.
-    var scale: Double { self == .small ? 0.031 : self == .medium ? 0.041 : 0.056 }
-}
-
 extension View {
     func addressField() -> some View { keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled() }
 }

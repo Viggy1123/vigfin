@@ -99,6 +99,10 @@ final class AppTests: XCTestCase {
         XCTAssert(app.buttons["Ember Station"].firstMatch.waitForExistence(timeout: 20) || app.buttons["Northbound"].firstMatch.exists)
         Thread.sleep(forTimeInterval: 2)
         shot("1-home")
+        let because = app.staticTexts["Because you watched Northbound"].firstMatch
+        for _ in 0..<6 where !because.exists { app.swipeUp() }
+        XCTAssert(because.exists)
+        shot("1b-because")
         open(movie: "Ember Station")
         Thread.sleep(forTimeInterval: 1)
         shot("2-movie")
@@ -113,6 +117,10 @@ final class AppTests: XCTestCase {
         let field = app.searchFields.firstMatch
         XCTAssert(field.waitForExistence(timeout: 10))
         field.tap()
+        field.typeText("90s heist movies")
+        XCTAssert(app.staticTexts["In your library: 1990s · Heist"].waitForExistence(timeout: 20))
+        shot("4b-describe")
+        app.buttons["Clear text"].firstMatch.tap()
         field.typeText("north")
         XCTAssert(app.buttons["Northbound"].firstMatch.waitForExistence(timeout: 20))
         XCTAssert(app.staticTexts["Request something new"].waitForExistence(timeout: 10))
