@@ -234,6 +234,55 @@ describe('over the network', () => {
     };
   }
 
+  it('leaves sound out for someone whose network is behind, and goes on when it has caught up', async () => {
+    const ann = new Someone('ann');
+    const { info } = await ann.until('welcome');
+    const bob = new Someone('bob', info.code);
+    await bob.until('welcome');
+    ann.say({ t: 'voice', sid: 'a1' });
+    bob.say({ t: 'voice', sid: 'b1' });
+    await expect.poll(() => ann.last('uplink')?.on).toBe(true);
+    bob.say({ t: 'heard', n: 0 }); // confirms, but receives nothing for now
+    const talk = () => {
+      for (let i = 0; i < 20; i++) ann.ws.send(Buffer.alloc(988));
+    };
+    const bytes = () => bob.sound.reduce((n, b) => n + b.length, 0);
+    talk();
+    await expect.poll(bytes).toBe(20_000);
+    talk();
+    await expect.poll(bytes).toBe(25_000);
+    await expect.poll(() => ann.last('heard')?.n).toBeGreaterThan(30_000);
+    expect(bytes()).toBe(25_000);
+    bob.say({ t: 'heard', n: 25_000 });
+    bob.say({ t: 'ping', c: 1 });
+    await bob.until('pong');
+    await new Promise((r) => setTimeout(r, 800)); // as many frames a second as one person talking makes
+    talk();
+    await expect.poll(bytes).toBeGreaterThan(35_000);
+  });
+
+  it('an attempt that was stuck on the way does not replace a newer connection', async () => {
+    const ann = new Someone('ann');
+    const { info, me, key } = await ann.until('welcome');
+    const again = async (at: number) => {
+      const ws = new WebSocket(`${base.replace('http', 'ws')}/watch-party/socket`);
+      const got: string[] = [];
+      ws.on('message', (d) => void got.push(JSON.parse(String(d)).t));
+      await new Promise((r) => ws.on('open', r));
+      ws.send(JSON.stringify({ t: 'hello', v: 1, token: 't-ann', device: 'computer', watching: false, code: info.code, member: { id: me, key }, at }));
+      return { ws, got };
+    };
+    const fresh = await again(2000);
+    await expect.poll(() => fresh.got).toContain('welcome');
+    const stuck = await again(1000);
+    await expect.poll(() => stuck.ws.readyState).toBe(3);
+    expect(stuck.got).not.toContain('welcome');
+    expect(fresh.ws.readyState).toBe(1);
+    const newer = await again(3000);
+    await expect.poll(() => newer.got).toContain('welcome');
+    await expect.poll(() => fresh.ws.readyState).toBe(3);
+  });
+
   it('passes on sound only to those in the voice chat who have no direct connection', async () => {
     const ann = new Someone('ann');
     const { info, me } = await ann.until('welcome');

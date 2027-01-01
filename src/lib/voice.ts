@@ -289,7 +289,7 @@ function dropCamera() {
 /** Every picture goes to everyone separately, so the more people, the smaller it is. The movie needs the connection too. */
 function fitPicture() {
   const n = peers.size;
-  const [maxBitrate, scaleResolutionDownBy] = n < 2 ? [1_200_000, 1] : n < 4 ? [600_000, 1.5] : [300_000, 2.5];
+  const [maxBitrate, scaleResolutionDownBy] = n < 2 ? [800_000, 1] : n < 4 ? [600_000, 1.5] : [300_000, 2.5];
   for (const p of peers.values()) {
     const s = pictureSender(p);
     const q = s?.getParameters();
@@ -546,6 +546,12 @@ onPartyEvent((e) => {
       uplink = false;
       announce();
       heardHow();
+      // what was being arranged for a direct connection may have been lost on the way
+      for (const p of peers.values()) {
+        if (p.direct) continue;
+        p.retry = 0;
+        offerSoon(p, 500);
+      }
     } else send({ t: 'voice' });
   } else if (voice.status !== 'on') return;
   else if (e.type === 'sound') onSound(e.data);

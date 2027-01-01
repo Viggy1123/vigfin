@@ -275,13 +275,8 @@ test('the host can move or cancel a planned party', async ({ page, server }) => 
   expect(server.party(c)).toBeUndefined();
 });
 
-const joinVoice = (p: Page) => p.getByRole('button', { name: /Join voice chat/ }).click();
-const hears = (p: Page, who: string) => expect(p.locator('.pv__face--talk', { hasText: who[0].toUpperCase() })).toBeVisible({ timeout: 15_000 });
-
-test('voice chat: people hear each other directly, can mute, and the movie makes room', async ({ page, browser, server }) => {
-  const { bob } = await party(page, browser, server);
-  // the pretend microphone only clicks, which is too short to turn the movie down for: let bob hum
-  await bob.evaluate(() => {
+const hum = (p: Page) =>
+  p.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const c = new AudioContext();
       const [o, g, d] = [c.createOscillator(), c.createGain(), c.createMediaStreamDestination()];
@@ -291,6 +286,13 @@ test('voice chat: people hear each other directly, can mute, and the movie makes
       return d.stream;
     };
   });
+const joinVoice = (p: Page) => p.getByRole('button', { name: /Join voice chat/ }).click();
+const hears = (p: Page, who: string) => expect(p.locator('.pv__face--talk', { hasText: who[0].toUpperCase() })).toBeVisible({ timeout: 15_000 });
+
+test('voice chat: people hear each other directly, can mute, and the movie makes room', async ({ page, browser, server }) => {
+  const { bob } = await party(page, browser, server);
+  // the pretend microphone only clicks, which is too short to turn the movie down for: let bob hum
+  await hum(bob);
   await joinVoice(page);
   await expect(bob.getByText('ann is in it')).toBeVisible();
   await joinVoice(bob);
@@ -365,6 +367,94 @@ test('cameras: people see each other, float over the movie, and open in a window
   await bob.getByRole('button', { name: 'Turn camera off' }).click();
   await expect(page.locator('.pcam', { hasText: 'bob' })).toHaveCount(0);
   await sees(bob, 'video[aria-label="Camera of ann"]');
+  await bob.context().close();
+});
+
+/** Puts a bad network between a page and the party: `stall` holds everything back, `rate` lets this many bytes a second through. */
+async function badLine(page: Page) {
+  let broken = 0;
+  const line = { stall: false, rate: Infinity, opened: 0, hang: () => void (broken = line.opened) };
+  await page.routeWebSocket(/watch-party\/socket/, (ws) => {
+    const nth = ++line.opened;
+    const server = ws.connectToServer();
+    const pipe = (to: { send(m: string | Buffer): void }) => {
+      const queue: (string | Buffer)[] = [];
+      let room = 0;
+      const t = setInterval(() => {
+        room = Math.min(room + line.rate / 20, Math.max(2000, line.rate / 20));
+        while (!line.stall && nth > broken && queue.length && room > 0) {
+          room -= queue[0].length;
+          try {
+            to.send(queue.shift()!);
+          } catch {
+            return clearInterval(t); // closed
+          }
+        }
+      }, 50);
+      return (m: string | Buffer) => void queue.push(m);
+    };
+    ws.onMessage(pipe(server));
+    server.onMessage(pipe(ws));
+  });
+  return line;
+}
+
+test('a network that hangs for a while: nobody notices, and nobody has to reconnect', async ({ page, browser, server }) => {
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  await page.evaluate(() => {
+    const w = window as unknown as { lost: number };
+    w.lost = 0;
+    new MutationObserver(() => document.body.innerText.includes('Reconnecting') && w.lost++).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  line.stall = true;
+  await page.waitForTimeout(11_000);
+  line.stall = false;
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as unknown as { lost: number }).lost)).toBe(0);
+  // and the party still works, both ways
+  await page.keyboard.press('k');
+  await expect.poll(async () => (await video(bob)).paused).toBe(true);
+  await bob.keyboard.press('k');
+  await expect.poll(async () => (await video(page)).paused).toBe(false);
+  await inStep(page, bob);
+  await bob.context().close();
+});
+
+test('one connection that hangs is replaced by a new one within seconds, unnoticed', async ({ page, browser, server }) => {
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  line.hang(); // what is open now never gets anything through again
+  await expect.poll(() => line.opened, { timeout: 12_000 }).toBe(2);
+  await expect(page.getByText('Reconnecting to the party')).toBeHidden();
+  await page.keyboard.press('k');
+  await expect.poll(async () => (await video(bob)).paused).toBe(true);
+  await expect(page.getByText('opened in another tab')).toBeHidden();
+  await bob.context().close();
+});
+
+test('sound through the server on a slow network does not hold up the party', async ({ page, browser, server }) => {
+  const strict = () => {
+    const R = RTCPeerConnection;
+    window.RTCPeerConnection = class extends R {
+      constructor(c: RTCConfiguration) {
+        super({ ...c, iceServers: [], iceTransportPolicy: 'relay' });
+      }
+    } as typeof R;
+  };
+  await page.addInitScript(strict);
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  await hum(bob);
+  await joinVoice(page);
+  await joinVoice(bob);
+  await hears(page, 'bob');
+  line.rate = 4000; // the sound alone is twice that
+  await page.waitForTimeout(14_000);
+  const t = Date.now();
+  await bob.keyboard.press('k');
+  await expect.poll(async () => (await video(page)).paused, { timeout: 20_000, intervals: [100] }).toBe(true);
+  expect(Date.now() - t).toBeLessThan(8000);
   await bob.context().close();
 });
 

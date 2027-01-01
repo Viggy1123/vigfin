@@ -4,7 +4,7 @@ import type http from 'node:http';
 import { dirname } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { PROTOCOL, VOICE_FRAME_MAX, VOICE_ID, type ClientMsg, type Device, type ErrorCode, type Hello, type ServerMsg } from './protocol';
+import { PROTOCOL, SOUND_ACK, SOUND_BEHIND, VOICE_FRAME_MAX, VOICE_ID, type ClientMsg, type Device, type ErrorCode, type Hello, type ServerMsg } from './protocol';
 import { Room, type Saved } from './room';
 
 const ROOMS_MAX = 100;
@@ -47,6 +47,12 @@ interface Conn {
   socket?: WebSocket;
   /** Members this one hears over a direct connection. */
   direct: Set<string>;
+  /** Bytes of sound received from and sent to it, and how much of each was confirmed. */
+  sound: { in: number; told: number; out: number; heard: number };
+  /** The page's own time when it was begun. */
+  begun: number;
+  /** Why it was cut off, for the log. */
+  why?: string;
   uplink: boolean;
 }
 
@@ -164,6 +170,7 @@ export function createHub(o: HubOptions) {
     return undefined;
   }
 
+  const who = (name: string) => name.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 40);
   const send = (c: Conn, m: ServerMsg) => c.ws.readyState === 1 && c.ws.send(JSON.stringify(m));
   const refuse = (c: Conn, code: ErrorCode) => {
     send(c, { t: 'error', code });
@@ -210,6 +217,9 @@ export function createHub(o: HubOptions) {
     }
     const device: Device = m.device === 'tv' || m.device === 'phone' ? m.device : 'computer';
     const back = m.member && typeof m.member.id === 'string' && typeof m.member.key === 'string' ? m.member : undefined;
+    const at = Number(m.at) || 0;
+    if (back && [...conns].some((x) => x !== c && x.room === room && x.member === back.id && x.begun > at && at)) return c.ws.close(1000);
+    c.begun = at;
     const r = room.join({ user: user.id, name: user.name, device, watching: m.watching === true }, back);
     if ('error' in r) return refuse(c, r.error);
     for (const x of conns) {
@@ -220,6 +230,8 @@ export function createHub(o: HubOptions) {
     }
     c.room = room;
     c.member = r.id;
+    const why = typeof m.why === 'string' ? m.why.replace(/[^\w .]/g, '').slice(0, 60) : '';
+    log(`${room.info.code}: ${who(user.name)} on a ${device} ${why ? `is back (${why})` : 'connected'}`);
     send(c, r.welcome);
     uplinks(room);
   }
@@ -294,6 +306,9 @@ export function createHub(o: HubOptions) {
         for (const x of conns) if (voice && x.room === room && x.member === m.to) send(x, { t: 'signal', from: member, sid: voice.sid, data: m.data });
         return;
       }
+      case 'heard':
+        if (Number.isFinite(m.n)) c.sound.heard = Math.min(m.n, c.sound.out);
+        return;
       case 'leave':
         c.member = undefined;
         room.leave(member);
@@ -325,11 +340,20 @@ export function createHub(o: HubOptions) {
     c.heard = t;
     c.frames = Math.min(50, c.frames + ((t - c.framed) / 1000) * 30);
     c.framed = t;
+    c.sound.in += frame.length;
+    if (c.sound.in - c.sound.told > SOUND_ACK) send(c, { t: 'heard', n: (c.sound.told = c.sound.in) });
     const voice = inVoice(c);
     if (c.frames < 1 || !voice || voice.muted || frame.length > VOICE_FRAME_MAX || c.member!.length !== VOICE_ID) return;
     c.frames--;
     const out = Buffer.concat([Buffer.from(c.member!, 'latin1'), frame]);
-    for (const x of conns) if (listens(x, c) && x.socket!.readyState === 1 && x.socket!.bufferedAmount < VOICE_BACKLOG) x.socket!.send(out);
+    const talkers = Math.max(1, [...c.room!.people.values()].filter((p) => p.voice).length - 1);
+    for (const x of conns) {
+      if (!listens(x, c) || x.socket!.readyState !== 1 || x.socket!.bufferedAmount > VOICE_BACKLOG) continue;
+      // older pages confirm nothing
+      if (x.sound.heard >= 0 && x.sound.out - x.sound.heard > SOUND_BEHIND * talkers) continue;
+      x.sound.out += out.length;
+      x.socket!.send(out);
+    }
   }
 
   function close(room: Room) {
@@ -348,10 +372,14 @@ export function createHub(o: HubOptions) {
     c.socket = ws;
     ws.on('message', (d, binary) => (binary ? sound(c, d as Buffer) : accept(c, String(d))));
     ws.on('error', () => {});
-    ws.on('close', () => gone(c));
+    ws.on('pong', () => (c.heard = now()));
+    ws.on('close', (code) => {
+      if (c.room && c.member) log(`${c.room.info.code}: ${who(c.room.people.get(c.member)?.name ?? '?')} lost the connection (${c.why ?? `closed with ${code}`}, round trip ${Math.round(c.room.people.get(c.member)?.rtt ?? 0)} ms)`);
+      gone(c);
+    });
   });
   function add(ws: Pipe) {
-    const c: Conn = { ws, heard: now(), tokens: 40, talk: 8, signals: 200, frames: 50, framed: now(), refilled: now(), direct: new Set(), uplink: false };
+    const c: Conn = { ws, heard: now(), tokens: 40, talk: 8, signals: 200, frames: 50, framed: now(), refilled: now(), direct: new Set(), sound: { in: 0, told: 0, out: 0, heard: -1 }, begun: 0, uplink: false };
     conns.add(c);
     return c;
   }
@@ -437,7 +465,16 @@ export function createHub(o: HubOptions) {
   }, 250);
   const slow = setInterval(() => {
     const t = now();
-    for (const c of conns) if (t - c.heard > SILENCE) c.ws.terminate();
+    for (const c of conns) {
+      if (t - c.heard > SILENCE) {
+        c.why = 'silent for 20 s';
+        c.ws.terminate();
+      } else if (c.socket?.readyState === 1) {
+        // browsers slow pages down that are out of sight, but still answer this by themselves, and the page sees we are here
+        c.socket.ping();
+        send(c, { t: 'beat' });
+      }
+    }
     // closed lines stay a little longer, so the device can still pick up why
     for (const [id, l] of lines) if (l.line.readyState !== 1 && t - l.conn.heard > SILENCE) lines.delete(id);
     for (const r of rooms.values()) if (r.emptySince && t - Math.max(r.emptySince, r.info.startsAt ?? 0) > EMPTY_FOR) close(r);

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { authHeader, maybeSession, session } from '../api/jellyfin';
-import { PROTOCOL, type ClientMsg, type Command, type Device, type ErrorCode, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg } from '../../party/protocol';
+import { PROTOCOL, SOUND_ACK, SOUND_BEHIND, type ClientMsg, type Command, type Device, type ErrorCode, type LogEntry, type Member, type PartyState, type PartySummary, type QueueEntry, type RoomInfo, type ServerMsg } from '../../party/protocol';
 import { positionAt } from '../../party/protocol';
 import { appConfig } from './config';
 import { PartyClock } from './partyClock';
@@ -95,6 +95,26 @@ let tries = 0;
 let retryTimer = 0;
 let beat = 0;
 let heard = 0;
+/** Connections that were opened but not let into the party yet. */
+const tryouts = new Set<WebSocket>();
+let tried = 0;
+let looked = 0;
+/** What went wrong with the last connection, for the server's log. */
+let reason = '';
+/** Goes up with every connection: the server then knows nothing of what was said before. */
+export let connection = 0;
+// bytes of sound on this connection, both ways, and how much of it the other end has confirmed
+let soundIn = 0;
+let soundOut = 0;
+let told = 0;
+let acked = -1;
+
+/** Something arrives every 3 seconds, so after this long the connection hangs and others are tried next to it... */
+const SILENT = 7000;
+/** ...and after this long the party counts as out of reach. */
+const GIVE_UP = 16_000;
+/** How long a new connection gets to answer before the next is tried as well. */
+const ANSWER = 4000;
 let first: { ok: () => void; fail: (e: Error) => void } | null = null;
 let create: { item: string; pos: number } | undefined;
 
@@ -112,26 +132,33 @@ function remember(s: Seat | null) {
   }
 }
 
-const ping = () => send({ t: 'ping', c: clock.local(), rtt: Math.round(clock.rtt) });
+const pinging = (): ClientMsg => ({ t: 'ping', c: clock.local(), rtt: Math.round(clock.rtt) });
+const ping = () => send(pinging());
 export function send(m: ClientMsg) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 }
 /** A frame of sound. Left out when the connection is behind: late sound is worse than none. */
 export function sendSound(frame: ArrayBuffer) {
-  if (ws?.readyState === 1 && ws.bufferedAmount < 16_000) ws.send(frame);
+  // what waits further on, in a tunnel or a router, only shows in what the server says it has received
+  if (ws?.readyState !== 1 || ws.bufferedAmount > 16_000 || (acked >= 0 && soundOut - acked > SOUND_BEHIND)) return;
+  soundOut += frame.byteLength;
+  ws.send(frame);
 }
 
+function hangUp(s: WebSocket) {
+  s.onopen = s.onmessage = s.onclose = s.onerror = null;
+  s.close();
+}
 function drop() {
-  const old = ws;
-  ws = null;
   window.clearInterval(beat);
-  if (!old) return;
-  old.onopen = old.onmessage = old.onclose = old.onerror = null;
-  old.close();
+  window.clearTimeout(retryTimer);
+  if (ws) hangUp(ws);
+  ws = null;
+  tryouts.forEach(hangUp);
+  tryouts.clear();
 }
 function finish(why?: string) {
   drop();
-  window.clearTimeout(retryTimer);
   remember(null);
   create = undefined;
   const was = party.status;
@@ -141,46 +168,120 @@ function finish(why?: string) {
     first = null;
   } else if (why && was !== 'off') tell({ type: 'over', why });
 }
-function retry() {
-  drop();
-  // the very first connection: say so instead of trying forever
-  if (first && tries >= 2) return finish("Watch parties can't be reached right now. Try again in a moment.");
+/** The connection is gone. New ones are tried until one of them answers. */
+function lost(why: string) {
+  reason = why;
+  if (ws) hangUp(ws);
+  ws = null;
   if (party.status === 'on') set({ status: 'lost' });
+  again();
+}
+function again() {
+  // the very first connection: say so instead of trying forever
+  if (first && tries >= 3 && !tryouts.size) return finish("Watch parties can't be reached right now. Try again in a moment.");
   window.clearTimeout(retryTimer);
-  retryTimer = window.setTimeout(connect, Math.min(8000, 400 * 2 ** tries++) * (0.7 + Math.random() * 0.6));
+  retryTimer = window.setTimeout(attempt, Math.min(8000, 400 * 2 ** tries++) * (0.7 + Math.random() * 0.6));
 }
 
+/*
+  A connection can hang: it is open, but nothing gets through, while a new one works right away. So a silent one is not
+  waited for. New ones are opened next to it, a few at a time, and the first to be let into the party is used from then
+  on. When the silent one comes back to life before that, it simply goes on.
+*/
 function connect() {
   drop();
+  heard = looked = clock.local();
+  let n = 0;
+  beat = window.setInterval(() => {
+    const t = clock.local();
+    // the browser paused this page for a while: what arrived meanwhile is only handled after this
+    const paused = t - looked > 4000;
+    looked = t;
+    const slept = clock.slept();
+    if (paused || slept || ++n % 3 === 0) ping();
+    if (!ws) return;
+    if (paused) heard = Math.max(heard, t - 5000);
+    const silent = t - heard;
+    if (silent > SILENT) {
+      reason = `nothing arrived for ${Math.round(silent / 1000)} s`;
+      if (silent > GIVE_UP) lost(reason);
+      else if (t - tried > 3000) attempt();
+    }
+  }, 1000);
+  attempt();
+}
+function attempt() {
   window.clearTimeout(retryTimer);
   const s = maybeSession();
   if (!s) return finish();
+  // the oldest had its chance
+  if (tryouts.size >= 3) {
+    const [old] = tryouts;
+    tryouts.delete(old);
+    hangUp(old);
+  }
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/watch-party/socket`);
   sock.binaryType = 'arraybuffer';
-  ws = sock;
-  heard = clock.local();
+  tryouts.add(sock);
+  tried = clock.local();
+  const at = Date.now();
+  const say = (m: ClientMsg) => sock.readyState === 1 && sock.send(JSON.stringify(m));
   sock.onopen = () => {
-    for (let i = 0; i < 4; i++) window.setTimeout(() => ws === sock && ping(), i * 120);
-    send({ t: 'hello', v: PROTOCOL, token: s.token, device: device(), watching, ...(seat ? { code: seat.code, member: seat.member } : { create }) });
+    for (let i = 0; i < 4; i++) window.setTimeout(() => say(pinging()), i * 120);
+    say({ t: 'hello', v: PROTOCOL, token: s.token, device: device(), watching, at, ...(reason ? { why: reason } : {}), ...(seat ? { code: seat.code, member: seat.member } : { create }) });
   };
   sock.onmessage = (e) => {
-    heard = clock.local();
-    if (typeof e.data !== 'string') return tell({ type: 'sound', data: e.data });
+    if (sock === ws) heard = clock.local();
+    if (typeof e.data !== 'string') {
+      if (sock !== ws) return;
+      soundIn += e.data.byteLength;
+      if (soundIn - told > SOUND_ACK) say({ t: 'heard', n: (told = soundIn) });
+      return tell({ type: 'sound', data: e.data });
+    }
     let m: ServerMsg;
     try {
       m = JSON.parse(e.data);
     } catch {
       return;
     }
-    receive(m);
+    if (sock === ws) {
+      // replaced by an attempt of our own, which is about to take over or was given up just now
+      if (m.t === 'error' && m.code === 'replaced' && clock.local() - tried < 30_000) return tryouts.size ? undefined : lost('replaced');
+      return receive(m);
+    }
+    if (m.t === 'welcome') {
+      tryouts.delete(sock);
+      if (ws) hangUp(ws);
+      tryouts.forEach(hangUp);
+      tryouts.clear();
+      window.clearTimeout(retryTimer);
+      ws = sock;
+      heard = clock.local();
+      soundIn = soundOut = told = 0;
+      acked = -1;
+      reason = '';
+      receive(m);
+    } else if (m.t === 'pong') receive(m);
+    else if (m.t === 'error' && m.code === 'replaced') sock.onclose?.(new CloseEvent('close')); // by a later attempt
+    else if (m.t === 'error' && m.code !== 'busy') receive(m);
   };
-  sock.onclose = retry;
-  let n = 0;
-  beat = window.setInterval(() => {
-    // a dead mobile connection can stay "open" for minutes, so go by whether anything still arrives
-    if (clock.local() - heard > (party.status === 'on' ? 9000 : 12_000)) return retry();
-    if (clock.slept() || ++n % 3 === 0) ping();
-  }, 1000);
+  sock.onclose = (e) => {
+    sock.onclose = null;
+    if (sock === ws) return lost(`closed with ${e.code}`);
+    tryouts.delete(sock);
+    if (!ws && !tryouts.size) again();
+  };
+  // an attempt that hangs is not waited for either
+  if (!ws)
+    retryTimer = window.setTimeout(() => {
+      if (first && tryouts.size >= 3) {
+        tries = 3;
+        tryouts.forEach(hangUp);
+        tryouts.clear();
+        return again();
+      }
+      attempt();
+    }, ANSWER);
 }
 
 function receive(m: ServerMsg) {
@@ -189,6 +290,7 @@ function receive(m: ServerMsg) {
       return clock.add(m.c, m.s);
     case 'welcome':
       tries = 0;
+      connection++;
       create = undefined;
       remember({ code: m.info.code, member: { id: m.me, key: m.key }, follow: seat?.follow ?? follow });
       set({ status: 'on', me: m.me, info: m.info, state: m.state, members: m.members, log: m.log, queue: m.queue ?? [] });
@@ -213,8 +315,11 @@ function receive(m: ServerMsg) {
     case 'uplink':
     case 'voice-full':
       return tell({ type: 'voice', msg: m });
+    case 'heard':
+      acked = m.n;
+      return;
     case 'error':
-      if (m.code === 'busy') return retry();
+      if (m.code === 'busy') return lost('busy');
       return finish(WHY[m.code]);
   }
 }
@@ -224,13 +329,17 @@ const wake = () => {
   if (!seat || document.hidden) return;
   if (party.status === 'lost') {
     tries = 0;
-    connect();
+    attempt();
   } else if (party.status === 'on') {
     clock.slept();
     ping();
     // no answer within 2.5 s: the connection died while asleep
     const asked = clock.local();
-    window.setTimeout(() => party.status === 'on' && heard < asked && retry(), 2500);
+    window.setTimeout(() => {
+      if (party.status !== 'on' || heard >= asked) return;
+      reason = 'woke up';
+      attempt();
+    }, 2500);
   }
 };
 addEventListener('online', wake);
