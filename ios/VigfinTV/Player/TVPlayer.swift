@@ -28,6 +28,8 @@ final class TVPlayer: NSObject {
         s.delegate = self
         // leaving the player ends the video, so there is nothing to keep in a corner
         s.allowsPictureInPicturePlayback = false
+        // the app has its own subtitle menu; the system's would show a second, empty one
+        s.allowedSubtitleOptionLanguages = []
         s.contextualActions = []
         s.customInfoViewControllers = []
         let view = AnyView(TVPlayerLayer(model: m, bar: bar, player: self).environment(app))

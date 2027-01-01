@@ -10,7 +10,6 @@ struct VigfinTVApp: App {
             TVRoot()
                 .environment(app)
                 .preferredColorScheme(.dark)
-                .tint(app.theme.accent)
         }
         .onChange(of: phase) { _, now in
             if now == .active { Task { await app.connect() } }

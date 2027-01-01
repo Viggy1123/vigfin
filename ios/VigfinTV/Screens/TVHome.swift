@@ -12,10 +12,10 @@ struct TVHome: View {
         VStack(alignment: .leading, spacing: 0) {
             Hero(spot: spot ?? (model.resume.first ?? model.nextUp.first ?? model.featured.first).map { .item($0) })
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 44) { rows }.padding(.top, 20).padding(.bottom, 80)
+                LazyVStack(alignment: .leading, spacing: 44) { rows }.padding(.top, 60).padding(.bottom, 80)
             }
             // rows fade out under the story instead of being cut off
-            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.03)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+            .mask { LinearGradient(stops: [.init(color: .clear, location: 0.06), .init(color: .black, location: 0.11)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         }
         .ignoresSafeArea()
         .environment(\.onSpot) { next = $0 }
@@ -53,7 +53,7 @@ struct TVHome: View {
         if !items.isEmpty {
             TVRow(title: title, width: TV.wide) {
                 ForEach(items) { TVWide(item: $0, resumes: resumes) }
-                if let more { TVMore(ratio: 16 / 9, press: more) }
+                if let more, items.count > 7 { TVMore(ratio: 16 / 9, press: more) }
             }
         }
     }
@@ -88,8 +88,8 @@ private struct Hero: View {
         .frame(maxWidth: 900, alignment: .leading)
         .padding(.horizontal, TV.side).padding(.bottom, 26)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 560)
-        .background { TVBackdrop(url: picture).frame(height: 788).frame(height: 560, alignment: .top) }
+        .frame(height: 530)
+        .background { TVBackdrop(url: picture).frame(height: 788).frame(height: 530, alignment: .top) }
         .zIndex(-1)
     }
 

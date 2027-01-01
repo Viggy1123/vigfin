@@ -54,6 +54,7 @@ jobs:
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
           xcrun simctl list devices available | grep "$ID"
+          xcrun simctl bootstatus "$ID" -b | tail -2
           xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme ${{ matrix.scheme }} -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -250
       - name: Pictures
         if: always()
