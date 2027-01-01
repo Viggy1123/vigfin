@@ -47,12 +47,16 @@ private struct SolidTabBar: ViewModifier {
 private struct PictureBar: ViewModifier {
     let title: String
     let past: Bool
-    private var background: Visibility { if #available(iOS 26, *) { .hidden } else { past ? .visible : .hidden } }
+    @Environment(AppModel.self) private var app
     func body(content: Content) -> some View {
         content
             .ignoresSafeArea(edges: .top)
+            .overlay(alignment: .top) {
+                // drawn here, because the system doesn't reliably show its own behind a page that starts under the bar
+                if #unavailable(iOS 26), past { Color.clear.frame(height: 0).background(app.theme.bar.ignoresSafeArea(edges: .top)) }
+            }
             .navigationTitle(past ? title : "")
-            .toolbarBackground(background, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 

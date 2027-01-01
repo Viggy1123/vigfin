@@ -112,6 +112,7 @@ final class AppTests: XCTestCase {
         // below the edge of a small screen, where rows don't exist yet
         if !app.staticTexts["1. Low Tide"].waitForExistence(timeout: 3) { app.swipeUp() }
         XCTAssert(app.staticTexts["1. Low Tide"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
         shot("3-show")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
