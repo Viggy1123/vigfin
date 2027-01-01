@@ -137,6 +137,8 @@ export function PartyPanel({ party, onClose, movie }: { party: Party; onClose?: 
   const [people, setPeople] = useState(false);
   const [tab, setTab] = useState(party.state.item ? left.tab : 'queue');
   useEffect(() => void Object.assign(left, { tab, text }), [tab, text]);
+  const voice = useVoice();
+  const cams = voice.status === 'on' && (voice.cam === 'on' || party.members.some((m) => m.voice?.cam));
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const me = party.members.find((m) => m.id === party.me)?.user;
@@ -171,7 +173,7 @@ export function PartyPanel({ party, onClose, movie }: { party: Party; onClose?: 
     setText('');
   };
   return (
-    <aside className="pp" aria-label="Watch party" onMouseMove={(e) => e.stopPropagation()}>
+    <aside className={`pp ${cams ? 'pp--cams' : ''}`} aria-label="Watch party" onMouseMove={(e) => e.stopPropagation()}>
       <div className="pp__head">
         <IParty />
         <h3>Watch party</h3>
@@ -212,6 +214,7 @@ export function PartyPanel({ party, onClose, movie }: { party: Party; onClose?: 
           <Line key={e.id} e={e} prev={party.log[i - 1]} me={me} />
         ))}
       </div>
+      <div className="pp__foot">
       <PartyReacts />
       <form className="pp__form" onSubmit={submit}>
         <input
@@ -232,6 +235,7 @@ export function PartyPanel({ party, onClose, movie }: { party: Party; onClose?: 
           Send
         </button>
       </form>
+      </div>
       </>}
     </aside>
   );

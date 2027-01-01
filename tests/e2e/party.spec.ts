@@ -438,6 +438,47 @@ test('a party without a movie: people gather, suggest, and the pick opens for ev
   for (const p of [bob, cat, tv]) await p.context().close();
 });
 
+test('with cameras on, the chat stays readable and the message box in reach, in any window', async ({ page, browser, server }) => {
+  await page.goto('/party');
+  await page.getByRole('button', { name: 'Start a party' }).click();
+  const c = await code(page);
+  const bob = await friend(browser, server, 'bob');
+  await bob.goto(`/party/${c}`);
+  await bob.getByRole('button', { name: 'Join', exact: true }).click();
+  for (const p of [page, bob]) await p.getByRole('button', { name: 'Join with camera' }).click();
+  await expect(page.locator('.pcam')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  const check = async (w: number, h: number) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByRole('tab', { name: 'Chat' }).hover();
+    await page.mouse.wheel(0, 3000);
+    await page.mouse.wheel(0, 3000);
+    await expect(page.getByLabel('Message', { exact: true })).toBeInViewport({ ratio: 1 });
+    const log = page.locator('.pp__log');
+    expect((await log.boundingBox())!.height).toBeGreaterThanOrEqual(119);
+    await expect.poll(() => page.evaluate(() => {
+      const [l, f] = ['.pp__log', '.pp__foot'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+      return l.bottom - f.top;
+    })).toBeLessThan(2);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${page.url().includes('play') ? 'play' : 'lobby'}-${w}x${h}.png` });
+  };
+  const sizes = [[1440, 900], [1280, 650], [1100, 520], [390, 844]];
+  for (const [w, h] of sizes) await check(w, h);
+  // the same next to a movie
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    history.pushState({}, '', '/item/m5');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByRole('button', { name: 'Add to your watch party' }).click();
+  await page.getByRole('button', { name: /Watch this together/ }).click();
+  await expect(page).toHaveURL(/play\/m5/);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.locator('.pp .pcam')).toHaveCount(2);
+  for (const [w, h] of sizes) await check(w, h);
+  await bob.context().close();
+});
+
 test('picking the first movie while browsing, and joining it from another page', async ({ page, browser, server }) => {
   await page.goto('/party');
   await page.getByRole('button', { name: 'Start a party' }).click();
