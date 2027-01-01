@@ -69,7 +69,7 @@ A Mac with Xcode works too: pair the Apple TV under Window > Devices and Simulat
 - Text subtitles in English are downloaded too. Picture subtitles (PGS, DVD) are not.
 - What you watch without a connection is sent to the server the next time it can be reached.
 - **Picture in Picture** starts with its button, or by itself when you leave the app during a video.
-- **On the Apple TV**, press the middle of the remote for the controls. Subtitles, audio and quality are on the right above the time line; the episodes of the season are in a tab below it. Hold the middle on a poster for more choices.
+- **On the Apple TV**, press the middle of the remote for the controls. Subtitles, audio and quality are on the right above the time line (the last two buttons are Apple's own and do little here); the episodes of the season are in a tab below it. Hold the middle on a poster for more choices.
 - **Not in the apps yet:** watch parties. Use Vigfin in the browser for those.
 
 ## Working on it
