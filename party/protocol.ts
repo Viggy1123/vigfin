@@ -91,6 +91,10 @@ export type Hello = {
   token: string;
   device: Device;
   watching: boolean;
+  /** When this connection was begun. One that was stuck on the way must not take the place of a newer one. */
+  at?: number;
+  /** What happened to the connection before this one, for the log. */
+  why?: string;
   /** Join this party... */
   code?: string;
   /** ...as the member this device was before the connection dropped. */
@@ -128,6 +132,8 @@ export type ClientMsg =
   | { t: 'signal'; to: string; data: unknown }
   /** Members heard over a direct connection. The sound of everyone else has to come through the server. */
   | { t: 'direct'; from: string[] }
+  /** Bytes of sound received over this connection so far. */
+  | { t: 'heard'; n: number }
   | { t: 'leave' }
   | { t: 'end' };
 
@@ -135,6 +141,9 @@ export type ErrorCode = 'auth' | 'busy' | 'gone' | 'full' | 'kicked' | 'ended' |
 export type ServerMsg =
   | { t: 'welcome'; me: string; key: string; now: number; info: RoomInfo; state: PartyState; members: Member[]; log: LogEntry[]; queue: QueueEntry[] }
   | { t: 'pong'; c: number; s: number }
+  /** Nothing to say, but still here. */
+  | { t: 'beat' }
+  | { t: 'heard'; n: number }
   | { t: 'state'; state: PartyState }
   | { t: 'members'; info: RoomInfo; members: Member[] }
   | { t: 'log'; entry: LogEntry }
@@ -167,5 +176,11 @@ export interface PartySummary {
  * Sound that goes through the server travels as binary messages: a frame of 40 ms (see src/lib/voiceCodec.ts), and on
  * the way to a listener the id of the person talking in front of it.
  */
+/**
+ * Both ends confirm the sound they received after this many bytes. With more than SOUND_BEHIND unconfirmed (3 seconds of
+ * one person), frames are left out: otherwise a slow network holds up everything else behind sound that is late anyway.
+ */
+export const SOUND_ACK = 6000;
+export const SOUND_BEHIND = 24_000;
 export const VOICE_ID = 12;
 export const VOICE_FRAME_MAX = 1000;

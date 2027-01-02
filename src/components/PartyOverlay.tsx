@@ -20,8 +20,8 @@ interface Float {
 let keys = 0;
 
 /** What the group is waiting for, if anything. */
-function banner(p: Party, blocked: boolean) {
-  if (p.status === 'lost') return 'Reconnecting to the party';
+function banner(p: Party, blocked: boolean, away: boolean) {
+  if (away) return 'Reconnecting to the party';
   if (blocked) return '';
   const s = p.state;
   const slow = [...new Set(p.members.filter((m) => s.waitingFor.includes(m.id) && m.id !== p.me).map((m) => m.name))];
@@ -69,12 +69,20 @@ export function PartyOverlay({ player, chat }: { player: PartyPlayer; /** false 
     };
   }, []);
   useSeconds(active && !!party.info.startsAt);
-  const say = active ? notice || banner(party, blocked) : '';
+  // most breaks are over before anyone would notice
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    setAway(false);
+    if (party.status !== 'lost') return;
+    const t = window.setTimeout(() => setAway(true), 2500);
+    return () => window.clearTimeout(t);
+  }, [party.status]);
+  const say = active ? notice || banner(party, blocked, away) : '';
   return (
     <div className="pov">
       {say && (
         <div className="pov__banner" role="status">
-          {party.state.phase === 'waiting' || party.status === 'lost' ? <i className="pov__dot" /> : null}
+          {party.state.phase === 'waiting' || away ? <i className="pov__dot" /> : null}
           {say}
         </div>
       )}

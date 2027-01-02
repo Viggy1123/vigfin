@@ -275,13 +275,8 @@ test('the host can move or cancel a planned party', async ({ page, server }) => 
   expect(server.party(c)).toBeUndefined();
 });
 
-const joinVoice = (p: Page) => p.getByRole('button', { name: /Join voice chat/ }).click();
-const hears = (p: Page, who: string) => expect(p.locator('.pv__face--talk', { hasText: who[0].toUpperCase() })).toBeVisible({ timeout: 15_000 });
-
-test('voice chat: people hear each other directly, can mute, and the movie makes room', async ({ page, browser, server }) => {
-  const { bob } = await party(page, browser, server);
-  // the pretend microphone only clicks, which is too short to turn the movie down for: let bob hum
-  await bob.evaluate(() => {
+const hum = (p: Page) =>
+  p.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const c = new AudioContext();
       const [o, g, d] = [c.createOscillator(), c.createGain(), c.createMediaStreamDestination()];
@@ -291,6 +286,13 @@ test('voice chat: people hear each other directly, can mute, and the movie makes
       return d.stream;
     };
   });
+const joinVoice = (p: Page) => p.getByRole('button', { name: /Join voice chat/ }).click();
+const hears = (p: Page, who: string) => expect(p.locator('.pv__face--talk', { hasText: who[0].toUpperCase() })).toBeVisible({ timeout: 15_000 });
+
+test('voice chat: people hear each other directly, can mute, and the movie makes room', async ({ page, browser, server }) => {
+  const { bob } = await party(page, browser, server);
+  // the pretend microphone only clicks, which is too short to turn the movie down for: let bob hum
+  await hum(bob);
   await joinVoice(page);
   await expect(bob.getByText('ann is in it')).toBeVisible();
   await joinVoice(bob);
@@ -368,6 +370,94 @@ test('cameras: people see each other, float over the movie, and open in a window
   await bob.context().close();
 });
 
+/** Puts a bad network between a page and the party: `stall` holds everything back, `rate` lets this many bytes a second through. */
+async function badLine(page: Page) {
+  let broken = 0;
+  const line = { stall: false, rate: Infinity, opened: 0, hang: () => void (broken = line.opened) };
+  await page.routeWebSocket(/watch-party\/socket/, (ws) => {
+    const nth = ++line.opened;
+    const server = ws.connectToServer();
+    const pipe = (to: { send(m: string | Buffer): void }) => {
+      const queue: (string | Buffer)[] = [];
+      let room = 0;
+      const t = setInterval(() => {
+        room = Math.min(room + line.rate / 20, Math.max(2000, line.rate / 20));
+        while (!line.stall && nth > broken && queue.length && room > 0) {
+          room -= queue[0].length;
+          try {
+            to.send(queue.shift()!);
+          } catch {
+            return clearInterval(t); // closed
+          }
+        }
+      }, 50);
+      return (m: string | Buffer) => void queue.push(m);
+    };
+    ws.onMessage(pipe(server));
+    server.onMessage(pipe(ws));
+  });
+  return line;
+}
+
+test('a network that hangs for a while: nobody notices, and nobody has to reconnect', async ({ page, browser, server }) => {
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  await page.evaluate(() => {
+    const w = window as unknown as { lost: number };
+    w.lost = 0;
+    new MutationObserver(() => document.body.innerText.includes('Reconnecting') && w.lost++).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  line.stall = true;
+  await page.waitForTimeout(11_000);
+  line.stall = false;
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as unknown as { lost: number }).lost)).toBe(0);
+  // and the party still works, both ways
+  await page.keyboard.press('k');
+  await expect.poll(async () => (await video(bob)).paused).toBe(true);
+  await bob.keyboard.press('k');
+  await expect.poll(async () => (await video(page)).paused).toBe(false);
+  await inStep(page, bob);
+  await bob.context().close();
+});
+
+test('one connection that hangs is replaced by a new one within seconds, unnoticed', async ({ page, browser, server }) => {
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  line.hang(); // what is open now never gets anything through again
+  await expect.poll(() => line.opened, { timeout: 12_000 }).toBe(2);
+  await expect(page.getByText('Reconnecting to the party')).toBeHidden();
+  await page.keyboard.press('k');
+  await expect.poll(async () => (await video(bob)).paused).toBe(true);
+  await expect(page.getByText('opened in another tab')).toBeHidden();
+  await bob.context().close();
+});
+
+test('sound through the server on a slow network does not hold up the party', async ({ page, browser, server }) => {
+  const strict = () => {
+    const R = RTCPeerConnection;
+    window.RTCPeerConnection = class extends R {
+      constructor(c: RTCConfiguration) {
+        super({ ...c, iceServers: [], iceTransportPolicy: 'relay' });
+      }
+    } as typeof R;
+  };
+  await page.addInitScript(strict);
+  const line = await badLine(page);
+  const { bob } = await party(page, browser, server);
+  await hum(bob);
+  await joinVoice(page);
+  await joinVoice(bob);
+  await hears(page, 'bob');
+  line.rate = 4000; // the sound alone is twice that
+  await page.waitForTimeout(14_000);
+  const t = Date.now();
+  await bob.keyboard.press('k');
+  await expect.poll(async () => (await video(page)).paused, { timeout: 20_000, intervals: [100] }).toBe(true);
+  expect(Date.now() - t).toBeLessThan(8000);
+  await bob.context().close();
+});
+
 test('voice chat goes through the server when a direct connection is impossible', async ({ page, browser, server }) => {
   // like two strict networks: connections are tried, but never stand
   const strict = () => {
@@ -436,6 +526,47 @@ test('a party without a movie: people gather, suggest, and the pick opens for ev
   await expect(cat).toHaveURL(/party/);
   await expect(cat.getByText('Movie 007').first()).toBeVisible();
   for (const p of [bob, cat, tv]) await p.context().close();
+});
+
+test('with cameras on, the chat stays readable and the message box in reach, in any window', async ({ page, browser, server }) => {
+  await page.goto('/party');
+  await page.getByRole('button', { name: 'Start a party' }).click();
+  const c = await code(page);
+  const bob = await friend(browser, server, 'bob');
+  await bob.goto(`/party/${c}`);
+  await bob.getByRole('button', { name: 'Join', exact: true }).click();
+  for (const p of [page, bob]) await p.getByRole('button', { name: 'Join with camera' }).click();
+  await expect(page.locator('.pcam')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  const check = async (w: number, h: number) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByRole('tab', { name: 'Chat' }).hover();
+    await page.mouse.wheel(0, 3000);
+    await page.mouse.wheel(0, 3000);
+    await expect(page.getByLabel('Message', { exact: true })).toBeInViewport({ ratio: 1 });
+    const log = page.locator('.pp__log');
+    expect((await log.boundingBox())!.height).toBeGreaterThanOrEqual(119);
+    await expect.poll(() => page.evaluate(() => {
+      const [l, f] = ['.pp__log', '.pp__foot'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+      return l.bottom - f.top;
+    })).toBeLessThan(2);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${page.url().includes('play') ? 'play' : 'lobby'}-${w}x${h}.png` });
+  };
+  const sizes = [[1440, 900], [1280, 650], [1100, 520], [390, 844]];
+  for (const [w, h] of sizes) await check(w, h);
+  // the same next to a movie
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    history.pushState({}, '', '/item/m5');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByRole('button', { name: 'Add to your watch party' }).click();
+  await page.getByRole('button', { name: /Watch this together/ }).click();
+  await expect(page).toHaveURL(/play\/m5/);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.locator('.pp .pcam')).toHaveCount(2);
+  for (const [w, h] of sizes) await check(w, h);
+  await bob.context().close();
 });
 
 test('picking the first movie while browsing, and joining it from another page', async ({ page, browser, server }) => {

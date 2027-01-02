@@ -38,7 +38,9 @@ function Picture({ m, children, over }: { m: Member; children?: (video: () => HT
   const stream = v.pictures[m.id];
   const [late, setLate] = useState(false);
   const [on, setOn] = useState(false);
+  const had = useRef(false);
   useEffect(() => {
+    if (stream) had.current = true;
     setOn(false);
     if (ref.current) ref.current.srcObject = stream ?? null;
     if (stream) return setLate(false);
@@ -49,7 +51,7 @@ function Picture({ m, children, over }: { m: Member; children?: (video: () => HT
     <>
       <span className="pcam__wait">
         <Avatar user={m.user} name={m.name} />
-        {!on && !over && <small>{late ? "Only sound gets through from their network" : 'Connecting'}</small>}
+        {!on && !over && <small>{had.current ? (late ? 'The connection is too weak for a picture' : 'Reconnecting') : late ? 'Only sound gets through between your networks' : 'Connecting'}</small>}
       </span>
       <video ref={ref} autoPlay muted playsInline disablePictureInPicture={false} onPlaying={() => setOn(true)} style={{ opacity: on ? 1 : 0 }} className={m.id === party.me ? 'pcam__me' : ''} aria-label={`Camera of ${m.name}`} />
       <span className="pcam__name">
