@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { channelLogo, chNum, live, programImage, programSub, type Channel, type Program } from '../api/livetv';
+import { channelLogo, chNum, live, programBackdrop, programImage, programSub, type Channel, type Program } from '../api/livetv';
 import { ErrorState, Spinner } from '../components/Status';
 import { IChevL, IChevR, IPlay } from '../components/Icons';
 import { Img } from '../components/Img';
@@ -255,7 +255,8 @@ function Hero({ p, ch, now, onWatch }: { p: Program | null; ch?: Channel; now: n
   return (
     <section className="guide__hero">
       <div className={`guide__art ${programImage(p) ? '' : 'guide__art--logo'}`}>
-        {img ? <Img src={img} eager /> : ch && <span className="guide__artname"><b>{chNum(ch)}</b>{ch.Name}</span>}
+        {programImage(p) && <Img src={programBackdrop(p)} className="fit__bg" eager />}
+        {img ? <Img src={img} className="fit__art" eager /> : ch && <span className="guide__artname"><b>{chNum(ch)}</b>{ch.Name}</span>}
       </div>
       <div className="guide__info">
         <div className="guide__meta">

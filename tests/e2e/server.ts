@@ -44,7 +44,7 @@ export async function startServer() {
   let calls: Call[] = [];
   let users: Record<string, Record<string, any>> = {};
   /** What tests can change. */
-  const options = { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, status: {} as Record<string, number>, sessions: [] as object[] };
+  const options = { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, live: null as null | { channels: unknown[]; programs: unknown[] }, status: {} as Record<string, number>, sessions: [] as object[] };
 
   const withUser = (it: It, user: string) => ({ ...it, UserData: { Played: false, IsFavorite: false, PlaybackPositionTicks: 0, ...users[user]?.[it.Id] } });
   const streams = [
@@ -112,8 +112,9 @@ export async function startServer() {
       if (p !== '/Sessions/Playing') save(body.ItemId, { PlaybackPositionTicks: body.PositionTicks, PlayedPercentage: (body.PositionTicks / LENGTH) * 100 });
       return { status: 204 };
     }
+    if (p === '/LiveTv/Channels') return { json: { Items: options.live?.channels ?? [] } };
+    if (p === '/LiveTv/Programs') return { json: { Items: options.live?.programs ?? [] } };
     if (p === '/Sessions' && method === 'GET') return { json: options.sessions };
-    if (p === '/LiveTv/Channels') return { json: { Items: [] } };
     return { status: method === 'GET' ? 404 : 204 };
   }
 
@@ -205,7 +206,7 @@ export async function startServer() {
       items = library();
       calls = [];
       users = {};
-      Object.assign(options, { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, status: {}, sessions: [] });
+      Object.assign(options, { playbackDelay: 0, brokenFile: false, glitch: false, seerr: true, live: null, status: {}, sessions: [] });
     },
     close: () => new Promise((ok) => (hub.stop(), server.closeAllConnections(), server.close(ok))),
   };

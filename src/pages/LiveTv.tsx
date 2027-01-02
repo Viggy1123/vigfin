@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Hls from 'hls.js';
-import { channelLogo, chNum, closeChannel, live, openChannel, programImage, programSub, type LivePlan, type Program } from '../api/livetv';
+import { channelLogo, chNum, closeChannel, live, openChannel, programBackdrop, programImage, programSub, type LivePlan, type Program } from '../api/livetv';
 import { useBack } from '../lib/back';
 import { playsHlsItself, recoverHls } from '../lib/hlsErrors';
 import { IBack, IChevDown, IChevUp, IClose, IFull, IPause, IPlay } from '../components/Icons';
@@ -274,7 +274,12 @@ export default function LiveTv() {
 
       {showNext && next && (
         <div className="lplayer__upnext" role="status" key={next.Id}>
-          {nextArt && <img src={nextArt} alt="" loading="lazy" />}
+          {nextArt && (
+            <span className="lplayer__upnextart">
+              <img src={programBackdrop(next)} alt="" className="fit__bg" />
+              <img src={nextArt} alt="" className="fit__art" />
+            </span>
+          )}
           <div className="lplayer__upnexttxt">
             <span className="lplayer__upnextlbl">
               Up next <em>in {clock(ms(next.StartDate) - now)}</em>

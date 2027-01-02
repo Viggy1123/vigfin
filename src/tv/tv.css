@@ -226,7 +226,12 @@ main { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
 .live__hint { color: var(--muted); }
 .bar--live { position: relative; display: block; left: 0; right: 0; bottom: 0; width: 34rem; margin-top: 0.9rem; }
 .upnext { position: absolute; z-index: 5; right: 4rem; top: 4rem; display: flex; align-items: center; gap: 1.4rem; width: 40rem; padding: 1.1rem 1.6rem 1.1rem 1.1rem; border-radius: 1rem; background: #0b0b10e8; box-shadow: 0 1rem 3rem #000a; animation: upnext-in 0.45s ease-out both; }
-.upnext img { width: 11rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.6rem; flex: none; background: var(--bg3); }
+.upnext__art { position: relative; width: 11rem; height: 6.2rem; border-radius: 0.6rem; overflow: hidden; flex: none; background: var(--bg3); }
+.upnext__art img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+/* the whole picture always shows; a dimmed, stretched tiny copy fills the rest (no blur filter: slow on TVs) */
+.guide__pic .fit__art, .upnext__art .fit__art { object-fit: contain; }
+.guide__pic .fit__bg.in { opacity: 0.4; }
+.upnext__art .fit__bg { object-fit: cover; opacity: 0.4; }
 .upnext > div { min-width: 0; }
 .upnext h2 { margin: 0.2rem 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upnext__lbl { margin: 0; color: var(--accent); font-size: 1rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
