@@ -23,6 +23,7 @@ import { useBack } from '../lib/back';
 import { control, createParty } from '../lib/party';
 import { usePartyPlayer } from '../lib/usePartyPlayer';
 import { titleOf, useItem } from '../lib/partyPlan';
+import { ampOf, BOOSTS, canBoost } from '../lib/boost';
 import { duckLevel, onDuck, useVoice } from '../lib/voice';
 import { CamFloats } from '../components/PartyCams';
 import { MicButton, VoiceTalkers } from '../components/PartyVoice';
@@ -42,7 +43,7 @@ type WebkitVideo = HTMLVideoElement & {
 };
 
 type Menu =
-  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'keys' | 'tv' | 'party'
+  | null | 'settings' | 'subs' | 'audio' | 'speed' | 'quality' | 'aspect' | 'repeat' | 'info' | 'keys' | 'boost' | 'tv' | 'party'
   // themed panels
   | 'nf-lang' | 'nf-speed' | 'episodes' | 'ap-speed' | 'ap-info' | 'ap-rec' | 'ap-next' | 'pv-lang' | 'ds-lang';
 const PANELS = new Set<Menu>(['nf-lang', 'nf-speed', 'episodes', 'ap-speed', 'ap-info', 'ap-rec', 'ap-next', 'pv-lang', 'ds-lang']);
@@ -63,6 +64,10 @@ type SubSize = keyof typeof SUB_SIZES;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const ASPECTS = { contain: 'Auto', cover: 'Cover', fill: 'Stretch' } as const;
 
+
+/** Stays on for the next video, but not after a reload, so it can't surprise anyone days later. */
+let lastBoost = 1;
+const boostLabel = (b: number) => (b === 1 ? 'Off' : `${b * 100}%`);
 
 export default function Player() {
   const { id = '' } = useParams();
@@ -97,6 +102,7 @@ export default function Player() {
   const [streams, setStreams] = useState<MediaStream[]>([]);
   const [volume, setVolume] = useState(() => Number(localStorage.getItem('vigfin.volume') ?? 1));
   const [muted, setMuted] = useState(false);
+  const [boost, setBoost] = useState(lastBoost);
   const [speed, applySpeed] = useState(1);
   const [aspect, setAspect] = useState<keyof typeof ASPECTS>('contain');
   const [repeat, setRepeat] = useState(false);
@@ -118,8 +124,8 @@ export default function Player() {
   const it = item.data;
 
   // keep latest values for event handlers without re-binding
-  const live = useRef({ audioIdx, subIdx, quality, autoBps });
-  live.current = { audioIdx, subIdx, quality, autoBps };
+  const live = useRef({ audioIdx, subIdx, quality, autoBps, volume });
+  live.current = { audioIdx, subIdx, quality, autoBps, volume };
 
   const reopen = useRef(() => {});
   const party = usePartyPlayer(video, id, { canNudge: () => !wireless.current, onRate: applySpeed, reopen: () => reopen.current() });
@@ -140,7 +146,7 @@ export default function Player() {
         PlaySessionId: p.playSessionId,
         PositionTicks: pos.current,
         CanSeek: true,
-        ...(v ? { IsPaused: v.paused, IsMuted: v.muted, VolumeLevel: Math.round((v.volume / duckLevel()) * 100) } : {}),
+        ...(v ? { IsPaused: v.paused, IsMuted: v.muted, VolumeLevel: Math.round(live.current.volume * 100) } : {}),
         PlayMethod: p.playMethod,
         AudioStreamIndex: live.current.audioIdx,
         SubtitleStreamIndex: live.current.subIdx,
@@ -280,7 +286,6 @@ export default function Player() {
     const v = video.current;
     if (v) {
       v.setAttribute('x-webkit-airplay', 'allow');
-      v.volume = volume * duckLevel();
     }
     // no subtitle given: the remembered choice carries over to the next episode/movie ("off" stays off)
     load({ startTicks, maxBitrate: quality ?? autoBps });
@@ -387,12 +392,28 @@ export default function Player() {
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    v.volume = volume * duckLevel();
     v.muted = muted;
+    const apply = () => {
+      const level = volume * duckLevel();
+      const amp = ampOf(v, boost > 1);
+      if (amp) amp.set(boost, muted ? 0 : level);
+      else v.volume = level;
+    };
+    apply();
     localStorage.setItem('vigfin.volume', String(volume));
     // quieter while someone in the voice chat talks
-    return onDuck(() => (v.volume = volume * duckLevel()));
-  }, [volume, muted]);
+    return onDuck(apply);
+  }, [volume, muted, boost]);
+  useEffect(() => {
+    const v = video.current;
+    return () => void (v && !v.isConnected && ampOf(v)?.close());
+  }, []);
+  const chooseBoost = (b: number) => {
+    setMenu(null);
+    lastBoost = b;
+    setBoost(b);
+    if (b > 1) setMuted(false);
+  };
   useEffect(() => {
     if (video.current) video.current.playbackRate = speed;
   }, [speed, ready]);
@@ -1377,6 +1398,12 @@ export default function Player() {
                 <span>Playback Speed</span>
                 <span className="pm__val">{speed}x</span>
               </button>
+              {(canBoost() || hasKeys) && (
+                <button className="pm__row" onClick={() => setMenu('boost')}>
+                  <span>Volume Boost</span>
+                  <span className="pm__val">{boostLabel(boost)}</span>
+                </button>
+              )}
               <button className="pm__row" onClick={() => setMenu('quality')}>
                 <span>Quality</span>
                 <span className="pm__val">{qualityLabel}</span>
@@ -1450,6 +1477,21 @@ export default function Player() {
                 {s}x
               </button>
             ))}
+          {menu === 'boost' && (
+            <>
+              <p className="pm__none">
+                {canBoost()
+                  ? 'For when a FaceTime or other call turns the movie down. Only changes it for you.'
+                  : "Safari can't play a movie louder than 100%. Open Vigfin in Firefox or Chrome to use this."}
+              </p>
+              {canBoost() &&
+                BOOSTS.map((b) => (
+                  <button className={`pm__opt ${boost === b ? 'on' : ''}`} key={b} onClick={() => chooseBoost(b)}>
+                    {boostLabel(b)}
+                  </button>
+                ))}
+            </>
+          )}
           {menu === 'quality' &&
             [{ label: `Auto (now ${autoNow})`, bps: undefined as number | undefined }, ...LADDER].map((q) => (
               <button className={`pm__opt ${(quality === q.bps) ? 'on' : ''}`} key={q.label} onClick={() => chooseQuality(q.bps)}>

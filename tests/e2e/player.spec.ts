@@ -124,3 +124,65 @@ test('Back on a player opened from a link goes Home', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('volume boost makes it louder than 100%, and the volume and mute still work', async ({ page }) => {
+  // listen in on what goes to the speakers
+  await page.addInitScript(() => {
+    const w = window as unknown as { peak(): number; contexts: AudioContext[] };
+    w.contexts = [];
+    let ear: AnalyserNode | undefined;
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
+      if (a[0] instanceof AudioDestinationNode) {
+        w.contexts.push(this.context as AudioContext);
+        ear = this.context.createAnalyser();
+        ear.fftSize = 32768;
+        connect.call(this, ear);
+      }
+      return connect.apply(this, a);
+    } as typeof AudioNode.prototype.connect;
+    w.peak = () => {
+      if (!ear) return -1;
+      const d = new Float32Array(ear.fftSize);
+      ear.getFloatTimeDomainData(d);
+      return d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    };
+  });
+  const peak = () => page.evaluate(() => (window as unknown as { peak(): number }).peak());
+  const boost = async (to: string) => {
+    await page.mouse.move(400, 400);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: /Volume Boost/ }).click();
+    await page.getByRole('button', { name: to, exact: true }).click();
+    await page.waitForTimeout(1200);
+  };
+  await page.goto('/item/m1');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await playing(page);
+  // untouched until somebody asks for it
+  expect(await peak()).toBe(-1);
+  await boost('200%');
+  const two = await peak();
+  expect(two).toBeGreaterThan(0.01);
+  await boost('800%');
+  const eight = await peak();
+  expect(eight).toBeGreaterThan(two * 1.3);
+  expect(eight).toBeLessThanOrEqual(1);
+  const at = await clock(page);
+  await playing(page, at);
+
+  await page.keyboard.press('m');
+  await expect.poll(peak).toBeLessThan(0.001);
+  await page.keyboard.press('m');
+  await expect.poll(peak).toBeGreaterThan(two);
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await expect.poll(peak).toBeLessThan(eight * 0.6);
+
+  // leaving the player lets go of the sound, and the next video is still boosted
+  await page.keyboard.press('Escape');
+  const states = () => page.evaluate(() => (window as unknown as { contexts: AudioContext[] }).contexts.map((c) => c.state));
+  await expect.poll(states).toEqual(['closed']);
+  await page.getByRole('button', { name: /^(Play|Resume)/ }).first().click();
+  await playing(page);
+  await expect.poll(states).toEqual(['closed', 'running']);
+});
