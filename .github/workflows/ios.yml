@@ -1,6 +1,6 @@
-name: iPhone app
-# Builds the iPhone and iPad app and tries it in simulators against a real Jellyfin with made-up movies.
-# On main the app is published as the "ios-app" release, for installing without Xcode (see docs/ios.md).
+name: iPhone and Apple TV apps
+# Builds the apps and tries them in simulators against a real Jellyfin with made-up movies.
+# On main they are published as the "ios-app" release, for installing without Xcode (see docs/ios.md).
 on:
   push:
     branches: [main]
@@ -14,32 +14,41 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ${{ matrix.mac }}
+    # macos-15 is the one that gets a Mac soonest. Apple only takes uploads from Xcode 26 on, which isn't its default.
+    runs-on: macos-15
     timeout-minutes: 60
-    # only while the app is being built (draft pull request): no email for every failed try. Take out before merging.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
+        # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
         include:
-          # few jobs: Macs are scarce, and GitHub drops a job that waits too long for one
-          # macos-15 has the oldest Xcode the app is meant to build with, and is the one that gets a Mac soonest
-          - { device: iPhone, mac: macos-15, skip: '' }
-          - { device: iPad, mac: macos-15, skip: '-only-testing:VigfinUITests/AppTests/testBrowse' }
+          - { device: iPhone, scheme: Vigfin, platform: iOS }
+          - { device: Apple TV, scheme: VigfinTV, platform: tvOS }
     steps:
       - uses: actions/checkout@v4
-      - name: Build
+      - name: Newest Xcode 26
         run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project ios/Vigfin.xcodeproj -scheme Vigfin -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 | grep -E "error|BUILD" | sort -u
-      - name: Start Jellyfin
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$X/Contents/Developer" >> "$GITHUB_ENV"
+          echo "$X"
+      # the media takes a while to make, so it is made while Xcode builds
+      - name: Jellyfin and films
         run: |
           brew install --cask jellyfin
           J=/Applications/Jellyfin.app/Contents
           xattr -dr com.apple.quarantine /Applications/Jellyfin.app || true
-          find $J -maxdepth 3 | head -40
+          echo "FF=$(find $J -name ffmpeg -type f | head -1)" >> "$GITHUB_ENV"
           FF=$(find $J -name ffmpeg -type f | head -1)
-          time ios/scripts/make-media.sh "$FF" "$RUNNER_TEMP/media"
+          (ios/scripts/make-media.sh "$FF" "$RUNNER_TEMP/media" > "$RUNNER_TEMP/media.log" 2>&1; echo $? > "$RUNNER_TEMP/media.done") &
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/Vigfin.xcodeproj -scheme ${{ matrix.scheme }} -destination 'generic/platform=${{ matrix.platform }} Simulator' -derivedDataPath build ARCHS=arm64 | grep -E "error|BUILD" | sort -u
+      - name: Start Jellyfin
+        run: |
+          until [ -f "$RUNNER_TEMP/media.done" ]; do sleep 2; done
+          [ "$(cat "$RUNNER_TEMP/media.done")" = 0 ] || { cat "$RUNNER_TEMP/media.log"; exit 1; }
+          J=/Applications/Jellyfin.app/Contents
           mkdir "$RUNNER_TEMP/jf"
           WEB=$(find $J -type d -name 'jellyfin-web' | head -1)
           nohup "$(find $J -name jellyfin -type f -perm +111 | head -1)" --datadir "$RUNNER_TEMP/jf" --ffmpeg "$FF" ${WEB:+--webdir "$WEB"} > "$RUNNER_TEMP/jellyfin.log" 2>&1 &
@@ -48,53 +57,69 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
-          xcrun simctl list devices available | grep "$ID"
-          xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme Vigfin -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult ${{ matrix.skip }} | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -250
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("\\.${{ matrix.platform }}-26")) | {v: (.key | split("-") | map(tonumber? // empty)), d: .value[]} | select(.d.name | startswith("${{ matrix.device }}"))] | sort_by(.v) | last.d.udid')
+          xcrun simctl list devices available | grep -B30 "$ID" | grep -E "^--|$ID"
+          xcrun simctl bootstatus "$ID" -b | tail -2
+          xcodebuild test-without-building -project ios/Vigfin.xcodeproj -scheme ${{ matrix.scheme }} -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult | grep -vE "^    t = +[0-9.]+s +(Wait|Find|Check|Synth|Get)" | tail -250
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && cp "$RUNNER_TEMP/jellyfin.log" pictures/ && cp -R "$RUNNER_TEMP"/jf/log pictures/jflog || true
-      - name: Pictures in the log (while building this)
-        if: always()
-        run: |
-          cd pictures
-          jq -r '.[].attachments[]|"\(.exportedFileName)|\(.suggestedHumanReadableName)"' manifest.json | tr ' ' '-' | while IFS='|' read -r f n; do
-            case "$n" in App-UI-hierarchy*) cat "$f"; continue ;; esac
-            file -b --mime-type "$f" | grep -q ^image/ || continue
-            sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out x.jpg >/dev/null || continue
-            echo "PIC $n $(base64 -i x.jpg | tr -d '\n')"
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.device }}-${{ matrix.mac }}
+          name: pictures-${{ matrix.scheme }}
           path: pictures/
-      # not signed: the installer signs it with the owner's own Apple account
+  # not signed: the installer signs them with the owner's own Apple account
+  package:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$X/Contents/Developer" >> "$GITHUB_ENV"
+          echo "$X"
       - name: Package for real devices
-        if: matrix.device == 'iPad'
         run: |
           set -o pipefail
-          xcodebuild build -project ios/Vigfin.xcodeproj -scheme Vigfin -configuration Release -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD" | sort -u
-          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vigfin.app Payload/ && zip -qry vigfin-ios.ipa Payload && ls -la vigfin-ios.ipa
+          pack() { # scheme, platform, folder, file
+            xcodebuild build -project ios/Vigfin.xcodeproj -scheme $1 -configuration Release -destination "generic/platform=$2" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD" | sort -u
+            rm -rf Payload && mkdir Payload && cp -R "build/Build/Products/Release-$3/$1.app" Payload/ && zip -qry "$4" Payload && ls -la "$4"
+          }
+          pack Vigfin iOS iphoneos vigfin-ios.ipa
+          pack VigfinTV tvOS appletvos vigfin-tvos.ipa
+      - name: What Apple checks on upload
+        run: |
+          for a in Release-iphoneos/Vigfin Release-appletvos/VigfinTV; do
+            app="build/Build/Products/$a.app"
+            get() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+            echo "$a: $(get DTSDKName), Xcode $(get DTXcode), version $(get CFBundleShortVersionString) ($(get CFBundleVersion))"
+            [ "$(get DTPlatformVersion | cut -d. -f1)" -ge 26 ]
+            [ "$(get ITSAppUsesNonExemptEncryption)" = false ]
+            get NSLocalNetworkUsageDescription
+            get CFBundleIcons
+            plutil -lint "$app/PrivacyInfo.xcprivacy"
+            [ -f "$app/Assets.car" ]
+          done
       - uses: actions/upload-artifact@v4
-        if: matrix.device == 'iPad'
         with:
-          name: vigfin-ios
-          path: vigfin-ios.ipa
+          name: apps
+          path: vigfin-*.ipa
   release:
     if: github.event_name == 'push'
-    needs: test
+    needs: [test, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: vigfin-ios
+          name: apps
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view ios-app >/dev/null 2>&1 || gh release create ios-app --latest=false --title "iPhone and iPad app" --notes "Latest Vigfin app for iPhone and iPad. See docs/ios.md for how to install it."
-          gh release upload ios-app vigfin-ios.ipa --clobber
+          gh release view ios-app >/dev/null 2>&1 || gh release create ios-app --latest=false --title "iPhone, iPad and Apple TV apps" --notes "Latest Vigfin apps for iPhone, iPad and Apple TV. See docs/ios.md for how to install them."
+          gh release upload ios-app vigfin-ios.ipa vigfin-tvos.ipa --clobber

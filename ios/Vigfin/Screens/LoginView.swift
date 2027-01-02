@@ -6,8 +6,7 @@ struct LoginView: View {
     @State private var password = ""
     @State private var problem: String?
     @State private var busy = false
-    @State private var quick: Jellyfin.QuickConnect?
-    @State private var quickAllowed = false
+    @State private var quick = QuickSignIn()
     @FocusState private var typing: Field?
     private enum Field { case user, password }
 
@@ -26,12 +25,12 @@ struct LoginView: View {
                 field { TextField("User", text: $user).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($typing, equals: .user).submitLabel(.next).onSubmit { typing = .password } }
                 field { SecureField("Password", text: $password).textContentType(.password).focused($typing, equals: .password).submitLabel(.go).onSubmit(signIn) }
-                if let problem { Text(problem).foregroundStyle(Color(0xFCA5A5)).font(.subheadline) }
+                if let problem = problem ?? quick.problem { Text(problem).foregroundStyle(Color(0xFCA5A5)).font(.subheadline) }
                 Button(busy ? "Signing in..." : "Sign In", action: signIn).buttonStyle(PlayButtonStyle(filled: true)).disabled(user.isEmpty || busy)
-                if let quick {
-                    Text("Enter code **\(quick.code)** in Vigfin on a device that is signed in (Settings, or the profile picture, then Quick Connect).").multilineTextAlignment(.center)
-                } else if quickAllowed {
-                    Button("Use Quick Connect") { Task { await startQuick() } }.buttonStyle(PlayButtonStyle(quiet: true))
+                if let code = quick.code {
+                    Text("Enter code **\(code)** in Vigfin on a device that is signed in (Settings, or the profile picture, then Quick Connect).").multilineTextAlignment(.center)
+                } else if quick.allowed {
+                    Button("Use Quick Connect") { Task { await quick.start() } }.buttonStyle(PlayButtonStyle(quiet: true))
                 }
             }
             .padding(24)
@@ -44,8 +43,8 @@ struct LoginView: View {
             try? await Task.sleep(for: .milliseconds(600))
             if !Task.isCancelled { await app.connect() }
         }
-        .task(id: app.endpoint) { quickAllowed = app.online ? await Jellyfin.quickConnectEnabled() : false }
-        .task(id: quick?.secret) { await waitForQuick() }
+        .task(id: app.endpoint) { await quick.check(app) }
+        .task(id: quick.code) { await quick.wait(app) }
     }
 
     private func field(@ViewBuilder _ content: () -> some View) -> some View {
@@ -62,25 +61,6 @@ struct LoginView: View {
                 problem = "Wrong username or password."
             } catch { problem = "Can't reach the server right now. Try again in a moment." }
             busy = false
-        }
-    }
-
-    private func startQuick() async {
-        do { quick = try await Jellyfin.quickConnectStart() } catch { problem = "Quick Connect is not available." }
-    }
-
-    private func waitForQuick() async {
-        while let q = quick, !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(2.5))
-            do {
-                guard try await Jellyfin.quickConnectReady(q.secret) else { continue }
-                await app.welcome(try await Jellyfin.quickConnectFinish(q.secret))
-                return
-            } catch is HTTPError {
-                // the server forgets a code after a while
-                quick = nil
-                problem = "That code expired. Get a new one."
-            } catch {}
         }
     }
 }

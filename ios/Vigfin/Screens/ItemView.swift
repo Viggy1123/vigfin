@@ -285,35 +285,3 @@ struct PersonView: View {
         }
     }
 }
-
-/// Puts its parts next to each other and starts a new line when one doesn't fit.
-struct FlowRow: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let rows = place(subviews, proposal.width ?? .infinity)
-        return CGSize(width: proposal.width ?? rows.width, height: rows.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        for (v, p) in zip(subviews, place(subviews, bounds.width).points) { v.place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), anchor: .leading, proposal: .unspecified) }
-    }
-
-    /// Points are the middle of each part's left side, so parts of different heights line up.
-    private func place(_ views: Subviews, _ width: CGFloat) -> (points: [CGPoint], width: CGFloat, height: CGFloat) {
-        var points: [CGPoint] = []
-        var x: CGFloat = 0, y: CGFloat = 0, widest: CGFloat = 0
-        let sizes = views.map { $0.sizeThatFits(.unspecified) }
-        let line = sizes.map(\.height).max() ?? 0
-        for s in sizes {
-            if x > 0, x + s.width > width {
-                x = 0
-                y += line + 6
-            }
-            points.append(CGPoint(x: x, y: y + line / 2))
-            x += s.width + (s.width > 0 ? spacing : 0)
-            widest = max(widest, x - spacing)
-        }
-        return (points, widest, y + line)
-    }
-}

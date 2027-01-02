@@ -3,67 +3,61 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.open) private var open
-    @State private var featured: [Item] = []
-    @State private var resume: [Item] = []
-    @State private var nextUp: [Item] = []
-    @State private var latest: [String: [Item]] = [:]
-    @State private var topMovies: [Item] = []
-    @State private var topShows: [Item] = []
-    @State private var list: [Item] = []
-    @State private var requests: [SeerrRequest] = []
-    @State private var loaded = false
+    @State private var model = HomeModel()
 
     private var style: String { app.theme.id }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
-                if !featured.isEmpty { FeaturedBar(items: featured) }
+                if !model.featured.isEmpty { FeaturedBar(items: model.featured) }
                 rows
             }
             .padding(.bottom, 24)
         }
         .overlay {
-            if !loaded, resume.isEmpty, latest.isEmpty { app.online || app.looking ? AnyView(ProgressView()) : AnyView(Notice(icon: "wifi.slash", title: "Can't reach the server", text: "Your downloads are in the Downloads tab.")) }
+            if !model.loaded, model.isEmpty { app.online || app.looking ? AnyView(ProgressView()) : AnyView(Notice(icon: "wifi.slash", title: "Can't reach the server", text: "Your downloads are in the Downloads tab.")) }
         }
         .refreshable { await load(featuredToo: true) }
-        .task(id: Key(changes: app.changes, online: app.online, user: app.session?.userId, libraries: app.libraries.map(\.id))) { await load(featuredToo: featured.isEmpty) }
+        .task(id: HomeModel.key(app)) { await load(featuredToo: model.featured.isEmpty) }
     }
-
-    private struct Key: Equatable { var changes: Int; var online: Bool; var user: String?; var libraries: [String] }
 
     @ViewBuilder
     private var rows: some View {
-        let merged = resume + nextUp.filter { n in !resume.contains { $0.id == n.id } }
+        let merged = model.merged
         switch style {
         case "netflix":
             wide("Continue Watching for \(app.session?.userName ?? "you")", merged, resumes: true)
-            top("Top 10 Movies Today", topMovies)
+            top("Top 10 Movies Today", model.topMovies)
             library("movies", "New Movies")
-            wide("My List", list) { open(.watchlist) }
+            wide("My List", model.list) { open(.watchlist) }
             library("tvshows", "TV Shows")
-            top("Top 10 TV Shows Today", topShows)
+            top("Top 10 TV Shows Today", model.topShows)
+            because
             FeedRow(feed: .trending, mixed: true)
         case "apple":
             wide("Up Next", merged, resumes: true)
             library("movies", "New Movies", posters: true)
             library("tvshows", "New Episodes & Shows", posters: true)
-            top("Top Movies", topMovies)
-            posters("Watchlist", list) { open(.watchlist) }
+            top("Top Movies", model.topMovies)
+            posters("Watchlist", model.list) { open(.watchlist) }
+            because
             FeedRow(feed: .upcoming)
         case "prime":
             wide("Continue watching", merged, resumes: true)
-            top("Top 10", topMovies)
+            top("Top 10", model.topMovies)
             library("movies", "Recently added movies")
             library("tvshows", "Recently added TV")
-            wide("My Stuff", list) { open(.watchlist) }
+            wide("My Stuff", model.list) { open(.watchlist) }
+            because
             FeedRow(feed: .movies)
         default:
-            wide("Continue Watching", resume, resumes: true)
-            wide("Next Up", nextUp, resumes: true)
+            wide("Continue Watching", model.resume, resumes: true)
+            wide("Next Up", model.nextUp, resumes: true)
             ForEach(app.libraries) { l in
-                wide("Recently Added \(l.name)", latest[l.id] ?? []) { open(.library(l)) }
+                wide("Recently Added \(l.name)", model.latest[l.id] ?? []) { open(.library(l)) }
             }
+            because
             requestRow
             FeedRow(feed: Feed(title: "Discover Movies", path: Feed.movies.path))
             FeedRow(feed: Feed(title: "Discover TV Shows", path: Feed.shows.path))
@@ -82,7 +76,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func library(_ kind: String, _ title: String, posters asPosters: Bool = false) -> some View {
-        if let l = app.library(kind), let items = latest[l.id] {
+        if let l = app.library(kind), let items = model.latest[l.id] {
             if asPosters { posters(title, items) { open(.library(l)) } } else { wide(title, items) { open(.library(l)) } }
         }
     }
@@ -92,32 +86,16 @@ struct HomeView: View {
         if !items.isEmpty { Row(title: title, width: nil) { ForEach(Array(items.enumerated()), id: \.element.id) { i, it in RankCard(item: it, rank: i + 1) } } }
     }
 
+    private var because: some View { ForEach(model.because) { b in wide(b.title, b.items) } }
+
     @ViewBuilder
     private var requestRow: some View {
-        if !requests.isEmpty { Row(title: "My Requests", more: { open(.requests) }) { ForEach(requests) { RequestCard(request: $0) } } }
+        if !model.requests.isEmpty { Row(title: "My Requests", more: { open(.requests) }) { ForEach(model.requests) { RequestCard(request: $0) } } }
     }
 
     private func load(featuredToo: Bool) async {
-        guard app.online, app.session != nil else { return }
-        async let r = try? Jellyfin.resume()
-        async let n = try? Jellyfin.nextUp()
-        async let f = featuredToo ? try? Jellyfin.featured() : nil
-        // an answer that didn't come leaves the row as it was
-        if let r = await r { resume = r }
-        if let n = await n { nextUp = n }
-        if let f = await f, !f.isEmpty { featured = f }
-        loaded = true
-        for l in app.libraries { if let items = try? await Jellyfin.latest(in: l.id) { latest[l.id] = items } }
-        if style != "vig", style != "disney" {
-            async let m = try? Jellyfin.top10("Movie")
-            async let s = try? Jellyfin.top10("Series")
-            async let w = try? Jellyfin.watchlist()
-            if let m = await m { topMovies = m }
-            if let s = await s { topShows = s }
-            if let w = await w { list = Array(w.prefix(24)) }
-        } else if let me = app.seerrUser, let q = try? await Seerr.requests(user: me.id, take: 20) {
-            requests = q
-        }
+        let classic = style == "vig" || style == "disney"
+        await model.load(app, featured: featuredToo, top: !classic, list: !classic, requests: classic)
     }
 }
 

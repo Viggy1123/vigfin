@@ -20,6 +20,17 @@ http
       if (one) return json({ ...result((Number(one[2]) - 100) % 5), overview: 'A radio operator picks up a voice that knows her name.', genres: [{ name: 'Drama' }], runtime: 104 });
       return json({ page: 1, totalPages: 1, results: titles.map((_, i) => result(i)) });
     }
+    if (url.pathname.startsWith('/smart/')) {
+      // the real picks come from smart/, tested there
+      return fetch(`http://127.0.0.1:${jellyfin}/Items?recursive=true&includeItemTypes=Movie,Series&fields=Overview,Genres`, { headers: { Authorization: req.headers.authorization } })
+        .then((r) => r.json())
+        .then(({ Items }) =>
+          url.pathname === '/smart/because'
+            ? json([{ title: 'Because you watched Northbound', items: Items }])
+            : json(url.searchParams.get('q').includes(' movies') ? { active: true, labels: ['1990s', 'Heist'], titles: [], items: Items, wanted: [result(2)] } : { active: false, labels: [], titles: [], items: [], wanted: [] }),
+        )
+        .catch(() => res.writeHead(502).end());
+    }
     if (!url.pathname.startsWith('/jf/')) return res.writeHead(404).end();
     const up = http.request({ host: '127.0.0.1', port: jellyfin, path: req.url.slice(3), method: req.method, headers: req.headers }, (r) => {
       res.writeHead(r.statusCode, r.headers);
